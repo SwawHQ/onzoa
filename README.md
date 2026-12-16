@@ -1,35 +1,37 @@
-# Onzoa
+# <img src="./onzoa.svg" alt="" width="28"> Onzoa
 
-万千工具，因人而生。<br>
-*Myriad tools, born of humanity.*
+Myriad tools, born of humanity.<br>
+Filesystem-based tool fabric for humans and AI.
 
-## 工具库
+[中文](README.zh-CN.md)
 
-编写或下载后，放置到：
+## The tool library
+
+Once you’ve written or downloaded a tool, its release goes here.
 
 `data/admin/modules/<Publisher>/<Group>/<Module>/<PlatformTargetId>/<Version>/`
 
-按 Onzoa 的规范，会要求工具能以 CLI 无交互方式调用，能处理一些指定的环境变量或参数，例如指定日志的输出格式和保存位置。
+Onzoa expects tools to run from the command line without prompting for input. We also plan to standardize a few environment variables and arguments so you can specify, for instance, how to format logs and where to save them.
 
-## 用户空间
+## A home for each user
 
-新建用户（示例 user1）：
+Let’s create a user called `user1`.
 
 ```powershell
 data/admin.exe core/admin/user/create user1
 ```
 
-创建后，会得到：
+Here’s what you get.
 
-- `data/user1.exe` 专用命令入口
-- `data/user1/` 专用数据空间
-- `data/user1/map/core/` 从管理员那里复制的内置技能图（复制后即与管理员的技能图解耦）
+- `data/user1.exe` — the user’s own command-line entry point
+- `data/user1/` — a home for the user’s data
+- `data/user1/map/core/` — a copy of the admin’s built-in skill map. From here on, the two copies can change independently.
 
-## 技能图
+## Skill maps
 
-给工具的一种用法取个名字，就有了一项技能。把技能按目录树组织起来，就得到了一张技能图。
+Name a way to use a tool, and you have a skill. Arrange skills in a directory tree, and you have a skill map.
 
-内置技能图 [`core`](data/admin/map/core/) 中的两项技能就放在下面这些目录里。
+Here’s where two skills live in the built-in [`core`](data/admin/map/core/) map.
 
 ```text
 map/
@@ -42,7 +44,7 @@ map/
         └── skill.toml
 ```
 
-每项技能都用一份 `skill.toml` 声明要调用的工具及其固定参数。以 [`core/helloworld`](data/admin/map/core/helloworld/skill.toml) 为例。
+Each skill has a `skill.toml` file that says which tool to run and which arguments to pass every time. Here’s the one for [`core/helloworld`](data/admin/map/core/helloworld/skill.toml).
 
 ```toml
 schema = "swaw.harness.skill/v2"
@@ -52,71 +54,77 @@ executable = "helloworld.exe"
 arguments = []
 ```
 
-## 执行一个技能
+## Run a skill
 
 ```powershell
-# 浏览内置技能图
-data/user1.exe core/.help 4 --language zh-CN
+# Browse the built-in skill map
+data/user1.exe core/.help 4 --language en
 
-# 调用问候技能，输出 Hello, Onzoa!
+# Say hello. Prints Hello, Onzoa!
 data/user1.exe core/helloworld Onzoa
 ```
 
-## 执行一个技能图（规划中）
+## Run a branch of a skill map (planned)
 
 ```powershell
-# 普通执行，遵循声明的执行顺序
+# Follow the declared execution order
 data/user1.exe office/invoice/.tree
 
-# 父节点执行成功后，才执行其后代
+# Run descendants only after their parent skill succeeds
 data/user1.exe office/invoice/.tree.parent-success
 
-# 忽略目录层级产生的执行顺序
+# Ignore ordering imposed by the directory tree
 data/user1.exe office/invoice/.tree.no-structure
 ```
 
-## 在 Web UI 中调用（规划中）
+## Run skills from the web (planned)
 
-Onzoa 能基于技能图目录树，自动渲染米勒列风格 Web UI，供可视化探索/执行技能与技能图。
+Onzoa will turn the directory tree into a web interface with Miller columns. You’ll be able to browse the map one column at a time and run a single skill or a whole branch.
 
-## 让解决问题的过程，物化为解决问题的能力
+## From solving a problem once to knowing how to solve it again
 
-编程语言通常可分为解释型和编译型。
+We often speak of programming languages as either interpreted or compiled.
 
-当下，AI/Agent 的工作模式：输入提示词 -> Agent 收集上下文、规划步骤、编程、调用工具 -> 完成任务
+Here’s how an AI agent typically works today.
 
-很多时候我们连提示词也未保存，任务要再次执行，Agent 会重复一遍：收集上下文、规划步骤、编程……很像“解释型语言”的工作模式。
+You write a prompt → The agent gathers context, plans the steps, writes code and calls tools → Job done.
 
-这也没把 AI / Agent 当人看（浪费 Token）……
+Often, we haven’t even saved the prompt. When the same job comes around again, the agent goes through it all over again. Gather context, plan the steps, write code… It feels a lot like running an interpreted program.
 
-在任务成功后，可以很自然地把收集上下文的途径、规划的步骤、编写的程序，沉淀为工具或工作流，后续变为：
+We wouldn’t do that to a person, would we? (Think of the tokens…)
 
-调用工具或工作流 -> 完成任务
+Once the job is done, why not take the way we gathered context, the steps we worked out and the code we wrote, and turn them into a tool or a workflow?
 
-或仍让 Agent 辅助：
+Next time around, it’s as simple as this.
 
-输入提示词 -> 语义理解与搜寻 -> 调用工具或工作流 -> 完成任务
+Run the tool or workflow → Job done.
 
-仅必要时，才让 Agent 做智能化介入。这相当于把提示词转化为可重复执行的工具或工作流，使得 Agent 的工作模式更像“编译型语言”。
+Or let the agent lend a hand.
 
-既给 AI / Agent 多一种工作方式的选择，也让人类有更多可以直接使用的工具。
+You write a prompt → The agent works out what you mean and finds the right tool or workflow → Run it → Job done.
 
-## 积累数字化经验（规划中）
+The agent steps in wherever judgment is needed. In a sense, we’ve compiled the prompt into a tool or workflow we can run again and again.
 
-每次执行，会生成专属日志数据：`data/user1/runs/<RunId>/`。启动参数、提示词、包版本、LLM 对话、执行结果等将完整保存，可用于问题追踪、重播、可视化审查，并积累为 AI Agent 或人类的数字化经验。
+That gives agents another way to work, and people more tools they can use directly.
 
-## 循环
+## Building up digital experience (planned)
 
-Onzoa 名字里的 **On**，取的是开机、通电意思，**zoa** 意为活物。
+Each run gets a directory of its own, such as `data/user1/runs/<RunId>/`. We’d like to keep a full record there, from the arguments, prompts and package versions to the conversations with the model and the results.
 
-我们设想，一次任务结束，Onzoa 可以沉睡。下一次被人唤起，它带着此前积累的工具、技能和经验……“醒”过来，继续解决新的问题。
+People and agents could then trace a problem, replay a run, or walk through it visually. Over time, those runs could add up to experience both can draw on.
 
-无须一直醒着，也可以不断成长。
+## The cycle
+
+The **On** in Onzoa is the *on* in *switch on*. **Zoa** means living things.
+
+We imagine Onzoa going to sleep when the job is done. The next time someone calls on it, it wakes up with all the tools, skills and experience it’s gathered along the way… ready to take on a new problem.
+
+It doesn’t have to stay awake to keep growing.
 
 The future is not agents that work. It’s digital beings that continue.
 
-## 目前进展
+## Where things stand
 
-Windows 版已支持创建用户、浏览内置技能图、调用单项技能和查看运行记录。
+On Windows, you can already create users, browse the built-in skill map, run individual skills and inspect run records.
 
-自定义技能图、工作流执行和 Web 界面仍在规划中。如何让人和 AI 从每次运行中提炼经验、持续改进技能，是我们想继续探索的方向。
+We’re planning support for custom skill maps, workflows and a web interface. One question we’d like to explore is how people and AI can learn from each run and keep improving their skills.
