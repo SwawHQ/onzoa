@@ -1,4 +1,4 @@
-# <img src="./onzoa.svg" alt="" width="28"> Onzoa
+# <img src="./onzoa.svg" alt="" width="46"> Onzoa
 万千工具，因人而生。<br>
 基于文件系统、人与 AI 都能用的工具集。
 
