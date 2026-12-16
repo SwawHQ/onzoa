@@ -1,4 +1,5 @@
-# <img src="./onzoa.svg" alt="" width="23"> Onzoa
+# Onzoa <img src="./onzoa.svg" alt="" width="23">
+
 
 Myriad tools, born of humanity.<br>
 Filesystem-based tool fabric for humans and AI.
