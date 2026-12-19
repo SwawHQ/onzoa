@@ -18,30 +18,30 @@ function Invoke-BuildDeterminismPass {
         [Parameter(Mandatory = $true)]$Plan
     )
 
-    $CoreCandidateRoots = @(
-        Invoke-SwawHarnessWindowsCoreCandidateBuild `
+    $ToolsCandidateRoots = @(
+        Invoke-OnzoaWindowsToolsCandidateBuild `
             -Context $Context `
             -CargoPath $Plan.CargoPath `
             -EnvironmentVariables $Plan.EnvironmentVariables `
             -UnsetEnvironmentVariables $Plan.UnsetEnvironmentVariables
     )
-    $CoreHostCandidateRoot = Invoke-SwawHarnessWindowsCoreHostCandidateBuild `
+    $HostCandidateRoot = Invoke-OnzoaWindowsHostCandidateBuild `
         -Context $Context `
         -CargoPath $Plan.CargoPath `
         -EnvironmentVariables $Plan.EnvironmentVariables `
         -UnsetEnvironmentVariables $Plan.UnsetEnvironmentVariables |
         Select-Object -Last 1
-    $UserCliCandidateRoot = Invoke-SwawHarnessWindowsUserCliCandidateBuild `
+    $UserCliCandidateRoot = Invoke-OnzoaWindowsUserCliCandidateBuild `
         -Context $Context `
         -CompilerPath $Plan.CompilerPath `
         -LinkerPath $Plan.LinkerPath `
         -EnvironmentVariables $Plan.EnvironmentVariables `
         -UnsetEnvironmentVariables $Plan.UnsetEnvironmentVariables |
         Select-Object -Last 1
-    return Publish-SwawHarnessWindowsProducts `
+    return Publish-OnzoaWindowsProducts `
         -Context $Context `
-        -CoreCandidateRoots ([string[]]$CoreCandidateRoots) `
-        -CoreHostCandidateRoot ([string]$CoreHostCandidateRoot) `
+        -ToolsCandidateRoots ([string[]]$ToolsCandidateRoots) `
+        -HostCandidateRoot ([string]$HostCandidateRoot) `
         -UserCliCandidateRoot ([string]$UserCliCandidateRoot)
 }
 
@@ -65,52 +65,52 @@ $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $WindowsRoot '..\..'))
 . (Join-Path $WindowsRoot 'builder\contract.ps1')
 . (Join-Path $WindowsRoot 'builder\filesystem.ps1')
 . (Join-Path $WindowsRoot 'publication.ps1')
-. (Join-Path $WindowsRoot 'core\candidate-build.ps1')
+. (Join-Path $WindowsRoot 'tools\candidate-build.ps1')
 . (Join-Path $WindowsRoot 'host\candidate-build.ps1')
 . (Join-Path $WindowsRoot 'user\candidate-build.ps1')
 . (Join-Path $WindowsRoot 'toolchain\lifecycle.ps1')
 . (Join-Path $WindowsRoot 'toolchain\environment.ps1')
 . (Join-Path $PSScriptRoot 'paths.ps1')
 
-$DataRepo = Resolve-SwawHarnessWindowsTestDataRepo `
+$DataRepo = Resolve-OnzoaWindowsTestDataRepo `
     -DataRepo $DataRepo `
     -RepositoryRoot $RepositoryRoot
-$TestRoot = New-SwawHarnessWindowsTestRunRoot -DataRepo $DataRepo
+$TestRoot = New-OnzoaWindowsTestRunRoot -DataRepo $DataRepo
 try {
-    $SharedContext = New-SwawHarnessWindowsBootstrapContext `
+    $SharedContext = New-OnzoaWindowsBootstrapContext `
         -DataRepo $DataRepo
-    $PlatformContract = Read-SwawHarnessWindowsBootstrapContract `
+    $PlatformContract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $WindowsRoot 'contract.json')
-    $ProductContracts = @(Get-SwawHarnessWindowsProductContracts `
+    $ProductContracts = @(Get-OnzoaWindowsProductContracts `
         -WindowsRoot $WindowsRoot `
         -PlatformTargetId $PlatformContract.PlatformTargetId)
-    $InstallRoot = Get-SwawHarnessToolchainTargetPath `
+    $InstallRoot = Get-OnzoaToolchainTargetPath `
         -Context $SharedContext `
         -Contract $PlatformContract
-    $Toolchain = Get-SwawHarnessValidToolchain `
+    $Toolchain = Get-OnzoaValidToolchain `
         -Context $SharedContext `
         -Contract $PlatformContract `
         -InstallRoot $InstallRoot
     if ($null -eq $Toolchain) {
         throw 'Build determinism test requires the Contract toolchain.'
     }
-    $Plan = Get-SwawHarnessToolchainEnvironment `
+    $Plan = Get-OnzoaToolchainEnvironment `
         -Context $SharedContext `
         -Contract $PlatformContract `
         -Toolchain $Toolchain
-    $Context = New-SwawHarnessWindowsBootstrapContext -DataRepo $TestRoot
+    $Context = New-OnzoaWindowsBootstrapContext -DataRepo $TestRoot
 
     $First = Invoke-BuildDeterminismPass `
         -Context $Context `
         -Plan $Plan
     $FirstSnapshot = @(Get-BuildDeterminismSnapshot -Release $First)
     $FirstCreated = (Get-Item -LiteralPath $First.Root).CreationTimeUtc
-    $FirstSelector = [IO.File]::ReadAllText(
-        [string]$First.SelectorPath,
+    $FirstReleasePointer = [IO.File]::ReadAllText(
+        [string]$First.ReleasePointerPath,
         [Text.Encoding]::UTF8
     )
 
-    Remove-SwawHarnessControlledPathWithRetry `
+    Remove-OnzoaControlledPathWithRetry `
         -Path $Context.BuildRoot `
         -ControlledRoot $TestRoot `
         -Activity 'forcing a second clean Windows Bootstrap build'
@@ -121,8 +121,8 @@ try {
         -Plan $Plan
     $SecondSnapshot = @(Get-BuildDeterminismSnapshot -Release $Second)
     $SecondCreated = (Get-Item -LiteralPath $Second.Root).CreationTimeUtc
-    $SecondSelector = [IO.File]::ReadAllText(
-        [string]$Second.SelectorPath,
+    $SecondReleasePointer = [IO.File]::ReadAllText(
+        [string]$Second.ReleasePointerPath,
         [Text.Encoding]::UTF8
     )
 
@@ -164,9 +164,9 @@ try {
             [string]$First.Root -ceq [string]$Second.Root -and
             $ReleaseDirectories.Count -eq 1 -and
             $FirstCreated -eq $SecondCreated -and
-            $FirstSelector -ceq $SecondSelector
+            $FirstReleasePointer -ceq $SecondReleasePointer
         ) `
-        -Message 'clean builds did not reuse one immutable Release and selector'
+        -Message 'clean builds did not reuse one immutable Release and release pointer'
 } finally {
     if ([IO.Directory]::Exists($TestRoot)) {
         [IO.Directory]::Delete($TestRoot, $true)

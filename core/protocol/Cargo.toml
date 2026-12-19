@@ -1,12 +1,12 @@
 [package]
-name = "swaw-harness-core-protocol"
+name = "onzoa-protocol"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish = false
 
 [lib]
-name = "swaw_harness_core_protocol"
+name = "onzoa_protocol"
 path = "lib.rs"
 
 [dependencies]

@@ -1,7 +1,7 @@
 use std::fs::File;
 
-use swaw_harness_core_protocol::{
-    HelpInvocationOptions, SkillHelpNode, SkillInvocationTarget, SkillMap,
+use onzoa_protocol::{
+    HelpInvocationOptions, SkillHelpNode, SkillInvocationTarget, SkillTree,
 };
 
 use super::super::identity::HostIdentity;
@@ -22,24 +22,24 @@ pub(super) fn invoke(
         })
         .collect::<Result<Vec<_>, _>>()?;
     let options = HelpInvocationOptions::parse(&arguments)?;
-    let skill_map = SkillMap::open_core(identity.user_home())?;
-    let root = skill_map.describe_help(target.skill_path(), options.depth(), options.language())?;
-    let output = render(target.skill_map_id(), &root)?;
+    let skill_tree = SkillTree::open_core(identity.user_home())?;
+    let root = skill_tree.describe_help(target.skill_path(), options.depth(), options.language())?;
+    let output = render(target.skill_tree_id(), &root)?;
     wire::write_utf8_stdout(pipe, &output)?;
     wire::write_frame(pipe, KIND_RESULT, &0_u32.to_le_bytes())
 }
 
-fn render(skill_map_id: &str, root: &SkillHelpNode) -> Result<String, String> {
+fn render(skill_tree_id: &str, root: &SkillHelpNode) -> Result<String, String> {
     let mut output = String::new();
     let root_path = match root.skill_path() {
-        Some(skill_path) => format!("{skill_map_id}/{skill_path}"),
-        None => skill_map_id.to_owned(),
+        Some(skill_path) => format!("{skill_tree_id}/{skill_path}"),
+        None => skill_tree_id.to_owned(),
     };
     append_line(&mut output, &root_path, root);
-    append_children(&mut output, skill_map_id, root.children())?;
+    append_children(&mut output, skill_tree_id, root.children())?;
     if output.len() > wire::MAXIMUM_PAYLOAD_BYTES {
         Err(format!(
-            "Help output exceeds the Core Host response limit of {} bytes",
+            "Help output exceeds the Host response limit of {} bytes",
             wire::MAXIMUM_PAYLOAD_BYTES
         ))
     } else {
@@ -49,16 +49,16 @@ fn render(skill_map_id: &str, root: &SkillHelpNode) -> Result<String, String> {
 
 fn append_children(
     output: &mut String,
-    skill_map_id: &str,
+    skill_tree_id: &str,
     children: &[SkillHelpNode],
 ) -> Result<(), String> {
     for child in children {
         let skill_path = child
             .skill_path()
             .ok_or_else(|| "Help child is missing its SkillPath".to_owned())?;
-        let path = format!("{skill_map_id}/{skill_path}");
+        let path = format!("{skill_tree_id}/{skill_path}");
         append_line(output, &path, child);
-        append_children(output, skill_map_id, child.children())?;
+        append_children(output, skill_tree_id, child.children())?;
     }
     Ok(())
 }
@@ -89,7 +89,7 @@ mod tests {
     use std::fs;
     use std::path::Path;
 
-    use swaw_harness_core_protocol::{HelpLanguage, SkillMap};
+    use onzoa_protocol::{HelpLanguage, SkillTree};
     use uuid::Uuid;
 
     use super::{COMMENT_COLUMN_STEP, render};
@@ -97,8 +97,8 @@ mod tests {
     #[test]
     fn repository_help_renders_a_stable_bounded_path_list() {
         let user_home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/admin");
-        let skill_map = SkillMap::open_core(user_home).unwrap();
-        let root = skill_map
+        let skill_tree = SkillTree::open_core(user_home).unwrap();
+        let root = skill_tree
             .describe_help(None, 3, HelpLanguage::ChineseSimplified)
             .unwrap();
 
@@ -107,9 +107,9 @@ mod tests {
             output,
             concat!(
                 "core            # 浏览内置 Core 技能。\n",
-                "core/admin      # 管理 Harness。\n",
-                "core/admin/user # 管理 Harness 用户。\n",
-                "core/admin/user/create          # [run] 创建 Harness 用户。\n",
+                "core/admin      # 管理 Onzoa。\n",
+                "core/admin/user # 管理 Onzoa 用户。\n",
+                "core/admin/user/create          # [run] 创建 Onzoa 用户。\n",
                 "core/dev        # 管理开发工具。\n",
                 "core/dev/bun    # 管理 Bun 运行时。\n",
                 "core/dev/bun/mode               # [run] 查看或更改 Bun 模式。\n",
@@ -124,8 +124,8 @@ mod tests {
     #[test]
     fn selected_category_renders_its_full_invocation_path() {
         let user_home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/admin");
-        let skill_map = SkillMap::open_core(user_home).unwrap();
-        let root = skill_map
+        let skill_tree = SkillTree::open_core(user_home).unwrap();
+        let root = skill_tree
             .describe_help(Some("dev"), 2, HelpLanguage::English)
             .unwrap();
 
@@ -141,28 +141,28 @@ mod tests {
 
     #[test]
     fn flat_lines_handle_missing_summaries_and_exact_column_boundaries() {
-        let map_root = std::env::temp_dir().join(format!(
-            "swaw-harness-help-render-{}-{}",
+        let tree_root = std::env::temp_dir().join(format!(
+            "onzoa-help-render-{}-{}",
             std::process::id(),
             Uuid::now_v7().simple()
         ));
-        fs::create_dir_all(map_root.join("abcdefghijk")).unwrap();
-        fs::write(map_root.join("abcdefghijk/help.md"), "Exact boundary.\n").unwrap();
-        fs::create_dir_all(map_root.join("category")).unwrap();
-        fs::create_dir_all(map_root.join("command")).unwrap();
+        fs::create_dir_all(tree_root.join("abcdefghijk")).unwrap();
+        fs::write(tree_root.join("abcdefghijk/help.md"), "Exact boundary.\n").unwrap();
+        fs::create_dir_all(tree_root.join("category")).unwrap();
+        fs::create_dir_all(tree_root.join("command")).unwrap();
         fs::write(
-            map_root.join("command/skill.toml"),
+            tree_root.join("command/skill.toml"),
             concat!(
-                "schema = \"swaw.harness.skill/v2\"\n",
-                "module = \"swaw/test/command\"\n",
+                "schema = \"onzoa.skill/v2\"\n",
+                "tool = \"onzoa/test/command\"\n",
                 "version = \"1.*\"\n",
                 "executable = \"command.exe\"\n",
                 "arguments = []\n",
             ),
         )
         .unwrap();
-        let skill_map = SkillMap::open(&map_root).unwrap();
-        let root = skill_map
+        let skill_tree = SkillTree::open(&tree_root).unwrap();
+        let root = skill_tree
             .describe_help(None, 1, HelpLanguage::English)
             .unwrap();
 
@@ -176,6 +176,6 @@ mod tests {
             )
         );
 
-        fs::remove_dir_all(map_root).unwrap();
+        fs::remove_dir_all(tree_root).unwrap();
     }
 }

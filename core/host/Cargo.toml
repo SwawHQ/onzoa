@@ -1,21 +1,21 @@
 [package]
-name = "swaw-harness-core"
+name = "onzoa-host"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish = false
 
 [lib]
-name = "swaw_harness_core"
+name = "onzoa_host"
 path = "lib.rs"
 
 [[bin]]
-name = "swaw-harness-core"
+name = "onzoa-host"
 path = "main.rs"
 
 [dependencies]
 sha2 = "0.10"
-swaw-harness-core-protocol.workspace = true
+onzoa-protocol.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 serde = { version = "1", features = ["derive"] }

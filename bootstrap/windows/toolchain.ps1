@@ -18,16 +18,16 @@ Set-StrictMode -Version 2.0
 . (Join-Path $PSScriptRoot 'toolchain\environment.ps1')
 . (Join-Path $PSScriptRoot 'builder\process.ps1')
 
-$Contract = Read-SwawHarnessWindowsBootstrapContract `
+$Contract = Read-OnzoaWindowsBootstrapContract `
     -Path (Join-Path $PSScriptRoot 'contract.json')
-$RepositoryRoot = Assert-SwawHarnessRepositoryRootPathBudget `
+$RepositoryRoot = Assert-OnzoaRepositoryRootPathBudget `
     -RepositoryRoot (Join-Path $PSScriptRoot '..\..')
-$Context = New-SwawHarnessWindowsBootstrapContext `
+$Context = New-OnzoaWindowsBootstrapContext `
     -DataRepo (Join-Path $RepositoryRoot 'data.repo')
-$InstallRoot = Get-SwawHarnessToolchainTargetPath `
+$InstallRoot = Get-OnzoaToolchainTargetPath `
     -Context $Context `
     -Contract $Contract
-$Toolchain = Get-SwawHarnessValidToolchain `
+$Toolchain = Get-OnzoaValidToolchain `
     -Context $Context `
     -Contract $Contract `
     -InstallRoot $InstallRoot
@@ -37,7 +37,7 @@ if ($null -eq $Toolchain) {
         "'$PSScriptRoot\toolchain-setup.ps1' first."
     )
 }
-$Plan = Get-SwawHarnessToolchainEnvironment `
+$Plan = Get-OnzoaToolchainEnvironment `
     -Context $Context `
     -Contract $Contract `
     -Toolchain $Toolchain
@@ -55,7 +55,7 @@ if ($null -eq $Location.Provider -or
     [string]$Location.Provider.Name -cne 'FileSystem') {
     throw 'Toolchain commands require a filesystem working directory.'
 }
-$ExitCode = Invoke-SwawHarnessInheritedProcess `
+$ExitCode = Invoke-OnzoaInheritedProcess `
     -Executable ([string]$Executables[$Tool]) `
     -Arguments $ToolArguments `
     -WorkingDirectory ([IO.Path]::GetFullPath($Location.Path)) `

@@ -1,27 +1,27 @@
-use crate::skill_map::{assert_safe_segment, parse_relative_path};
+use crate::skill_tree::{assert_safe_segment, parse_relative_path};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum TreeStructureMode {
+pub enum SubtreeMode {
     Declared,
     ParentSuccess,
     NoStructure,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum SkillNodeMethod {
+pub enum InvocationMethod {
     Node,
-    Tree(TreeStructureMode),
+    Tree(SubtreeMode),
     Help,
     Plan,
 }
 
-impl SkillNodeMethod {
+impl InvocationMethod {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Node => "node",
-            Self::Tree(TreeStructureMode::Declared) => "tree",
-            Self::Tree(TreeStructureMode::ParentSuccess) => "tree.parent-success",
-            Self::Tree(TreeStructureMode::NoStructure) => "tree.no-structure",
+            Self::Tree(SubtreeMode::Declared) => "tree",
+            Self::Tree(SubtreeMode::ParentSuccess) => "tree.parent-success",
+            Self::Tree(SubtreeMode::NoStructure) => "tree.no-structure",
             Self::Help => "help",
             Self::Plan => "plan",
         }
@@ -30,9 +30,9 @@ impl SkillNodeMethod {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SkillInvocationTarget {
-    skill_map_id: String,
+    skill_tree_id: String,
     skill_path: Option<String>,
-    method: SkillNodeMethod,
+    method: InvocationMethod,
 }
 
 impl SkillInvocationTarget {
@@ -47,44 +47,44 @@ impl SkillInvocationTarget {
         let method = match segments.last().copied() {
             Some(".tree") => {
                 segments.pop();
-                SkillNodeMethod::Tree(TreeStructureMode::Declared)
+                InvocationMethod::Tree(SubtreeMode::Declared)
             }
             Some(".tree.parent-success") => {
                 segments.pop();
-                SkillNodeMethod::Tree(TreeStructureMode::ParentSuccess)
+                InvocationMethod::Tree(SubtreeMode::ParentSuccess)
             }
             Some(".tree.no-structure") => {
                 segments.pop();
-                SkillNodeMethod::Tree(TreeStructureMode::NoStructure)
+                InvocationMethod::Tree(SubtreeMode::NoStructure)
             }
             Some(".help") => {
                 segments.pop();
-                SkillNodeMethod::Help
+                InvocationMethod::Help
             }
             Some(".plan") => {
                 segments.pop();
-                SkillNodeMethod::Plan
+                InvocationMethod::Plan
             }
             Some(segment) if segment.starts_with('.') => {
                 return Err(format!(
-                    "unknown Core Host node method '{segment}' in Skill invocation target"
+                    "unknown Host invocation method '{segment}' in Skill invocation target"
                 ));
             }
-            _ => SkillNodeMethod::Node,
+            _ => InvocationMethod::Node,
         };
         if segments.is_empty() {
             return Err(format!(
-                "Skill invocation target must contain a SkillMapId: {value}"
+                "Skill invocation target must contain a SkillTreeId: {value}"
             ));
         }
-        if segments.len() < 2 && method != SkillNodeMethod::Help {
+        if segments.len() < 2 && method != InvocationMethod::Help {
             return Err(format!(
                 "Skill invocation target must contain a non-empty SkillPath: {value}"
             ));
         }
 
-        let skill_map_id = segments.remove(0);
-        assert_safe_segment(skill_map_id, "SkillMapId")?;
+        let skill_tree_id = segments.remove(0);
+        assert_safe_segment(skill_tree_id, "SkillTreeId")?;
         let skill_path = if segments.is_empty() {
             None
         } else {
@@ -94,21 +94,21 @@ impl SkillInvocationTarget {
         };
 
         Ok(Self {
-            skill_map_id: skill_map_id.to_owned(),
+            skill_tree_id: skill_tree_id.to_owned(),
             skill_path,
             method,
         })
     }
 
-    pub fn skill_map_id(&self) -> &str {
-        &self.skill_map_id
+    pub fn skill_tree_id(&self) -> &str {
+        &self.skill_tree_id
     }
 
     pub fn skill_path(&self) -> Option<&str> {
         self.skill_path.as_deref()
     }
 
-    pub fn method(&self) -> SkillNodeMethod {
+    pub fn method(&self) -> InvocationMethod {
         self.method
     }
 }
@@ -118,38 +118,38 @@ mod tests {
     use super::*;
 
     #[test]
-    fn target_separates_map_path_and_virtual_method() {
+    fn target_separates_tree_path_and_virtual_method() {
         for (source, path, method) in [
-            ("core/helloworld", Some("helloworld"), SkillNodeMethod::Node),
+            ("core/helloworld", Some("helloworld"), InvocationMethod::Node),
             (
                 "core/release/publish/.tree",
                 Some("release/publish"),
-                SkillNodeMethod::Tree(TreeStructureMode::Declared),
+                InvocationMethod::Tree(SubtreeMode::Declared),
             ),
             (
                 "core/release/publish/.tree.parent-success",
                 Some("release/publish"),
-                SkillNodeMethod::Tree(TreeStructureMode::ParentSuccess),
+                InvocationMethod::Tree(SubtreeMode::ParentSuccess),
             ),
             (
                 "core/release/publish/.tree.no-structure",
                 Some("release/publish"),
-                SkillNodeMethod::Tree(TreeStructureMode::NoStructure),
+                InvocationMethod::Tree(SubtreeMode::NoStructure),
             ),
             (
                 "core/helloworld/.help",
                 Some("helloworld"),
-                SkillNodeMethod::Help,
+                InvocationMethod::Help,
             ),
-            ("core/.help", None, SkillNodeMethod::Help),
+            ("core/.help", None, InvocationMethod::Help),
             (
                 "core/helloworld/.plan",
                 Some("helloworld"),
-                SkillNodeMethod::Plan,
+                InvocationMethod::Plan,
             ),
         ] {
             let target = SkillInvocationTarget::parse(source).unwrap();
-            assert_eq!(target.skill_map_id(), "core");
+            assert_eq!(target.skill_tree_id(), "core");
             assert_eq!(target.skill_path(), path);
             assert_eq!(target.method(), method);
         }

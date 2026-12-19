@@ -26,13 +26,13 @@ function New-MsvcManifestPayload {
         fileName = $FileName
         url = "https://download.visualstudio.microsoft.com/$Seed"
         size = 100 + $Seed.Length
-        sha256 = Get-SwawHarnessTextSha256 -Value $Seed
+        sha256 = Get-OnzoaTextSha256 -Value $Seed
     }
 }
 
-$Contract = Read-SwawHarnessWindowsBootstrapContract `
+$Contract = Read-OnzoaWindowsBootstrapContract `
     -Path (Join-Path $WindowsRoot 'contract.json')
-$Config = Get-SwawHarnessMsvcRecipeConfig
+$Config = Get-OnzoaMsvcRecipeConfig
 $ToolVersion = '14.51'
 $Packages = [Collections.Generic.List[object]]::new()
 $Packages.Add([pscustomobject]@{
@@ -80,7 +80,7 @@ $Packages.Add([pscustomobject]@{
     payloads = [object[]]$SdkPayloads.ToArray()
 })
 
-$Recipe = Resolve-SwawHarnessMsvcManifest `
+$Recipe = Resolve-OnzoaMsvcManifest `
     -Contract $Contract `
     -VisualStudioManifest ([pscustomobject]@{
         packages = [object[]]$Packages.ToArray()
@@ -105,7 +105,7 @@ $Packages.Add([pscustomobject]@{
 })
 $DuplicateRejected = $false
 try {
-    [void](Resolve-SwawHarnessMsvcManifest `
+    [void](Resolve-OnzoaMsvcManifest `
         -Contract $Contract `
         -VisualStudioManifest ([pscustomobject]@{
             packages = [object[]]$Packages.ToArray()

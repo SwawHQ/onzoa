@@ -11,11 +11,11 @@ Set-StrictMode -Version 2.0
 
 . (Join-Path $PSScriptRoot 'candidate-build.ps1')
 
-$RepositoryRoot = Assert-SwawHarnessRepositoryRootPathBudget `
+$RepositoryRoot = Assert-OnzoaRepositoryRootPathBudget `
     -RepositoryRoot (Join-Path $PSScriptRoot '..\..\..')
-$Context = New-SwawHarnessWindowsBootstrapContext `
+$Context = New-OnzoaWindowsBootstrapContext `
     -DataRepo (Join-Path $RepositoryRoot 'data.repo')
-Invoke-SwawHarnessWindowsCoreHostCandidateBuild `
+Invoke-OnzoaWindowsHostCandidateBuild `
     -Context $Context `
     -CargoPath $CargoPath `
     -EnvironmentVariables $EnvironmentVariables `

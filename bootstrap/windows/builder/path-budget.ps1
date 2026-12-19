@@ -3,17 +3,17 @@
 . (Join-Path $PSScriptRoot 'foundation.ps1')
 . (Join-Path $PSScriptRoot 'physical-path.ps1')
 
-$script:SwawHarnessMaximumRepositoryRootLength = 60
-$script:SwawHarnessMaximumNativePathLength = 240
-$script:SwawHarnessMaximumUserIdLength = 16
-$script:SwawHarnessPinnedRustLibraryFileLength = 51
-$script:SwawHarnessPinnedMsvcRelativePathLength = 121
-$script:SwawHarnessPinnedMsvcInstalledRelativePath = (
+$script:OnzoaMaximumRepositoryRootLength = 60
+$script:OnzoaMaximumNativePathLength = 240
+$script:OnzoaMaximumUserIdLength = 16
+$script:OnzoaPinnedRustLibraryFileLength = 51
+$script:OnzoaPinnedMsvcRelativePathLength = 121
+$script:OnzoaPinnedMsvcInstalledRelativePath = (
     'Windows Kits\10\Include\10.0.28000.0\cppwinrt\winrt\impl\' +
     'windows.applicationmodel.appointments.appointmentsprovider.0.h'
 )
 
-function Test-SwawHarnessFullyQualifiedPath {
+function Test-OnzoaFullyQualifiedPath {
     param(
         [Parameter(Mandatory = $true)]
         [AllowEmptyString()]
@@ -34,25 +34,25 @@ function Test-SwawHarnessFullyQualifiedPath {
     return $Root -cmatch '^[A-Za-z]:[\\/]' -or $Root.StartsWith('\\')
 }
 
-function Get-SwawHarnessWindowsPathBudget {
+function Get-OnzoaWindowsPathBudget {
     return [pscustomobject][ordered]@{
         MaximumRepositoryRootLength =
-            $script:SwawHarnessMaximumRepositoryRootLength
-        MaximumNativePathLength = $script:SwawHarnessMaximumNativePathLength
-        MaximumUserIdLength = $script:SwawHarnessMaximumUserIdLength
+            $script:OnzoaMaximumRepositoryRootLength
+        MaximumNativePathLength = $script:OnzoaMaximumNativePathLength
+        MaximumUserIdLength = $script:OnzoaMaximumUserIdLength
     }
 }
 
-function Assert-SwawHarnessRepositoryRootPathBudget {
+function Assert-OnzoaRepositoryRootPathBudget {
     param([Parameter(Mandatory = $true)][string]$RepositoryRoot)
 
-    $RepositoryRoot = Assert-SwawHarnessPhysicalRepositoryRoot `
+    $RepositoryRoot = Assert-OnzoaPhysicalRepositoryRoot `
         -RepositoryRoot $RepositoryRoot
     if ($RepositoryRoot.Length -gt
-        $script:SwawHarnessMaximumRepositoryRootLength) {
+        $script:OnzoaMaximumRepositoryRootLength) {
         throw (
             'Windows Bootstrap supports an absolute repository root no longer ' +
-            "than $($script:SwawHarnessMaximumRepositoryRootLength) " +
+            "than $($script:OnzoaMaximumRepositoryRootLength) " +
             "characters; measured $($RepositoryRoot.Length): $RepositoryRoot. " +
             'Move the repository to a shorter parent path before Bootstrap.'
         )
@@ -60,7 +60,7 @@ function Assert-SwawHarnessRepositoryRootPathBudget {
     return $RepositoryRoot
 }
 
-function Assert-SwawHarnessNativePathBudget {
+function Assert-OnzoaNativePathBudget {
     param(
         [Parameter(Mandatory = $true)]
         [AllowEmptyCollection()]
@@ -70,18 +70,18 @@ function Assert-SwawHarnessNativePathBudget {
 
     $Longest = $null
     foreach ($Path in $Paths) {
-        $FullPath = Get-SwawHarnessFullPath -Path $Path
+        $FullPath = Get-OnzoaFullPath -Path $Path
         if ($null -eq $Longest -or
             $FullPath.Length -gt ([string]$Longest).Length) {
             $Longest = $FullPath
         }
         if ($FullPath.Length -gt
-            $script:SwawHarnessMaximumNativePathLength) {
+            $script:OnzoaMaximumNativePathLength) {
             throw (
                 "$Description exceeds the Windows Bootstrap native-path " +
-                "budget of $($script:SwawHarnessMaximumNativePathLength) " +
+                "budget of $($script:OnzoaMaximumNativePathLength) " +
                 "characters; measured $($FullPath.Length): $FullPath. " +
-                'Use a HarnessRoot within the declared 60-character ' +
+                'Use an OnzoaRoot within the declared 60-character ' +
                 'support boundary.'
             )
         }
@@ -89,13 +89,13 @@ function Assert-SwawHarnessNativePathBudget {
     return $Longest
 }
 
-function Assert-SwawHarnessNativeTreePathBudget {
+function Assert-OnzoaNativeTreePathBudget {
     param(
         [Parameter(Mandatory = $true)][string]$Root,
         [Parameter(Mandatory = $true)][string]$Description
     )
 
-    $Root = Get-SwawHarnessFullPath -Path $Root
+    $Root = Get-OnzoaFullPath -Path $Root
     $Paths = [Collections.Generic.List[string]]::new()
     $Paths.Add($Root)
     if ([IO.Directory]::Exists($Root)) {
@@ -103,12 +103,12 @@ function Assert-SwawHarnessNativeTreePathBudget {
             $Paths.Add([string]$Item.FullName)
         }
     }
-    return Assert-SwawHarnessNativePathBudget `
+    return Assert-OnzoaNativePathBudget `
         -Paths $Paths.ToArray() `
         -Description $Description
 }
 
-function Assert-SwawHarnessToolchainInstallPathBudget {
+function Assert-OnzoaToolchainInstallPathBudget {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
         [Parameter(Mandatory = $true)][object]$Contract,
@@ -117,11 +117,11 @@ function Assert-SwawHarnessToolchainInstallPathBudget {
 
     $MaximumLocator = $ToolchainId.Substring(
         0,
-        $script:SwawHarnessToolchainLocatorMaximumLength
+        $script:OnzoaToolchainLocatorMaximumLength
     )
-    $ToolchainName = Get-SwawHarnessRustToolchainName -Contract $Contract
+    $ToolchainName = Get-OnzoaRustToolchainName -Contract $Contract
     $LongestPinnedRustLibrary = 'x' *
-        $script:SwawHarnessPinnedRustLibraryFileLength
+        $script:OnzoaPinnedRustLibraryFileLength
     $RustLibrarySuffix = Join-Path (
         "lib\rustlib\$($Contract.PlatformTargetId)\lib"
     ) $LongestPinnedRustLibrary
@@ -136,21 +136,21 @@ function Assert-SwawHarnessToolchainInstallPathBudget {
         ) $RustLibrarySuffix)
         (Join-Path (
             Join-Path $Context.StageRoot "$MaximumLocator\publish"
-        ) ('x' * $script:SwawHarnessPinnedMsvcRelativePathLength))
+        ) ('x' * $script:OnzoaPinnedMsvcRelativePathLength))
         (Join-Path $Context.StageRoot "$MaximumLocator\msi")
         (Join-Path (
-            Join-Path $Context.HarnessRoot (
-                "data\$('u' * $script:SwawHarnessMaximumUserIdLength)\" +
+            Join-Path $Context.OnzoaRoot (
+                "data\$('u' * $script:OnzoaMaximumUserIdLength)\" +
                 "release\dev\setup\$MaximumLocator\m"
             )
-        ) $script:SwawHarnessPinnedMsvcInstalledRelativePath)
+        ) $script:OnzoaPinnedMsvcInstalledRelativePath)
     )
-    [void](Assert-SwawHarnessNativePathBudget `
+    [void](Assert-OnzoaNativePathBudget `
         -Paths $Paths `
         -Description 'Planned portable toolchain path')
 }
 
-function Get-SwawHarnessCargoPlannedPaths {
+function Get-OnzoaCargoPlannedPaths {
     param(
         [Parameter(Mandatory = $true)][string]$TargetRoot,
         [Parameter(Mandatory = $true)][string]$PlatformTargetId,
@@ -174,7 +174,7 @@ function Get-SwawHarnessCargoPlannedPaths {
     )
 }
 
-function Assert-SwawHarnessCargoBuildPathBudget {
+function Assert-OnzoaCargoBuildPathBudget {
     param(
         [Parameter(Mandatory = $true)][string]$TargetRoot,
         [Parameter(Mandatory = $true)][object]$Contract,
@@ -184,7 +184,7 @@ function Assert-SwawHarnessCargoBuildPathBudget {
     )
 
     $Paths = [Collections.Generic.List[string]]::new()
-    foreach ($Path in Get-SwawHarnessCargoPlannedPaths `
+    foreach ($Path in Get-OnzoaCargoPlannedPaths `
         -TargetRoot $TargetRoot `
         -PlatformTargetId ([string]$Contract.PlatformTargetId) `
         -Package ([string]$Contract.ProductPackage) `
@@ -194,12 +194,12 @@ function Assert-SwawHarnessCargoBuildPathBudget {
     foreach ($Path in @($CargoPath, $ManifestPath, $WorkingDirectory)) {
         $Paths.Add([string]$Path)
     }
-    [void](Assert-SwawHarnessNativePathBudget `
+    [void](Assert-OnzoaNativePathBudget `
         -Paths $Paths.ToArray() `
         -Description 'Planned Cargo build path')
 }
 
-function Assert-SwawHarnessExternalProcessPathBudget {
+function Assert-OnzoaExternalProcessPathBudget {
     param(
         [Parameter(Mandatory = $true)][string]$Executable,
         [Parameter(Mandatory = $true)]
@@ -223,14 +223,14 @@ function Assert-SwawHarnessExternalProcessPathBudget {
             )) {
                 $EmbeddedPathChecked = $true
                 $Candidate = $Value.Substring($Prefix.Length)
-                if (Test-SwawHarnessFullyQualifiedPath -Path $Candidate) {
+                if (Test-OnzoaFullyQualifiedPath -Path $Candidate) {
                     $Paths.Add($Candidate)
                 }
                 break
             }
         }
         if (-not $EmbeddedPathChecked -and
-            (Test-SwawHarnessFullyQualifiedPath -Path $Value)) {
+            (Test-OnzoaFullyQualifiedPath -Path $Value)) {
             $Paths.Add($Value)
         }
     }
@@ -239,12 +239,12 @@ function Assert-SwawHarnessExternalProcessPathBudget {
             continue
         }
         foreach ($Value in ([string]$EnvironmentVariables[$Name]).Split(';')) {
-            if (Test-SwawHarnessFullyQualifiedPath -Path $Value) {
+            if (Test-OnzoaFullyQualifiedPath -Path $Value) {
                 $Paths.Add($Value)
             }
         }
     }
-    [void](Assert-SwawHarnessNativePathBudget `
+    [void](Assert-OnzoaNativePathBudget `
         -Paths $Paths.ToArray() `
         -Description 'External tool process path')
 }

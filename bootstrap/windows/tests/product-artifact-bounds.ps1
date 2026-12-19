@@ -36,10 +36,10 @@ $WindowsRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 
 $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $WindowsRoot '..\..'))
 . (Join-Path $PSScriptRoot 'paths.ps1')
-$DataRepo = Resolve-SwawHarnessWindowsTestDataRepo `
+$DataRepo = Resolve-OnzoaWindowsTestDataRepo `
     -DataRepo $DataRepo `
     -RepositoryRoot $RepositoryRoot
-$TestRoot = New-SwawHarnessWindowsTestRunRoot -DataRepo $DataRepo
+$TestRoot = New-OnzoaWindowsTestRunRoot -DataRepo $DataRepo
 $WindowsBuildRoot = Join-Path $TestRoot 'windows.build'
 $BuildRoot = Join-Path $WindowsBuildRoot 'bounds-test'
 $LockRoot = Join-Path $TestRoot 'windows.locks'
@@ -80,10 +80,10 @@ try {
     } finally {
         $SourceStream.Dispose()
     }
-    $Sha256 = Get-SwawHarnessFileSha256 -Path $SourcePath
+    $Sha256 = Get-OnzoaFileSha256 -Path $SourcePath
 
     $CandidatePublisherRejected = Test-ProductArtifactBoundsRejection {
-        [void](Publish-SwawHarnessBootstrapCandidate `
+        [void](Publish-OnzoaBootstrapCandidate `
             -ArtifactPath $SourcePath `
             -Contract $Contract `
             -BuildRoot $BuildRoot `
@@ -93,7 +93,7 @@ try {
         -Condition $CandidatePublisherRejected `
         -Message 'Candidate publication accepted product maximum + 1 byte'
 
-    $CandidateId = Get-SwawHarnessCandidateId `
+    $CandidateId = Get-OnzoaCandidateId `
         -ContractRevision $Contract.Revision `
         -PlatformTargetId $Contract.PlatformTargetId `
         -Name $Contract.ProductBinary `
@@ -107,7 +107,7 @@ try {
         $false
     )
     $CandidateReaderRejected = Test-ProductArtifactBoundsRejection {
-        [void](Read-SwawHarnessBootstrapCandidate `
+        [void](Read-OnzoaBootstrapCandidate `
             -CandidateRoot $CandidateRoot `
             -Contract $Contract `
             -BuildRoot $BuildRoot)
@@ -124,7 +124,7 @@ try {
         Sha256 = $Sha256
     }
     $ReleasePublisherRejected = Test-ProductArtifactBoundsRejection {
-        [void](Publish-SwawHarnessBootstrapRelease `
+        [void](Publish-OnzoaBootstrapRelease `
             -Context $Context `
             -Contracts @($Contract) `
             -Candidates @($Candidate))
@@ -141,7 +141,7 @@ try {
             Length = $MaximumBytes
             Sha256 = $Sha256
         }
-        [void](Publish-SwawHarnessBootstrapRelease `
+        [void](Publish-OnzoaBootstrapRelease `
             -Context $Context `
             -Contracts @($Contract) `
             -Candidates @($DeclaredWithinLimit))
@@ -152,7 +152,7 @@ try {
 
     $MismatchedSourcePath = Join-Path $BuildRoot 'mismatched-source.exe'
     [IO.File]::WriteAllBytes($MismatchedSourcePath, [byte[]](1, 2))
-    $MismatchedSha256 = Get-SwawHarnessFileSha256 `
+    $MismatchedSha256 = Get-OnzoaFileSha256 `
         -Path $MismatchedSourcePath
     $ActualLengthRejected = Test-ProductArtifactBoundsRejection {
         $MismatchedCandidate = [pscustomobject][ordered]@{
@@ -162,7 +162,7 @@ try {
             Length = 1
             Sha256 = $MismatchedSha256
         }
-        [void](Publish-SwawHarnessBootstrapRelease `
+        [void](Publish-OnzoaBootstrapRelease `
             -Context $Context `
             -Contracts @($Contract) `
             -Candidates @($MismatchedCandidate))
@@ -171,7 +171,7 @@ try {
         -Condition $ActualLengthRejected `
         -Message 'Release staging accepted a mismatched actual artifact length'
 
-    $ReleaseId = Get-SwawHarnessReleaseId `
+    $ReleaseId = Get-OnzoaReleaseId `
         -PlatformTargetId $Contract.PlatformTargetId `
         -Artifacts @([pscustomobject]@{
             Name = $Contract.ProductBinary
@@ -186,7 +186,7 @@ try {
         $false
     )
     $ReleaseManifest = [ordered]@{
-        schema = $script:SwawHarnessReleaseSchema
+        schema = $script:OnzoaReleaseSchema
         releaseId = $ReleaseId
         platformTargetId = $Contract.PlatformTargetId
         artifacts = @([ordered]@{
@@ -197,11 +197,11 @@ try {
     }
     [IO.File]::WriteAllText(
         (Join-Path $ReleaseRoot 'manifest.json'),
-        (ConvertTo-SwawHarnessJsonText -Value $ReleaseManifest),
+        (ConvertTo-OnzoaJsonText -Value $ReleaseManifest),
         [Text.UTF8Encoding]::new($false)
     )
     $ReleaseReaderRejected = Test-ProductArtifactBoundsRejection {
-        [void](Read-SwawHarnessRelease `
+        [void](Read-OnzoaRelease `
             -ReleaseRoot $ReleaseRoot `
             -ReleaseId $ReleaseId `
             -Contracts @($Contract) `

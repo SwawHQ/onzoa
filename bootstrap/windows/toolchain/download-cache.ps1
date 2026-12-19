@@ -5,12 +5,12 @@
 
 Add-Type -AssemblyName System.Net.Http
 
-function Get-SwawHarnessSourceFileName {
+function Get-OnzoaSourceFileName {
     param([Parameter(Mandatory = $true)][string]$Source)
 
     if ([IO.File]::Exists($Source)) {
         return [IO.Path]::GetFileName(
-            (Get-SwawHarnessFullPath -Path $Source)
+            (Get-OnzoaFullPath -Path $Source)
         )
     }
     $Uri = $null
@@ -27,14 +27,14 @@ function Get-SwawHarnessSourceFileName {
     return $Name
 }
 
-function Remove-SwawHarnessDownloadTemporaryFile {
+function Remove-OnzoaDownloadTemporaryFile {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
         [Parameter(Mandatory = $true)][string]$ControlledRoot
     )
 
     if ([IO.File]::Exists($Path)) {
-        $Path = Assert-SwawHarnessPathInsideRoot `
+        $Path = Assert-OnzoaPathInsideRoot `
             -Path $Path `
             -Root $ControlledRoot `
             -Activity 'cleaning a download temporary file'
@@ -42,14 +42,14 @@ function Remove-SwawHarnessDownloadTemporaryFile {
     }
 }
 
-function Remove-SwawHarnessOrphanedDownloads {
+function Remove-OnzoaOrphanedDownloads {
     param(
         [Parameter(Mandatory = $true)][string]$Directory,
         [Parameter(Mandatory = $true)][string]$ArtifactName,
         [Parameter(Mandatory = $true)][string]$ControlledRoot
     )
 
-    $Directory = Assert-SwawHarnessPathInsideRoot `
+    $Directory = Assert-OnzoaPathInsideRoot `
         -Path $Directory `
         -Root $ControlledRoot `
         -Activity 'cleaning orphaned downloads'
@@ -71,7 +71,7 @@ function Remove-SwawHarnessOrphanedDownloads {
     }
 }
 
-function Copy-SwawHarnessBoundedStream {
+function Copy-OnzoaBoundedStream {
     param(
         [Parameter(Mandatory = $true)][IO.Stream]$InputStream,
         [Parameter(Mandatory = $true)][string]$Destination,
@@ -110,7 +110,7 @@ function Copy-SwawHarnessBoundedStream {
     return $TotalBytes
 }
 
-function Invoke-SwawHarnessHttpsDownload {
+function Invoke-OnzoaHttpsDownload {
     param(
         [Parameter(Mandatory = $true)][string]$Source,
         [Parameter(Mandatory = $true)][string]$Destination,
@@ -136,7 +136,7 @@ function Invoke-SwawHarnessHttpsDownload {
         $Client = [Net.Http.HttpClient]::new($Handler)
         $Client.Timeout = [TimeSpan]::FromSeconds(900)
         $Client.DefaultRequestHeaders.UserAgent.ParseAdd(
-            'Swaw-Harness-Bootstrap/2'
+            'Onzoa-Bootstrap/2'
         )
         $Response = $Client.GetAsync(
             $Uri,
@@ -154,7 +154,7 @@ function Invoke-SwawHarnessHttpsDownload {
         }
         $InputStream = $Response.Content.ReadAsStreamAsync().
             GetAwaiter().GetResult()
-        [void](Copy-SwawHarnessBoundedStream `
+        [void](Copy-OnzoaBoundedStream `
             -InputStream $InputStream `
             -Destination $Destination `
             -MaximumBytes $MaximumBytes)
@@ -175,7 +175,7 @@ function Invoke-SwawHarnessHttpsDownload {
     }
 }
 
-function Invoke-SwawHarnessDownload {
+function Invoke-OnzoaDownload {
     param(
         [Parameter(Mandatory = $true)][string]$Source,
         [Parameter(Mandatory = $true)][string]$Destination,
@@ -186,7 +186,7 @@ function Invoke-SwawHarnessDownload {
     if ($MaximumBytes -le 0 -or $MaximumBytes -gt 4GB) {
         throw 'Download byte budget must be between 1 byte and 4 GiB.'
     }
-    $Destination = Assert-SwawHarnessPathInsideRoot `
+    $Destination = Assert-OnzoaPathInsideRoot `
         -Path $Destination `
         -Root $ControlledRoot `
         -Activity 'downloading a Bootstrap artifact'
@@ -201,14 +201,14 @@ function Invoke-SwawHarnessDownload {
 
     try {
         if ([IO.File]::Exists($Source)) {
-            $SourcePath = Get-SwawHarnessFullPath -Path $Source
-            [void](Assert-SwawHarnessRegularFile `
+            $SourcePath = Get-OnzoaFullPath -Path $Source
+            [void](Assert-OnzoaRegularFile `
                 -Path $SourcePath `
                 -Description 'local Bootstrap artifact' `
                 -MaximumBytes $MaximumBytes)
             $InputStream = [IO.File]::OpenRead($SourcePath)
             try {
-                [void](Copy-SwawHarnessBoundedStream `
+                [void](Copy-OnzoaBoundedStream `
                     -InputStream $InputStream `
                     -Destination $TemporaryPath `
                     -MaximumBytes $MaximumBytes)
@@ -219,7 +219,7 @@ function Invoke-SwawHarnessDownload {
             $Failures = [Collections.Generic.List[string]]::new()
             for ($Attempt = 1; $Attempt -le 3; $Attempt++) {
                 try {
-                    Invoke-SwawHarnessHttpsDownload `
+                    Invoke-OnzoaHttpsDownload `
                         -Source $Source `
                         -Destination $TemporaryPath `
                         -MaximumBytes $MaximumBytes
@@ -228,7 +228,7 @@ function Invoke-SwawHarnessDownload {
                     $Failures.Add(
                         "attempt $Attempt`: $($_.Exception.Message)"
                     )
-                    Remove-SwawHarnessDownloadTemporaryFile `
+                    Remove-OnzoaDownloadTemporaryFile `
                         -Path $TemporaryPath `
                         -ControlledRoot $ControlledRoot
                     if ($Attempt -lt 3) {
@@ -254,13 +254,13 @@ function Invoke-SwawHarnessDownload {
     } catch {
         throw "Download failed for '$Source': $($_.Exception.Message)"
     } finally {
-        Remove-SwawHarnessDownloadTemporaryFile `
+        Remove-OnzoaDownloadTemporaryFile `
             -Path $TemporaryPath `
             -ControlledRoot $ControlledRoot
     }
 }
 
-function Get-SwawHarnessVerifiedArtifact {
+function Get-OnzoaVerifiedArtifact {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
         [Parameter(Mandatory = $true)][string]$Source,
@@ -275,7 +275,7 @@ function Get-SwawHarnessVerifiedArtifact {
         $ExpectedSha256 -cnotmatch '^[a-f0-9]{64}$') {
         throw "$Description has an invalid pinned identity."
     }
-    $Name = Get-SwawHarnessSourceFileName -Source $Source
+    $Name = Get-OnzoaSourceFileName -Source $Source
     if ($Name -in @('.', '..') -or
         $Name.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0) {
         throw "$Description has an invalid file name: $Name"
@@ -283,28 +283,28 @@ function Get-SwawHarnessVerifiedArtifact {
     $ArtifactRoot = Join-Path $Context.DownloadRoot (
         "sha256\$($ExpectedSha256.Substring(0, 2))\$ExpectedSha256"
     )
-    $ArtifactRoot = Assert-SwawHarnessPathInsideRoot `
+    $ArtifactRoot = Assert-OnzoaPathInsideRoot `
         -Path $ArtifactRoot `
         -Root $Context.CacheRoot `
         -Activity "using the $Description cache"
     $Path = Join-Path $ArtifactRoot $Name
-    $Lock = Enter-SwawHarnessFileLock `
+    $Lock = Enter-OnzoaFileLock `
         -Path (Join-Path $Context.LockRoot "artifact-$ExpectedSha256.lock") `
         -ControlledRoot $Context.DataRepo
     try {
         if ([IO.File]::Exists($ArtifactRoot)) {
-            Remove-SwawHarnessControlledPath `
+            Remove-OnzoaControlledPath `
                 -Path $ArtifactRoot `
                 -ControlledRoot $Context.CacheRoot `
                 -Activity "repairing the $Description cache root"
         }
         [void][IO.Directory]::CreateDirectory($ArtifactRoot)
-        Remove-SwawHarnessOrphanedDownloads `
+        Remove-OnzoaOrphanedDownloads `
             -Directory $ArtifactRoot `
             -ArtifactName $Name `
             -ControlledRoot $Context.CacheRoot
         if ([IO.Directory]::Exists($Path)) {
-            Remove-SwawHarnessControlledPath `
+            Remove-OnzoaControlledPath `
                 -Path $Path `
                 -ControlledRoot $Context.CacheRoot `
                 -Activity "repairing the $Description cache"
@@ -318,32 +318,32 @@ function Get-SwawHarnessVerifiedArtifact {
                 [long]$Item.Length -le $MaximumBytes -and
                 ($ExpectedLength -eq 0 -or
                     [long]$Item.Length -eq $ExpectedLength) -and
-                (Get-SwawHarnessFileSha256 -Path $Path) -ceq
+                (Get-OnzoaFileSha256 -Path $Path) -ceq
                     $ExpectedSha256
             )
             if (-not $Valid) {
-                Remove-SwawHarnessControlledPath `
+                Remove-OnzoaControlledPath `
                     -Path $Path `
                     -ControlledRoot $Context.CacheRoot `
                     -Activity "removing a corrupt $Description cache"
             }
         }
         if (-not [IO.File]::Exists($Path)) {
-            Invoke-SwawHarnessDownload `
+            Invoke-OnzoaDownload `
                 -Source $Source `
                 -Destination $Path `
                 -ControlledRoot $Context.CacheRoot `
                 -MaximumBytes $MaximumBytes
         }
-        $Item = Assert-SwawHarnessRegularFile `
+        $Item = Assert-OnzoaRegularFile `
             -Path $Path `
             -Description $Description `
             -MaximumBytes $MaximumBytes
         if (($ExpectedLength -gt 0 -and
                 [long]$Item.Length -ne $ExpectedLength) -or
-            (Get-SwawHarnessFileSha256 -Path $Path) -cne
+            (Get-OnzoaFileSha256 -Path $Path) -cne
                 $ExpectedSha256) {
-            Remove-SwawHarnessControlledPath `
+            Remove-OnzoaControlledPath `
                 -Path $Path `
                 -ControlledRoot $Context.CacheRoot `
                 -Activity "removing an unverified $Description"

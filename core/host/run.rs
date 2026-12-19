@@ -6,15 +6,15 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
-use swaw_harness_core_protocol::{BaseResourceSpace, SkillInvocationTarget};
+use onzoa_protocol::{BaseResourceSpace, SkillInvocationTarget};
 use uuid::Uuid;
 use windows_sys::Win32::Storage::FileSystem::{
     MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW,
 };
 
-use crate::dispatch::PreparedCall;
+use crate::dispatch::PreparedToolCall;
 
-const RUN_SCHEMA: &str = "swaw.harness.run/v1";
+const RUN_SCHEMA: &str = "onzoa.run/v1";
 const RUN_DOCUMENT_NAME: &str = "run.json";
 const RUN_DOCUMENT_TEMPORARY_NAME: &str = ".run.json.tmp";
 const REPARSE_POINT: u32 = 0x400;
@@ -30,7 +30,7 @@ impl RunWorkspace {
     pub(crate) fn start(
         user_home: &Path,
         target: &SkillInvocationTarget,
-        call: &mut PreparedCall,
+        call: &mut PreparedToolCall,
     ) -> Result<Self, String> {
         let skill_path = target
             .skill_path()
@@ -38,7 +38,7 @@ impl RunWorkspace {
         let runs_root = user_home.join(BaseResourceSpace::Runs.name());
         ensure_runs_root(&runs_root)?;
         let (run_id, root) = create_run_root(&runs_root)?;
-        let node_directory = match create_node_directory(&root, target.skill_map_id(), skill_path) {
+        let node_directory = match create_node_directory(&root, target.skill_tree_id(), skill_path) {
             Ok(directory) => directory,
             Err(error) => {
                 let _ = fs::remove_dir_all(&root);
@@ -111,7 +111,7 @@ struct RunDocument {
     run_id: String,
     started_at_unix_ms: u64,
     target: RunTarget,
-    module_release: RunModuleRelease,
+    tool_release: RunToolRelease,
     arguments_utf16: Vec<Vec<u16>>,
     result: RunResult,
 }
@@ -121,19 +121,19 @@ impl RunDocument {
         run_id: &str,
         target: &SkillInvocationTarget,
         skill_path: &str,
-        call: &PreparedCall,
+        call: &PreparedToolCall,
     ) -> Result<Self, String> {
         Ok(Self {
             schema: RUN_SCHEMA,
             run_id: run_id.to_owned(),
             started_at_unix_ms: unix_milliseconds()?,
             target: RunTarget {
-                skill_map_id: target.skill_map_id().to_owned(),
+                skill_tree_id: target.skill_tree_id().to_owned(),
                 skill_path: skill_path.to_owned(),
                 method: target.method().name(),
             },
-            module_release: RunModuleRelease {
-                module: call.module().to_owned(),
+            tool_release: RunToolRelease {
+                tool: call.tool().to_owned(),
                 version: call.version().to_owned(),
                 platform_target_id: call.platform_target_id().to_owned(),
                 executable: call.executable_name().to_owned(),
@@ -152,15 +152,15 @@ impl RunDocument {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct RunTarget {
-    skill_map_id: String,
+    skill_tree_id: String,
     skill_path: String,
     method: &'static str,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct RunModuleRelease {
-    module: String,
+struct RunToolRelease {
+    tool: String,
     version: String,
     platform_target_id: String,
     executable: String,
@@ -279,15 +279,15 @@ fn create_run_root(runs_root: &Path) -> Result<(String, PathBuf), String> {
 
 fn create_node_directory(
     run_root: &Path,
-    skill_map_id: &str,
+    skill_tree_id: &str,
     skill_path: &str,
 ) -> Result<PathBuf, String> {
     let mut directory = run_root.to_owned();
-    for segment in std::iter::once(skill_map_id).chain(skill_path.split('/')) {
+    for segment in std::iter::once(skill_tree_id).chain(skill_path.split('/')) {
         directory.push(segment);
         fs::create_dir(&directory).map_err(|error| {
             format!(
-                "cannot create Run node directory '{}': {error}",
+                "cannot create Node Working Directory '{}': {error}",
                 directory.display()
             )
         })?;
@@ -353,9 +353,9 @@ mod tests {
     fn run_workspace_uses_one_uuid_v7_root_and_exact_node_path() {
         let user_home = temporary_user_home("workspace");
         let executable = std::env::current_exe().unwrap();
-        let mut call = PreparedCall::for_test(
+        let mut call = PreparedToolCall::for_test(
             executable.clone(),
-            vec![OsString::from("Swaw"), OsString::from_wide(&[0xd800])],
+            vec![OsString::from("Onzoa"), OsString::from_wide(&[0xd800])],
             executable.parent().unwrap().to_owned(),
         );
         let target = SkillInvocationTarget::parse("core/release/publish").unwrap();
@@ -381,12 +381,12 @@ mod tests {
             serde_json::from_slice(&fs::read(run_root.join(RUN_DOCUMENT_NAME)).unwrap()).unwrap();
         assert_eq!(document["schema"], RUN_SCHEMA);
         assert_eq!(document["runId"], run_id);
-        assert_eq!(document["target"]["skillMapId"], "core");
+        assert_eq!(document["target"]["skillTreeId"], "core");
         assert_eq!(document["target"]["skillPath"], "release/publish");
         assert_eq!(document["target"]["method"], "node");
         assert_eq!(
             document["argumentsUtf16"][0],
-            serde_json::json!([83, 119, 97, 119])
+            serde_json::json!([79, 110, 122, 111, 97])
         );
         assert_eq!(document["argumentsUtf16"][1], serde_json::json!([0xd800]));
         assert_eq!(document["result"]["state"], "completed");
@@ -410,7 +410,7 @@ mod tests {
 
     fn temporary_user_home(label: &str) -> PathBuf {
         let root = std::env::temp_dir().join(format!(
-            "swaw-harness-run-{label}-{}-{}",
+            "onzoa-run-{label}-{}-{}",
             std::process::id(),
             Uuid::now_v7().simple()
         ));

@@ -3,18 +3,18 @@
 . (Join-Path $PSScriptRoot 'foundation.ps1')
 . (Join-Path $PSScriptRoot 'filesystem.ps1')
 
-function New-SwawHarnessWindowsBootstrapContext {
+function New-OnzoaWindowsBootstrapContext {
     param(
         [Parameter(Mandatory = $true)]
         [string]$DataRepo
     )
 
-    Assert-SwawHarnessWindowsX64
-    $DataRepo = Assert-SwawHarnessControlledRoot `
+    Assert-OnzoaWindowsX64
+    $DataRepo = Assert-OnzoaControlledRoot `
         -Root $DataRepo `
         -Description 'DataRepo'
     [void][IO.Directory]::CreateDirectory($DataRepo)
-    [void](Assert-SwawHarnessControlledRoot `
+    [void](Assert-OnzoaControlledRoot `
         -Root $DataRepo `
         -Description 'DataRepo')
 
@@ -28,21 +28,21 @@ function New-SwawHarnessWindowsBootstrapContext {
         LogRoot = 'windows.logs'
     }
     foreach ($Name in @($Roots.Keys)) {
-        $Roots[$Name] = Assert-SwawHarnessPathInsideRoot `
+        $Roots[$Name] = Assert-OnzoaPathInsideRoot `
             -Path (Join-Path $DataRepo $Roots[$Name]) `
             -Root $DataRepo `
             -Activity "using Windows Bootstrap $Name"
         if ([IO.Directory]::Exists($Roots[$Name])) {
-            [void](Assert-SwawHarnessControlledRoot `
+            [void](Assert-OnzoaControlledRoot `
                 -Root $Roots[$Name] `
                 -Description $Name)
-        } elseif (Test-SwawHarnessPathExists -Path $Roots[$Name]) {
+        } elseif (Test-OnzoaPathExists -Path $Roots[$Name]) {
             throw "$Name must be a regular directory: $($Roots[$Name])"
         }
     }
 
     return [pscustomobject][ordered]@{
-        HarnessRoot = Split-Path -Path $DataRepo -Parent
+        OnzoaRoot = Split-Path -Path $DataRepo -Parent
         DataRepo = $DataRepo
         BootstrapReleaseRoot = $Roots.BootstrapReleaseRoot
         BuildRoot = $Roots.BuildRoot

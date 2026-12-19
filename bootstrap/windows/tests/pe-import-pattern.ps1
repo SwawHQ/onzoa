@@ -30,7 +30,7 @@ $ExternalCrtLibraries = @(
 )
 foreach ($LibraryName in $ExternalCrtLibraries) {
     Assert-PeImportPatternTest `
-        -Condition (Test-SwawHarnessExternalCrtImport `
+        -Condition (Test-OnzoaExternalCrtImport `
             -LibraryName $LibraryName) `
         -Message "external runtime was allowed: $LibraryName"
 }
@@ -43,7 +43,7 @@ $SystemLibraries = @(
 )
 foreach ($LibraryName in $SystemLibraries) {
     Assert-PeImportPatternTest `
-        -Condition (-not (Test-SwawHarnessExternalCrtImport `
+        -Condition (-not (Test-OnzoaExternalCrtImport `
             -LibraryName $LibraryName)) `
         -Message "system library was rejected: $LibraryName"
 }

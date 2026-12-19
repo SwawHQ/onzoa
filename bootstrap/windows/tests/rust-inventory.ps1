@@ -27,25 +27,25 @@ $WindowsRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 . (Join-Path $WindowsRoot 'toolchain\rust\inventory.ps1')
 $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $WindowsRoot '..\..'))
 . (Join-Path $PSScriptRoot 'paths.ps1')
-$DataRepo = Resolve-SwawHarnessWindowsTestDataRepo `
+$DataRepo = Resolve-OnzoaWindowsTestDataRepo `
     -DataRepo $DataRepo `
     -RepositoryRoot $RepositoryRoot
-$TestRoot = New-SwawHarnessWindowsTestRunRoot -DataRepo $DataRepo
+$TestRoot = New-OnzoaWindowsTestRunRoot -DataRepo $DataRepo
 $ControlledRoot = Join-Path $TestRoot 'controlled'
 $RustRoot = Join-Path $ControlledRoot 'rust'
 $JunctionPath = ''
 
 try {
     [void][IO.Directory]::CreateDirectory($RustRoot)
-    $Contract = Read-SwawHarnessWindowsBootstrapContract `
+    $Contract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $WindowsRoot 'contract.json')
     $RustupContent = 'rustup fixture bytes'
     $Contract.RustupInitLength = [Text.Encoding]::UTF8.GetByteCount(
         $RustupContent
     )
-    $Contract.RustupInitSha256 = Get-SwawHarnessTextSha256 `
+    $Contract.RustupInitSha256 = Get-OnzoaTextSha256 `
         -Value $RustupContent
-    foreach ($RelativePath in Get-SwawHarnessRustRequiredPaths `
+    foreach ($RelativePath in Get-OnzoaRustRequiredPaths `
         -Contract $Contract) {
         Write-RustInventoryFixtureFile `
             -Root $RustRoot `
@@ -59,20 +59,20 @@ try {
         cargoVersion = '1.97.1'
         host = [string]$Contract.PlatformTargetId
     }
-    $Record = New-SwawHarnessRustInstallRecord `
+    $Record = New-OnzoaRustInstallRecord `
         -Contract $Contract `
         -Probe $Probe `
         -RustRoot $RustRoot `
         -ControlledRoot $ControlledRoot
     Assert-RustInventoryTest `
-        -Condition (Test-SwawHarnessRustInstallRecord `
+        -Condition (Test-OnzoaRustInstallRecord `
             -Record $Record `
             -Contract $Contract `
             -RustRoot $RustRoot `
             -ControlledRoot $ControlledRoot) `
         -Message 'fresh Rust receipt failed its fast validation'
     Assert-RustInventoryTest `
-        -Condition (Test-SwawHarnessRustInstallRecord `
+        -Condition (Test-OnzoaRustInstallRecord `
             -Record $Record `
             -Contract $Contract `
             -RustRoot $RustRoot `
@@ -83,11 +83,11 @@ try {
         -Condition (
             $null -eq $Record.PSObject.Properties['files'] -and
             @($Record.criticalFiles).Count -eq
-                @(Get-SwawHarnessRustRequiredPaths -Contract $Contract).Count
+                @(Get-OnzoaRustRequiredPaths -Contract $Contract).Count
         ) `
         -Message 'Rust receipt still stores the complete file inventory'
     Assert-RustInventoryTest `
-        -Condition (@(Get-SwawHarnessRustRequiredPaths `
+        -Condition (@(Get-OnzoaRustRequiredPaths `
             -Contract $Contract | Where-Object { $_ -like '*rustfmt*' }
         ).Count -eq 0) `
         -Message 'cold Rust contract still requires rustfmt'
@@ -96,7 +96,7 @@ try {
     $CargoOriginal = [IO.File]::ReadAllText($CargoPath)
     [IO.File]::WriteAllText($CargoPath, 'tampered')
     Assert-RustInventoryTest `
-        -Condition (-not (Test-SwawHarnessRustInstallRecord `
+        -Condition (-not (Test-OnzoaRustInstallRecord `
             -Record $Record `
             -Contract $Contract `
             -RustRoot $RustRoot `
@@ -112,12 +112,12 @@ try {
     [IO.File]::WriteAllText($Unexpected, 'unexpected')
     Assert-RustInventoryTest `
         -Condition (
-            (Test-SwawHarnessRustInstallRecord `
+            (Test-OnzoaRustInstallRecord `
                 -Record $Record `
                 -Contract $Contract `
                 -RustRoot $RustRoot `
                 -ControlledRoot $ControlledRoot) -and
-            -not (Test-SwawHarnessRustInstallRecord `
+            -not (Test-OnzoaRustInstallRecord `
                 -Record $Record `
                 -Contract $Contract `
                 -RustRoot $RustRoot `
@@ -132,7 +132,7 @@ try {
     )
     $Malformed | Add-Member -NotePropertyName unknown -NotePropertyValue 1
     Assert-RustInventoryTest `
-        -Condition (-not (Test-SwawHarnessRustInstallRecord `
+        -Condition (-not (Test-OnzoaRustInstallRecord `
             -Record $Malformed `
             -Contract $Contract `
             -RustRoot $RustRoot `
@@ -149,12 +149,12 @@ try {
         -Path $JunctionPath `
         -Target $ExternalRoot)
     Assert-RustInventoryTest `
-        -Condition ((Test-SwawHarnessRustInstallRecord `
+        -Condition ((Test-OnzoaRustInstallRecord `
             -Record $Record `
             -Contract $Contract `
             -RustRoot $RustRoot `
             -ControlledRoot $ControlledRoot) -and
-            -not (Test-SwawHarnessRustInstallRecord `
+            -not (Test-OnzoaRustInstallRecord `
                 -Record $Record `
                 -Contract $Contract `
                 -RustRoot $RustRoot `

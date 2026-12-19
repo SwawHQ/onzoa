@@ -2,16 +2,16 @@
 
 . (Join-Path $PSScriptRoot '..\builder\foundation.ps1')
 
-$script:SwawHarnessToolchainLocatorMinimumLength = 7
-$script:SwawHarnessToolchainLocatorMaximumLength = 12
+$script:OnzoaToolchainLocatorMinimumLength = 7
+$script:OnzoaToolchainLocatorMaximumLength = 12
 
-function Get-SwawHarnessToolchainLocatorIdentity {
+function Get-OnzoaToolchainLocatorIdentity {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
         [Parameter(Mandatory = $true)][object]$Context
     )
 
-    $Path = Assert-SwawHarnessPathInsideRoot `
+    $Path = Assert-OnzoaPathInsideRoot `
         -Path $Path `
         -Root $Context.ToolchainRoot `
         -Activity 'inspecting a Bootstrap toolchain locator'
@@ -25,7 +25,7 @@ function Get-SwawHarnessToolchainLocatorIdentity {
     }
     $MetadataPath = Join-Path $Path 'toolchain.json'
     try {
-        $Metadata = Read-SwawHarnessJsonFile `
+        $Metadata = Read-OnzoaJsonFile `
             -Path $MetadataPath `
             -Description 'Bootstrap toolchain locator metadata' `
             -MaximumBytes 32MB
@@ -44,7 +44,7 @@ function Get-SwawHarnessToolchainLocatorIdentity {
     return [string]$IdProperty.Value
 }
 
-function Get-SwawHarnessToolchainTargetSelection {
+function Get-OnzoaToolchainTargetSelection {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
         [Parameter(Mandatory = $true)][string]$ToolchainId
@@ -53,29 +53,29 @@ function Get-SwawHarnessToolchainTargetSelection {
     if ($ToolchainId -cnotmatch '^[a-f0-9]{64}$') {
         throw "Invalid complete ToolchainId '$ToolchainId'."
     }
-    $ToolchainRoot = Assert-SwawHarnessPathInsideRoot `
+    $ToolchainRoot = Assert-OnzoaPathInsideRoot `
         -Path $Context.ToolchainRoot `
         -Root $Context.DataRepo `
         -Activity 'using the Bootstrap toolchain store'
     [void][IO.Directory]::CreateDirectory($ToolchainRoot)
-    [void](Assert-SwawHarnessControlledRoot `
+    [void](Assert-OnzoaControlledRoot `
         -Root $ToolchainRoot `
         -Description 'Bootstrap toolchain store')
     $FirstAvailable = $null
     for (
-        $Length = $script:SwawHarnessToolchainLocatorMinimumLength
-        $Length -le $script:SwawHarnessToolchainLocatorMaximumLength
+        $Length = $script:OnzoaToolchainLocatorMinimumLength
+        $Length -le $script:OnzoaToolchainLocatorMaximumLength
         $Length++
     ) {
         $Locator = $ToolchainId.Substring(0, $Length)
-        [void](Get-SwawHarnessSafeSegment `
+        [void](Get-OnzoaSafeSegment `
             -Value $Locator `
             -Description 'toolchain locator')
-        $Path = Assert-SwawHarnessPathInsideRoot `
+        $Path = Assert-OnzoaPathInsideRoot `
             -Path (Join-Path $ToolchainRoot $Locator) `
             -Root $ToolchainRoot `
             -Activity 'selecting a Bootstrap toolchain locator'
-        $ExistingId = Get-SwawHarnessToolchainLocatorIdentity `
+        $ExistingId = Get-OnzoaToolchainLocatorIdentity `
             -Path $Path `
             -Context $Context
         if ($null -eq $ExistingId) {
@@ -99,8 +99,8 @@ function Get-SwawHarnessToolchainTargetSelection {
     }
     throw (
         'Bootstrap toolchain locator collision exhausted prefixes ' +
-        "$($script:SwawHarnessToolchainLocatorMinimumLength) through " +
-        "$($script:SwawHarnessToolchainLocatorMaximumLength) for " +
+        "$($script:OnzoaToolchainLocatorMinimumLength) through " +
+        "$($script:OnzoaToolchainLocatorMaximumLength) for " +
         "$ToolchainId. Remove an unused colliding toolchain or change its " +
         'content identity.'
     )

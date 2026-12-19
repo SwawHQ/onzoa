@@ -3,7 +3,7 @@
 . (Join-Path $PSScriptRoot '..\builder\foundation.ps1')
 . (Join-Path $PSScriptRoot '..\builder\filesystem.ps1')
 
-function Invoke-SwawHarnessInstallValidation {
+function Invoke-OnzoaInstallValidation {
     param(
         [Parameter(Mandatory = $true)][scriptblock]$Validate,
         [Parameter(Mandatory = $true)][string]$InstallRoot,
@@ -17,7 +17,7 @@ function Invoke-SwawHarnessInstallValidation {
     return [bool]$Result[0]
 }
 
-function Publish-SwawHarnessInstallDirectory {
+function Publish-OnzoaInstallDirectory {
     param(
         [Parameter(Mandatory = $true)][string]$StagedPath,
         [Parameter(Mandatory = $true)][string]$TargetPath,
@@ -26,11 +26,11 @@ function Publish-SwawHarnessInstallDirectory {
         [Parameter(Mandatory = $true)][scriptblock]$Validate
     )
 
-    $TargetPath = Assert-SwawHarnessPathInsideRoot `
+    $TargetPath = Assert-OnzoaPathInsideRoot `
         -Path $TargetPath `
         -Root $ControlledRoot `
         -Activity 'publishing a Bootstrap installation'
-    $StagedPath = Assert-SwawHarnessPathInsideRoot `
+    $StagedPath = Assert-OnzoaPathInsideRoot `
         -Path $StagedPath `
         -Root $ControlledRoot `
         -Activity 'publishing a staged Bootstrap installation'
@@ -41,7 +41,7 @@ function Publish-SwawHarnessInstallDirectory {
     if ($null -eq $StagedItem -or -not $StagedItem.PSIsContainer -or
         ($StagedItem.Attributes -band
             [IO.FileAttributes]::ReparsePoint) -ne 0 -or
-        -not (Invoke-SwawHarnessInstallValidation `
+        -not (Invoke-OnzoaInstallValidation `
             -Validate $Validate `
             -InstallRoot $StagedPath `
             -Name $Name)) {
@@ -54,16 +54,16 @@ function Publish-SwawHarnessInstallDirectory {
     $Published = $false
 
     try {
-        if (Test-SwawHarnessPathExists -Path $TargetPath) {
+        if (Test-OnzoaPathExists -Path $TargetPath) {
             throw "Content-addressed $Name target already exists: $TargetPath"
         }
-        Move-SwawHarnessControlledPathWithRetry `
+        Move-OnzoaControlledPathWithRetry `
             -Source $StagedPath `
             -Destination $TargetPath `
             -ControlledRoot $ControlledRoot `
             -Activity 'publishing the staged installation'
         $Published = $true
-        if (-not (Invoke-SwawHarnessInstallValidation `
+        if (-not (Invoke-OnzoaInstallValidation `
             -Validate $Validate `
             -InstallRoot $TargetPath `
             -Name $Name
@@ -73,9 +73,9 @@ function Publish-SwawHarnessInstallDirectory {
     } catch {
         $PublishError = $_
         if ($Published -and
-            (Test-SwawHarnessPathExists -Path $TargetPath)) {
+            (Test-OnzoaPathExists -Path $TargetPath)) {
             try {
-                Remove-SwawHarnessControlledPathWithRetry `
+                Remove-OnzoaControlledPathWithRetry `
                     -Path $TargetPath `
                     -ControlledRoot $ControlledRoot `
                     -Activity 'removing a failed content-addressed installation'
@@ -90,8 +90,8 @@ function Publish-SwawHarnessInstallDirectory {
         }
         throw $PublishError
     } finally {
-        if (Test-SwawHarnessPathExists -Path $StagedPath) {
-            Remove-SwawHarnessControlledResidues `
+        if (Test-OnzoaPathExists -Path $StagedPath) {
+            Remove-OnzoaControlledResidues `
                 -ControlledRoot $ControlledRoot `
                 -Paths @($StagedPath) `
                 -Activity 'cleaning a staged installation'

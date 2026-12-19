@@ -12,13 +12,13 @@ function Assert-DeepPathTest {
     }
 }
 
-if ($null -eq ('SwawHarnessNativeMethods' -as [type])) {
+if ($null -eq ('OnzoaNativeMethods' -as [type])) {
     Add-Type -TypeDefinition @'
 using System;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 
-public static class SwawHarnessNativeMethods
+public static class OnzoaNativeMethods
 {
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool CreateHardLink(
@@ -50,14 +50,14 @@ function Copy-DeepPathSourceTree {
         throw 'Cannot enumerate repository files for the deep-path fixture.'
     }
     foreach ($RelativePath in $RelativePaths) {
-        $Source = Resolve-SwawHarnessChildPath `
+        $Source = Resolve-OnzoaChildPath `
             -Root $SourceRoot `
             -RelativePath ([string]$RelativePath) `
             -Description 'deep-path source file'
         if (-not [IO.File]::Exists($Source)) {
             continue
         }
-        $Destination = Resolve-SwawHarnessChildPath `
+        $Destination = Resolve-OnzoaChildPath `
             -Root $DestinationRoot `
             -RelativePath ([string]$RelativePath) `
             -Description 'deep-path fixture file'
@@ -82,7 +82,7 @@ function Copy-DeepPathToolchainFixture {
             throw "Deep-path toolchain fixture rejects reparse points: $($Item.FullName)"
         }
         $RelativePath = $Item.FullName.Substring($SourcePrefix.Length)
-        $Destination = Resolve-SwawHarnessChildPath `
+        $Destination = Resolve-OnzoaChildPath `
             -Root $DestinationRoot `
             -RelativePath $RelativePath `
             -Description 'deep-path toolchain fixture member'
@@ -93,7 +93,7 @@ function Copy-DeepPathToolchainFixture {
         [void][IO.Directory]::CreateDirectory(
             (Split-Path -Path $Destination -Parent)
         )
-        [SwawHarnessNativeMethods]::CreateFileHardLink(
+        [OnzoaNativeMethods]::CreateFileHardLink(
             $Destination,
             [string]$Item.FullName
         )
@@ -107,30 +107,30 @@ $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $WindowsRoot '..\..'))
 . (Join-Path $WindowsRoot 'builder\filesystem.ps1')
 . (Join-Path $WindowsRoot 'builder\path-budget.ps1')
 . (Join-Path $WindowsRoot 'builder\process.ps1')
-. (Join-Path $WindowsRoot 'core\contract.ps1')
+. (Join-Path $WindowsRoot 'tools\contract.ps1')
 . (Join-Path $WindowsRoot 'toolchain\lifecycle.ps1')
 . (Join-Path $PSScriptRoot 'paths.ps1')
 
-$DataRepo = Resolve-SwawHarnessWindowsTestDataRepo `
+$DataRepo = Resolve-OnzoaWindowsTestDataRepo `
     -DataRepo $DataRepo `
     -RepositoryRoot $RepositoryRoot
-$SourceContext = New-SwawHarnessWindowsBootstrapContext -DataRepo $DataRepo
-$Contract = Read-SwawHarnessWindowsBootstrapContract `
+$SourceContext = New-OnzoaWindowsBootstrapContext -DataRepo $DataRepo
+$Contract = Read-OnzoaWindowsBootstrapContract `
     -Path (Join-Path $WindowsRoot 'contract.json')
-$CoreContracts = @(Read-SwawHarnessWindowsCoreContracts `
-    -Path (Join-Path $WindowsRoot 'core\contract.json') `
+$ToolContracts = @(Read-OnzoaWindowsToolContracts `
+    -Path (Join-Path $WindowsRoot 'tools\contract.json') `
     -PlatformTargetId $Contract.PlatformTargetId)
-$DevContracts = @($CoreContracts | Where-Object {
-    $_.ModuleId -ceq 'swaw/core/dev'
+$DevContracts = @($ToolContracts | Where-Object {
+    $_.ToolId -ceq 'onzoa/core/dev'
 })
 if ($DevContracts.Count -ne 1) {
-    throw 'Deep-path test requires exactly one Dev Module contract.'
+    throw 'Deep-path test requires exactly one Dev Tool contract.'
 }
 $DevContract = $DevContracts[0]
-$SourceToolchainRoot = Get-SwawHarnessToolchainTargetPath `
+$SourceToolchainRoot = Get-OnzoaToolchainTargetPath `
     -Context $SourceContext `
     -Contract $Contract
-$SourceToolchain = Get-SwawHarnessValidToolchain `
+$SourceToolchain = Get-OnzoaValidToolchain `
     -Context $SourceContext `
     -Contract $Contract `
     -InstallRoot $SourceToolchainRoot
@@ -140,7 +140,7 @@ if ($null -eq $SourceToolchain) {
 
 $FixtureParent = Split-Path -Path $RepositoryRoot -Parent
 $Token = [Guid]::NewGuid().ToString('N').Substring(0, 8)
-$LeafPrefix = "swaw-harness-path-$Token-"
+$LeafPrefix = "onzoa-path-$Token-"
 $LeafLength = 60 - $FixtureParent.Length - 1
 if ($LeafLength -lt $LeafPrefix.Length) {
     throw "Cannot place a 60-character fixture below: $FixtureParent"
@@ -163,7 +163,7 @@ try {
         -SourceRoot $RepositoryRoot `
         -DestinationRoot $DeepRoot
     $DeepDataRepo = Join-Path $DeepRoot 'data.repo'
-    $DeepContext = New-SwawHarnessWindowsBootstrapContext `
+    $DeepContext = New-OnzoaWindowsBootstrapContext `
         -DataRepo $DeepDataRepo
     $DeepToolchainRoot = Join-Path $DeepContext.ToolchainRoot (
         [IO.Path]::GetFileName($SourceToolchain.Root)
@@ -177,7 +177,7 @@ try {
         -Condition ($Results.Count -eq 1) `
         -Message 'deep Bootstrap did not return exactly one Release'
     $Release = $Results[0]
-    $LongestNativePath = Assert-SwawHarnessNativeTreePathBudget `
+    $LongestNativePath = Assert-OnzoaNativeTreePathBudget `
         -Root $DeepContext.DataRepo `
         -Description 'Deep-path native tree'
     Assert-DeepPathTest `
@@ -187,10 +187,10 @@ try {
             $Release.Artifacts.Count -eq 5 -and
             [IO.File]::Exists((Join-Path `
                 $DeepRoot `
-                ('data\admin\modules\swaw\core\dev\' +
+                ('data\admin\tools\onzoa\core\dev\' +
                     $DevContract.PlatformTargetId + '\' +
-                    $DevContract.ModuleVersion + '\' +
-                    'swaw-harness.module.json')))
+                    $DevContract.ToolVersion + '\' +
+                    'onzoa.tool.json')))
         ) `
         -Message 'deep build exceeded its declared repository or native budget'
 
@@ -200,8 +200,8 @@ try {
         $DeepContext.StageRoot,
         $DeepContext.CacheRoot
     )) {
-        if (Test-SwawHarnessPathExists -Path $MutableRoot) {
-            Remove-SwawHarnessControlledPathWithRetry `
+        if (Test-OnzoaPathExists -Path $MutableRoot) {
+            Remove-OnzoaControlledPathWithRetry `
                 -Path $MutableRoot `
                 -ControlledRoot $DeepDataRepo `
                 -Activity 'making deep native build data unavailable at runtime'
@@ -212,7 +212,7 @@ try {
     foreach ($Artifact in $Release.Artifacts) {
         $Artifacts[[string]$Artifact.Name] = [string]$Artifact.Path
     }
-    $Core = Invoke-SwawHarnessCapturedProcess `
+    $Core = Invoke-OnzoaCapturedProcess `
         -Executable $Artifacts['helloworld.exe'] `
         -Arguments @('Deep') `
         -WorkingDirectory $Release.Root
@@ -220,17 +220,17 @@ try {
     [void][IO.Directory]::CreateDirectory($DevUserHome)
     $InstalledDev = Join-Path `
         $DeepRoot `
-        ('data\admin\modules\swaw\core\dev\' +
+        ('data\admin\tools\onzoa\core\dev\' +
             $DevContract.PlatformTargetId + '\' +
-            $DevContract.ModuleVersion + '\swaw-harness-dev.exe')
-    $Dev = Invoke-SwawHarnessCapturedProcess `
+            $DevContract.ToolVersion + '\onzoa-dev.exe')
+    $Dev = Invoke-OnzoaCapturedProcess `
         -Executable $InstalledDev `
         -Arguments @('dev/bun/mode', 'managed') `
         -WorkingDirectory $Release.Root `
         -EnvironmentVariables @{
-            SWAW_HARNESS_USER_HOME = $DevUserHome
+            ONZOA_USER_HOME = $DevUserHome
         }
-    $UserCli = Invoke-SwawHarnessCapturedProcess `
+    $UserCli = Invoke-OnzoaCapturedProcess `
         -Executable $Artifacts['user.exe'] `
         -Arguments @() `
         -WorkingDirectory $Release.Root
@@ -260,7 +260,7 @@ try {
     ) -ForegroundColor Green
 } finally {
     if ([IO.Directory]::Exists($DeepRoot)) {
-        Remove-SwawHarnessControlledPathWithRetry `
+        Remove-OnzoaControlledPathWithRetry `
             -Path $DeepRoot `
             -ControlledRoot $FixtureParent `
             -Activity 'cleaning the deep-path fixture'

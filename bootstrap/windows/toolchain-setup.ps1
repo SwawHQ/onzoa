@@ -9,12 +9,12 @@ Set-StrictMode -Version 2.0
 . (Join-Path $PSScriptRoot 'builder\path-budget.ps1')
 . (Join-Path $PSScriptRoot 'toolchain\lifecycle.ps1')
 
-$Contract = Read-SwawHarnessWindowsBootstrapContract `
+$Contract = Read-OnzoaWindowsBootstrapContract `
     -Path (Join-Path $PSScriptRoot 'contract.json')
-$RepositoryRoot = Assert-SwawHarnessRepositoryRootPathBudget `
+$RepositoryRoot = Assert-OnzoaRepositoryRootPathBudget `
     -RepositoryRoot (Join-Path $PSScriptRoot '..\..')
-$Context = New-SwawHarnessWindowsBootstrapContext `
+$Context = New-OnzoaWindowsBootstrapContext `
     -DataRepo (Join-Path $RepositoryRoot 'data.repo')
-Write-Output (Get-SwawHarnessBootstrapToolchain `
+Write-Output (Get-OnzoaBootstrapToolchain `
     -Context $Context `
     -Contract $Contract)

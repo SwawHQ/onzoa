@@ -2,7 +2,7 @@
 
 . (Join-Path $PSScriptRoot '..\builder\foundation.ps1')
 
-function Get-SwawHarnessUserCliContractStrings {
+function Get-OnzoaUserCliContractStrings {
     param(
         [Parameter(Mandatory = $true)][object[]]$Values,
         [Parameter(Mandatory = $true)][string]$Description,
@@ -23,67 +23,67 @@ function Get-SwawHarnessUserCliContractStrings {
     return [string[]]$Result.ToArray()
 }
 
-function Read-SwawHarnessWindowsUserCliContract {
+function Read-OnzoaWindowsUserCliContract {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
         [Parameter(Mandatory = $true)][string]$PlatformTargetId
     )
 
-    $Contract = Read-SwawHarnessJsonFile `
+    $Contract = Read-OnzoaJsonFile `
         -Path $Path `
-        -Description 'Windows User CLI executable build contract'
-    Assert-SwawHarnessObjectFields `
+        -Description 'Windows User CLI build contract'
+    Assert-OnzoaObjectFields `
         -Value $Contract `
         -Expected @(
             'schema', 'buildArtifact', 'artifact', 'sources', 'compilerArguments',
             'linkerArguments', 'libraries', 'maximumBytes'
         ) `
-        -Description 'Windows User CLI executable build contract'
-    if ([string]$Contract.schema -cne 'swaw.harness.user-cli-build/v1') {
-        throw 'Unsupported Windows User CLI executable build contract schema.'
+        -Description 'Windows User CLI build contract'
+    if ([string]$Contract.schema -cne 'onzoa.user-cli-build/v1') {
+        throw 'Unsupported Windows User CLI build contract schema.'
     }
     if ($PlatformTargetId -cne 'x86_64-pc-windows-msvc') {
-        throw 'Windows User CLI executable v1 supports x86_64-pc-windows-msvc only.'
+        throw 'Windows User CLI v1 supports x86_64-pc-windows-msvc only.'
     }
     $BuildArtifact = ([string]$Contract.buildArtifact).Trim()
-    if ($BuildArtifact -cne 'swaw-har-user.exe') {
-        throw 'Windows User CLI executable build artifact is invalid.'
+    if ($BuildArtifact -cne 'onzoa-user.exe') {
+        throw 'Windows User CLI build artifact is invalid.'
     }
     $Artifact = ([string]$Contract.artifact).Trim()
     if ($Artifact -cne 'user.exe') {
-        throw 'Windows User CLI executable artifact must be user.exe.'
+        throw 'Windows User CLI artifact must be user.exe.'
     }
-    [string[]]$Sources = Get-SwawHarnessUserCliContractStrings `
+    [string[]]$Sources = Get-OnzoaUserCliContractStrings `
         -Values @($Contract.sources) `
-        -Description 'Windows User CLI executable sources' `
+        -Description 'Windows User CLI sources' `
         -Pattern '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.c$'
     if ($Sources.Count -ne 4 -or
         $Sources[0] -cne 'host.c' -or
         $Sources[1] -cne 'identity.c' -or
         $Sources[2] -cne 'protocol.c' -or
         $Sources[3] -cne 'user.c') {
-        throw 'Windows User CLI executable sources are invalid.'
+        throw 'Windows User CLI sources are invalid.'
     }
-    [string[]]$CompilerArguments = Get-SwawHarnessUserCliContractStrings `
+    [string[]]$CompilerArguments = Get-OnzoaUserCliContractStrings `
         -Values @($Contract.compilerArguments) `
-        -Description 'Windows User CLI executable compiler arguments' `
+        -Description 'Windows User CLI compiler arguments' `
         -Pattern '^/[A-Za-z0-9:._+-]+$'
-    [string[]]$LinkerArguments = Get-SwawHarnessUserCliContractStrings `
+    [string[]]$LinkerArguments = Get-OnzoaUserCliContractStrings `
         -Values @($Contract.linkerArguments) `
-        -Description 'Windows User CLI executable linker arguments' `
+        -Description 'Windows User CLI linker arguments' `
         -Pattern '^/[A-Za-z0-9:._+-]+$'
-    [string[]]$Libraries = Get-SwawHarnessUserCliContractStrings `
+    [string[]]$Libraries = Get-OnzoaUserCliContractStrings `
         -Values @($Contract.libraries) `
-        -Description 'Windows User CLI executable libraries' `
+        -Description 'Windows User CLI libraries' `
         -Pattern '^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}\.lib$'
     $MaximumBytes = [long]$Contract.maximumBytes
     if ($MaximumBytes -le 0 -or $MaximumBytes -gt 1MB) {
-        throw 'Windows User CLI executable maximumBytes is invalid.'
+        throw 'Windows User CLI maximumBytes is invalid.'
     }
 
     return [pscustomobject][ordered]@{
         Schema = [string]$Contract.schema
-        Revision = Get-SwawHarnessFileSha256 -Path $Path
+        Revision = Get-OnzoaFileSha256 -Path $Path
         PlatformTargetId = $PlatformTargetId
         BuildBinary = $BuildArtifact
         ProductBinary = $Artifact

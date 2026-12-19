@@ -20,22 +20,22 @@ function Assert-MsvcInventoryTest {
     }
 }
 
-$Contract = Read-SwawHarnessWindowsBootstrapContract `
+$Contract = Read-OnzoaWindowsBootstrapContract `
     -Path (Join-Path $WindowsRoot 'contract.json')
 $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $WindowsRoot '..\..'))
 . (Join-Path $PSScriptRoot 'paths.ps1')
-$DataRepo = Resolve-SwawHarnessWindowsTestDataRepo `
+$DataRepo = Resolve-OnzoaWindowsTestDataRepo `
     -DataRepo $DataRepo `
     -RepositoryRoot $RepositoryRoot
-$TestRoot = New-SwawHarnessWindowsTestRunRoot -DataRepo $DataRepo
+$TestRoot = New-OnzoaWindowsTestRunRoot -DataRepo $DataRepo
 $TestBase = Split-Path -Path $TestRoot -Parent
 try {
     $ToolVersion = '14.51.36231'
     $SdkVersion = '10.0.28000.0'
-    foreach ($RelativePath in Get-SwawHarnessMsvcRequiredPaths `
+    foreach ($RelativePath in Get-OnzoaMsvcRequiredPaths `
         -ToolVersion $ToolVersion `
         -SdkVersion $SdkVersion) {
-        $Path = Resolve-SwawHarnessChildPath `
+        $Path = Resolve-OnzoaChildPath `
             -Root $TestRoot `
             -RelativePath $RelativePath `
             -Description 'MSVC inventory fixture'
@@ -52,7 +52,7 @@ try {
         Url = 'https://download.visualstudio.microsoft.com/fixture.vsix'
         DeclaredSize = 123
         Length = 120
-        Sha256 = Get-SwawHarnessTextSha256 -Value 'fixture-vsix'
+        Sha256 = Get-OnzoaTextSha256 -Value 'fixture-vsix'
     }
     $Recipe = [pscustomobject]@{
         ManifestUrl = [string]$Contract.MsvcManifestUrl
@@ -65,7 +65,7 @@ try {
         ToolVersion = $ToolVersion
         SdkVersion = $SdkVersion
     }
-    $Record = New-SwawHarnessMsvcInstallRecord `
+    $Record = New-OnzoaMsvcInstallRecord `
         -Contract $Contract `
         -Recipe $Recipe `
         -Versions $Versions `
@@ -73,14 +73,14 @@ try {
         -MsvcRoot $TestRoot `
         -ControlledRoot $TestBase
     Assert-MsvcInventoryTest `
-        -Condition (Test-SwawHarnessMsvcInstallRecord `
+        -Condition (Test-OnzoaMsvcInstallRecord `
             -Record $Record `
             -Contract $Contract `
             -MsvcRoot $TestRoot `
             -ControlledRoot $TestBase) `
         -Message 'MSVC fixture failed its fast receipt check.'
     Assert-MsvcInventoryTest `
-        -Condition (Test-SwawHarnessMsvcInstallRecord `
+        -Condition (Test-OnzoaMsvcInstallRecord `
             -Record $Record `
             -Contract $Contract `
             -MsvcRoot $TestRoot `
@@ -91,7 +91,7 @@ try {
         -Condition (
             $null -eq $Record.PSObject.Properties['files'] -and
             @($Record.criticalFiles).Count -eq
-                @(Get-SwawHarnessMsvcRequiredPaths `
+                @(Get-OnzoaMsvcRequiredPaths `
                     -ToolVersion $ToolVersion `
                     -SdkVersion $SdkVersion).Count
         ) `
@@ -107,7 +107,7 @@ try {
         -Message 'MSVC receipt omitted its product line or license contract.'
     $Record.license.acceptance = 'interactive'
     Assert-MsvcInventoryTest `
-        -Condition (-not (Test-SwawHarnessMsvcInstallRecord `
+        -Condition (-not (Test-OnzoaMsvcInstallRecord `
             -Record $Record `
             -Contract $Contract `
             -MsvcRoot $TestRoot `
@@ -119,12 +119,12 @@ try {
     [IO.File]::WriteAllText($Unexpected, 'unexpected')
     Assert-MsvcInventoryTest `
         -Condition (
-            (Test-SwawHarnessMsvcInstallRecord `
+            (Test-OnzoaMsvcInstallRecord `
                 -Record $Record `
                 -Contract $Contract `
                 -MsvcRoot $TestRoot `
                 -ControlledRoot $TestBase) -and
-            -not (Test-SwawHarnessMsvcInstallRecord `
+            -not (Test-OnzoaMsvcInstallRecord `
                 -Record $Record `
                 -Contract $Contract `
                 -MsvcRoot $TestRoot `
@@ -141,7 +141,7 @@ try {
         'damage'
     )
     Assert-MsvcInventoryTest `
-        -Condition (-not (Test-SwawHarnessMsvcInstallRecord `
+        -Condition (-not (Test-OnzoaMsvcInstallRecord `
             -Record $Record `
             -Contract $Contract `
             -MsvcRoot $TestRoot `
@@ -150,7 +150,7 @@ try {
 
     Write-Host '[PASS] MSVC inventory test' -ForegroundColor Green
 } finally {
-    Remove-SwawHarnessControlledPathWithRetry `
+    Remove-OnzoaControlledPathWithRetry `
         -Path $TestRoot `
         -ControlledRoot $TestBase `
         -Activity 'cleaning the MSVC inventory test'

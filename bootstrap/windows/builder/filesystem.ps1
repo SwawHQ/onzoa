@@ -2,13 +2,13 @@
 
 . (Join-Path $PSScriptRoot 'foundation.ps1')
 
-function Test-SwawHarnessPathExists {
+function Test-OnzoaPathExists {
     param([Parameter(Mandatory = $true)][string]$Path)
 
     return [IO.Directory]::Exists($Path) -or [IO.File]::Exists($Path)
 }
 
-function Remove-SwawHarnessTreeEntry {
+function Remove-OnzoaTreeEntry {
     param([Parameter(Mandatory = $true)][string]$Path)
 
     $Item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
@@ -27,7 +27,7 @@ function Remove-SwawHarnessTreeEntry {
         foreach ($Child in [IO.Directory]::EnumerateFileSystemEntries(
             $Item.FullName
         )) {
-            Remove-SwawHarnessTreeEntry -Path $Child
+            Remove-OnzoaTreeEntry -Path $Child
         }
         [IO.Directory]::Delete($Item.FullName, $false)
         return
@@ -39,21 +39,21 @@ function Remove-SwawHarnessTreeEntry {
     [IO.File]::Delete($Item.FullName)
 }
 
-function Remove-SwawHarnessControlledPath {
+function Remove-OnzoaControlledPath {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
         [Parameter(Mandatory = $true)][string]$ControlledRoot,
         [Parameter(Mandatory = $true)][string]$Activity
     )
 
-    $Path = Assert-SwawHarnessPathInsideRoot `
+    $Path = Assert-OnzoaPathInsideRoot `
         -Path $Path `
         -Root $ControlledRoot `
         -Activity $Activity
-    Remove-SwawHarnessTreeEntry -Path $Path
+    Remove-OnzoaTreeEntry -Path $Path
 }
 
-function Remove-SwawHarnessControlledPathWithRetry {
+function Remove-OnzoaControlledPathWithRetry {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
         [Parameter(Mandatory = $true)][string]$ControlledRoot,
@@ -63,15 +63,15 @@ function Remove-SwawHarnessControlledPathWithRetry {
 
     $LastError = $null
     for ($Attempt = 1; $Attempt -le $Attempts; $Attempt++) {
-        if (-not (Test-SwawHarnessPathExists -Path $Path)) {
+        if (-not (Test-OnzoaPathExists -Path $Path)) {
             return
         }
         try {
-            Remove-SwawHarnessControlledPath `
+            Remove-OnzoaControlledPath `
                 -Path $Path `
                 -ControlledRoot $ControlledRoot `
                 -Activity $Activity
-            if (-not (Test-SwawHarnessPathExists -Path $Path)) {
+            if (-not (Test-OnzoaPathExists -Path $Path)) {
                 return
             }
         } catch {
@@ -93,7 +93,7 @@ function Remove-SwawHarnessControlledPathWithRetry {
     )
 }
 
-function Remove-SwawHarnessControlledResidues {
+function Remove-OnzoaControlledResidues {
     param(
         [Parameter(Mandatory = $true)][string]$ControlledRoot,
         [Parameter(Mandatory = $true)]
@@ -103,11 +103,11 @@ function Remove-SwawHarnessControlledResidues {
     )
 
     foreach ($Path in $Paths) {
-        if (-not (Test-SwawHarnessPathExists -Path $Path)) {
+        if (-not (Test-OnzoaPathExists -Path $Path)) {
             continue
         }
         try {
-            Remove-SwawHarnessControlledPathWithRetry `
+            Remove-OnzoaControlledPathWithRetry `
                 -Path $Path `
                 -ControlledRoot $ControlledRoot `
                 -Activity $Activity
@@ -117,7 +117,7 @@ function Remove-SwawHarnessControlledResidues {
     }
 }
 
-function Move-SwawHarnessControlledPathWithRetry {
+function Move-OnzoaControlledPathWithRetry {
     param(
         [Parameter(Mandatory = $true)][string]$Source,
         [Parameter(Mandatory = $true)][string]$Destination,
@@ -126,11 +126,11 @@ function Move-SwawHarnessControlledPathWithRetry {
         [int]$Attempts = 5
     )
 
-    $Source = Assert-SwawHarnessPathInsideRoot `
+    $Source = Assert-OnzoaPathInsideRoot `
         -Path $Source `
         -Root $ControlledRoot `
         -Activity $Activity
-    $Destination = Assert-SwawHarnessPathInsideRoot `
+    $Destination = Assert-OnzoaPathInsideRoot `
         -Path $Destination `
         -Root $ControlledRoot `
         -Activity $Activity
@@ -139,10 +139,10 @@ function Move-SwawHarnessControlledPathWithRetry {
     )
     $LastError = $null
     for ($Attempt = 1; $Attempt -le $Attempts; $Attempt++) {
-        if (-not (Test-SwawHarnessPathExists -Path $Source)) {
+        if (-not (Test-OnzoaPathExists -Path $Source)) {
             throw "Cannot $Activity because the source is missing: $Source"
         }
-        if (Test-SwawHarnessPathExists -Path $Destination) {
+        if (Test-OnzoaPathExists -Path $Destination) {
             throw "Cannot $Activity because the destination exists: $Destination"
         }
         try {

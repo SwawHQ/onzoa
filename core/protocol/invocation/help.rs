@@ -1,6 +1,6 @@
-use crate::skill_map::HelpLanguage;
+use crate::skill_tree::HelpLanguage;
 
-pub const MAXIMUM_HELP_DEPTH: usize = crate::skill_map::MAXIMUM_TREE_DEPTH;
+pub const MAXIMUM_HELP_DEPTH: usize = crate::skill_tree::MAXIMUM_TREE_DEPTH;
 const DEFAULT_HELP_DEPTH: usize = 1;
 const USAGE: &str = "usage: /.help [depth] [--language en|zh|zh-CN]";
 

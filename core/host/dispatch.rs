@@ -1,16 +1,16 @@
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
-use swaw_harness_core_protocol::{InstalledModules, SkillMap};
+use onzoa_protocol::{InstalledTools, SkillTree};
 
 pub(crate) const PLATFORM_TARGET_ID: &str = "x86_64-pc-windows-msvc";
 
 #[derive(Debug)]
-pub(crate) struct PreparedCall {
+pub(crate) struct PreparedToolCall {
     executable: PathBuf,
     arguments: Vec<OsString>,
     working_directory: PathBuf,
-    module: String,
+    tool: String,
     version: String,
     platform_target_id: String,
     executable_name: String,
@@ -18,7 +18,7 @@ pub(crate) struct PreparedCall {
     executable_sha256: String,
 }
 
-impl PreparedCall {
+impl PreparedToolCall {
     #[cfg(test)]
     pub(crate) fn for_test(
         executable: PathBuf,
@@ -29,7 +29,7 @@ impl PreparedCall {
             executable,
             arguments,
             working_directory,
-            module: "swaw/test/probe".to_owned(),
+            tool: "onzoa/test/probe".to_owned(),
             version: "1.0.0".to_owned(),
             platform_target_id: PLATFORM_TARGET_ID.to_owned(),
             executable_name: "probe.exe".to_owned(),
@@ -54,8 +54,8 @@ impl PreparedCall {
         self.working_directory = value;
     }
 
-    pub(crate) fn module(&self) -> &str {
-        &self.module
+    pub(crate) fn tool(&self) -> &str {
+        &self.tool
     }
 
     pub(crate) fn version(&self) -> &str {
@@ -84,13 +84,13 @@ pub(crate) fn prepare_call(
     user_home: &Path,
     skill_path: &str,
     dynamic_arguments: impl IntoIterator<Item = OsString>,
-) -> Result<PreparedCall, String> {
-    let skill_map = SkillMap::open_core(user_home)?;
-    let node = skill_map.find(skill_path)?;
+) -> Result<PreparedToolCall, String> {
+    let skill_tree = SkillTree::open_core(user_home)?;
+    let node = skill_tree.find(skill_path)?;
     let declaration = node.declaration();
-    let modules = InstalledModules::open(data_home)?;
-    let release = modules.select(
-        declaration.module(),
+    let tools = InstalledTools::open(data_home)?;
+    let release = tools.select(
+        declaration.tool(),
         declaration.version(),
         PLATFORM_TARGET_ID,
         declaration.executable(),
@@ -99,11 +99,11 @@ pub(crate) fn prepare_call(
     let mut arguments: Vec<OsString> = declaration.arguments().iter().map(OsString::from).collect();
     arguments.extend(dynamic_arguments);
     let executable_name = declaration.executable().to_owned();
-    Ok(PreparedCall {
+    Ok(PreparedToolCall {
         executable: release.executable_path().to_owned(),
         arguments,
         working_directory: release.root().to_owned(),
-        module: release.module().to_string(),
+        tool: release.tool().to_string(),
         version: release.version().to_string(),
         platform_target_id: release.platform_target_id().to_owned(),
         executable_name,

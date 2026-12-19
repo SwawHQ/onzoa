@@ -1,5 +1,5 @@
 {
-  "schema": "swaw.harness.bootstrap.windows/v4",
+  "schema": "onzoa.bootstrap.windows/v4",
   "platformTargetId": "x86_64-pc-windows-msvc",
   "rust": {
     "toolchain": "1.97.1",

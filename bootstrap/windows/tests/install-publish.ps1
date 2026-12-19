@@ -28,10 +28,10 @@ function New-InstallPublishFixture {
 
 $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $WindowsRoot '..\..'))
 . (Join-Path $PSScriptRoot 'paths.ps1')
-$DataRepo = Resolve-SwawHarnessWindowsTestDataRepo `
+$DataRepo = Resolve-OnzoaWindowsTestDataRepo `
     -DataRepo $DataRepo `
     -RepositoryRoot $RepositoryRoot
-$TestRoot = New-SwawHarnessWindowsTestRunRoot -DataRepo $DataRepo
+$TestRoot = New-OnzoaWindowsTestRunRoot -DataRepo $DataRepo
 try {
     $ValidateGood = {
         param($Root)
@@ -44,7 +44,7 @@ try {
     $Target = Join-Path $TestRoot 'object-a'
     $Stage = Join-Path $TestRoot 'stage-a'
     New-InstallPublishFixture -Path $Stage -Content 'good'
-    Publish-SwawHarnessInstallDirectory `
+    Publish-OnzoaInstallDirectory `
         -StagedPath $Stage `
         -TargetPath $Target `
         -ControlledRoot $TestRoot `
@@ -61,7 +61,7 @@ try {
     New-InstallPublishFixture -Path $SecondStage -Content 'good'
     $ExistingRejected = $false
     try {
-        Publish-SwawHarnessInstallDirectory `
+        Publish-OnzoaInstallDirectory `
             -StagedPath $SecondStage `
             -TargetPath $Target `
             -ControlledRoot $TestRoot `
@@ -92,7 +92,7 @@ try {
     }
     $PostValidationRejected = $false
     try {
-        Publish-SwawHarnessInstallDirectory `
+        Publish-OnzoaInstallDirectory `
             -StagedPath $FailedStage `
             -TargetPath $FailedTarget `
             -ControlledRoot $TestRoot `
@@ -104,8 +104,8 @@ try {
     Assert-InstallPublishTest `
         -Condition (
             $PostValidationRejected -and
-            -not (Test-SwawHarnessPathExists -Path $FailedTarget) -and
-            -not (Test-SwawHarnessPathExists -Path $FailedStage)
+            -not (Test-OnzoaPathExists -Path $FailedTarget) -and
+            -not (Test-OnzoaPathExists -Path $FailedStage)
         ) `
         -Message 'failed publication left a target or stage behind'
 } finally {

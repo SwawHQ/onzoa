@@ -2,9 +2,9 @@
 
 . (Join-Path $PSScriptRoot '..\..\builder\foundation.ps1')
 
-$script:SwawHarnessRustRecipeVersion = '2'
+$script:OnzoaRustRecipeVersion = '2'
 
-function Get-SwawHarnessRustAmbientOverrideNames {
+function Get-OnzoaRustAmbientOverrideNames {
     return [string[]]@(
         'RUSTUP_TOOLCHAIN'
         'RUSTUP_TOOLCHAIN_SOURCE'
@@ -16,18 +16,18 @@ function Get-SwawHarnessRustAmbientOverrideNames {
     )
 }
 
-function Get-SwawHarnessRustToolchainName {
+function Get-OnzoaRustToolchainName {
     param([Parameter(Mandatory = $true)][object]$Contract)
 
     return "$($Contract.RustToolchain)-$($Contract.PlatformTargetId)"
 }
 
-function Get-SwawHarnessRustDefinitionId {
+function Get-OnzoaRustDefinitionId {
     param([Parameter(Mandatory = $true)][object]$Contract)
 
-    return Get-SwawHarnessTextSha256 -Value ([string]::Join("`n", @(
-        'swaw.harness.bootstrap.rust-definition/v1'
-        "recipe=$script:SwawHarnessRustRecipeVersion"
+    return Get-OnzoaTextSha256 -Value ([string]::Join("`n", @(
+        'onzoa.bootstrap.rust-definition/v1'
+        "recipe=$script:OnzoaRustRecipeVersion"
         "target=$($Contract.PlatformTargetId)"
         "toolchain=$($Contract.RustToolchain)"
         "profile=$($Contract.RustProfile)"
@@ -38,7 +38,7 @@ function Get-SwawHarnessRustDefinitionId {
     )))
 }
 
-function Get-SwawHarnessRustRequiredPaths {
+function Get-OnzoaRustRequiredPaths {
     param([Parameter(Mandatory = $true)][object]$Contract)
 
     return [string[]]@(

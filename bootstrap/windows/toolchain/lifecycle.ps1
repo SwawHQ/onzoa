@@ -6,70 +6,70 @@
 . (Join-Path $PSScriptRoot 'rust\install.ps1')
 . (Join-Path $PSScriptRoot 'msvc\install.ps1')
 
-$script:SwawHarnessToolchainRecipeVersion = '3'
+$script:OnzoaToolchainRecipeVersion = '3'
 
-function Get-SwawHarnessToolchainId {
+function Get-OnzoaToolchainId {
     param([Parameter(Mandatory = $true)][object]$Contract)
 
-    return Get-SwawHarnessTextSha256 -Value ([string]::Join("`n", @(
-        'swaw.harness.bootstrap.toolchain/v4'
-        "recipe=$script:SwawHarnessToolchainRecipeVersion"
+    return Get-OnzoaTextSha256 -Value ([string]::Join("`n", @(
+        'onzoa.bootstrap.toolchain/v4'
+        "recipe=$script:OnzoaToolchainRecipeVersion"
         "target=$($Contract.PlatformTargetId)"
-        "rust=$(Get-SwawHarnessRustDefinitionId -Contract $Contract)"
-        "msvc=$(Get-SwawHarnessMsvcDefinitionId -Contract $Contract)"
+        "rust=$(Get-OnzoaRustDefinitionId -Contract $Contract)"
+        "msvc=$(Get-OnzoaMsvcDefinitionId -Contract $Contract)"
     )))
 }
 
-function Get-SwawHarnessToolchainTargetPath {
+function Get-OnzoaToolchainTargetPath {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
         [Parameter(Mandatory = $true)][object]$Contract
     )
 
-    $ToolchainId = Get-SwawHarnessToolchainId -Contract $Contract
-    Assert-SwawHarnessToolchainInstallPathBudget `
+    $ToolchainId = Get-OnzoaToolchainId -Contract $Contract
+    Assert-OnzoaToolchainInstallPathBudget `
         -Context $Context `
         -Contract $Contract `
         -ToolchainId $ToolchainId
-    $Selection = Get-SwawHarnessToolchainTargetSelection `
+    $Selection = Get-OnzoaToolchainTargetSelection `
         -Context $Context `
         -ToolchainId $ToolchainId
     return [string]$Selection.Path
 }
 
-function Get-SwawHarnessToolchainLayout {
+function Get-OnzoaToolchainLayout {
     param(
         [Parameter(Mandatory = $true)][string]$Root,
         [Parameter(Mandatory = $true)][object]$Metadata
     )
 
     return [pscustomobject][ordered]@{
-        Root = Get-SwawHarnessFullPath -Path $Root
+        Root = Get-OnzoaFullPath -Path $Root
         Metadata = $Metadata
         RustRoot = Join-Path $Root 'r'
         MsvcRoot = Join-Path $Root 'm'
     }
 }
 
-function Initialize-SwawHarnessToolchainWorkRoot {
+function Initialize-OnzoaToolchainWorkRoot {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
         [Parameter(Mandatory = $true)][string]$Locator
     )
 
-    $WorkRoot = Assert-SwawHarnessPathInsideRoot `
+    $WorkRoot = Assert-OnzoaPathInsideRoot `
         -Path (Join-Path $Context.StageRoot $Locator) `
         -Root $Context.StageRoot `
         -Activity 'using Bootstrap toolchain work data'
     [void][IO.Directory]::CreateDirectory($WorkRoot)
-    [void](Assert-SwawHarnessControlledRoot `
+    [void](Assert-OnzoaControlledRoot `
         -Root $WorkRoot `
         -Description 'Bootstrap toolchain work root')
     foreach ($Item in Get-ChildItem -LiteralPath $WorkRoot -Force) {
         if ([string]$Item.Name -cnotin @('publish', 'msi')) {
             throw "Unknown Bootstrap toolchain work entry: $($Item.FullName)"
         }
-        Remove-SwawHarnessControlledPathWithRetry `
+        Remove-OnzoaControlledPathWithRetry `
             -Path ([string]$Item.FullName) `
             -ControlledRoot $Context.StageRoot `
             -Activity 'cleaning interrupted Bootstrap toolchain work'
@@ -77,7 +77,7 @@ function Initialize-SwawHarnessToolchainWorkRoot {
     return $WorkRoot
 }
 
-function Get-SwawHarnessValidToolchain {
+function Get-OnzoaValidToolchain {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
         [Parameter(Mandatory = $true)][object]$Contract,
@@ -89,7 +89,7 @@ function Get-SwawHarnessValidToolchain {
         if ([string]::IsNullOrWhiteSpace($ControlledRoot)) {
             $ControlledRoot = [string]$Context.ToolchainRoot
         }
-        $InstallRoot = Assert-SwawHarnessPathInsideRoot `
+        $InstallRoot = Assert-OnzoaPathInsideRoot `
             -Path $InstallRoot `
             -Root $ControlledRoot `
             -Activity 'validating a Bootstrap toolchain'
@@ -125,29 +125,29 @@ function Get-SwawHarnessValidToolchain {
             }
         }
 
-        $Metadata = Read-SwawHarnessJsonFile `
+        $Metadata = Read-OnzoaJsonFile `
             -Path (Join-Path $InstallRoot 'toolchain.json') `
             -Description 'Bootstrap toolchain metadata' `
             -MaximumBytes 32MB
-        Assert-SwawHarnessObjectFields `
+        Assert-OnzoaObjectFields `
             -Value $Metadata `
             -Expected @('schema', 'toolchainId', 'platformTargetId', 'rust', 'msvc') `
             -Description 'Bootstrap toolchain metadata'
         if ([string]$Metadata.schema -cne
-                'swaw.harness.bootstrap.toolchain/v4' -or
+                'onzoa.bootstrap.toolchain/v4' -or
             [string]$Metadata.toolchainId -cne
-                (Get-SwawHarnessToolchainId -Contract $Contract) -or
+                (Get-OnzoaToolchainId -Contract $Contract) -or
             [string]$Metadata.platformTargetId -cne [string]$Contract.PlatformTargetId) {
             return $null
         }
         $RustRoot = Join-Path $InstallRoot 'r'
         $MsvcRoot = Join-Path $InstallRoot 'm'
-        if (-not (Test-SwawHarnessRustInstallRecord `
+        if (-not (Test-OnzoaRustInstallRecord `
             -Record $Metadata.rust `
             -Contract $Contract `
             -RustRoot $RustRoot `
             -ControlledRoot $ControlledRoot
-        ) -or -not (Test-SwawHarnessMsvcInstallRecord `
+        ) -or -not (Test-OnzoaMsvcInstallRecord `
             -Record $Metadata.msvc `
             -Contract $Contract `
             -MsvcRoot $MsvcRoot `
@@ -155,7 +155,7 @@ function Get-SwawHarnessValidToolchain {
         )) {
             return $null
         }
-        return Get-SwawHarnessToolchainLayout `
+        return Get-OnzoaToolchainLayout `
             -Root $InstallRoot `
             -Metadata $Metadata
     } catch {
@@ -163,7 +163,7 @@ function Get-SwawHarnessValidToolchain {
     }
 }
 
-function Test-SwawHarnessToolchainFullInventory {
+function Test-OnzoaToolchainFullInventory {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
         [Parameter(Mandatory = $true)][object]$Contract,
@@ -172,21 +172,21 @@ function Test-SwawHarnessToolchainFullInventory {
     )
 
     try {
-        $Toolchain = Get-SwawHarnessValidToolchain `
+        $Toolchain = Get-OnzoaValidToolchain `
             -Context $Context `
             -Contract $Contract `
             -InstallRoot $InstallRoot
         if ($null -eq $Toolchain) {
             throw 'Toolchain failed its fast receipt check.'
         }
-        [void](Test-SwawHarnessRustInstallRecord `
+        [void](Test-OnzoaRustInstallRecord `
             -Record $Toolchain.Metadata.rust `
             -Contract $Contract `
             -RustRoot $Toolchain.RustRoot `
             -ControlledRoot $Context.ToolchainRoot `
             -Full `
             -Detailed)
-        [void](Test-SwawHarnessMsvcInstallRecord `
+        [void](Test-OnzoaMsvcInstallRecord `
             -Record $Toolchain.Metadata.msvc `
             -Contract $Contract `
             -MsvcRoot $Toolchain.MsvcRoot `
@@ -202,49 +202,49 @@ function Test-SwawHarnessToolchainFullInventory {
     }
 }
 
-function Get-SwawHarnessBootstrapToolchain {
+function Get-OnzoaBootstrapToolchain {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
         [Parameter(Mandatory = $true)][object]$Contract
     )
 
-    $ToolchainId = Get-SwawHarnessToolchainId -Contract $Contract
-    Assert-SwawHarnessToolchainInstallPathBudget `
+    $ToolchainId = Get-OnzoaToolchainId -Contract $Contract
+    Assert-OnzoaToolchainInstallPathBudget `
         -Context $Context `
         -Contract $Contract `
         -ToolchainId $ToolchainId
     while ($true) {
-        $Selection = Get-SwawHarnessToolchainTargetSelection `
+        $Selection = Get-OnzoaToolchainTargetSelection `
             -Context $Context `
             -ToolchainId $ToolchainId
         $TargetPath = [string]$Selection.Path
         $Locator = [string]$Selection.Locator
-        $Lock = Enter-SwawHarnessFileLock `
+        $Lock = Enter-OnzoaFileLock `
             -Path (Join-Path $Context.LockRoot "toolchain-$Locator.lock") `
             -ControlledRoot $Context.DataRepo `
             -TimeoutSeconds 1800
         try {
-            $ExistingId = Get-SwawHarnessToolchainLocatorIdentity `
+            $ExistingId = Get-OnzoaToolchainLocatorIdentity `
                 -Path $TargetPath `
                 -Context $Context
             if ($null -ne $ExistingId -and $ExistingId -cne $ToolchainId) {
                 continue
             }
-            $Ready = Get-SwawHarnessValidToolchain `
+            $Ready = Get-OnzoaValidToolchain `
                 -Context $Context `
                 -Contract $Contract `
                 -InstallRoot $TargetPath
             if ($null -ne $Ready) {
-                [void](Assert-SwawHarnessNativeTreePathBudget `
+                [void](Assert-OnzoaNativeTreePathBudget `
                     -Root $Ready.Root `
                     -Description 'Installed portable toolchain path')
                 return $Ready
             }
-            $WorkRoot = Initialize-SwawHarnessToolchainWorkRoot `
+            $WorkRoot = Initialize-OnzoaToolchainWorkRoot `
                 -Context $Context `
                 -Locator $Locator
             if ($null -ne $ExistingId) {
-                Remove-SwawHarnessControlledPathWithRetry `
+                Remove-OnzoaControlledPathWithRetry `
                     -Path $TargetPath `
                     -ControlledRoot $Context.ToolchainRoot `
                     -Activity 'removing an invalid same-identity toolchain'
@@ -269,7 +269,7 @@ function Get-SwawHarnessBootstrapToolchain {
                 } else {
                     return $false
                 }
-                $Candidate = Get-SwawHarnessValidToolchain `
+                $Candidate = Get-OnzoaValidToolchain `
                     -Context $Context `
                     -Contract $Contract `
                     -InstallRoot $CandidateRoot `
@@ -280,28 +280,28 @@ function Get-SwawHarnessBootstrapToolchain {
             [void][IO.Directory]::CreateDirectory($StagedRoot)
             try {
                 Write-Host '[STEP] Installing portable MSVC...' -ForegroundColor Cyan
-                $MsvcRecord = Install-SwawHarnessMsvcIntoToolchainStage `
+                $MsvcRecord = Install-OnzoaMsvcIntoToolchainStage `
                     -Context $Context `
                     -Contract $Contract `
                     -StagedToolchainRoot $StagedRoot `
                     -MsiSourceRoot $MsiSourceRoot
-                $RustRecord = Install-SwawHarnessRustIntoToolchainStage `
+                $RustRecord = Install-OnzoaRustIntoToolchainStage `
                     -Context $Context `
                     -Contract $Contract `
                     -StagedToolchainRoot $StagedRoot `
                     -RustInstallRoot $Context.RustupStageRoot
                 $Metadata = [ordered]@{
-                    schema = 'swaw.harness.bootstrap.toolchain/v4'
+                    schema = 'onzoa.bootstrap.toolchain/v4'
                     toolchainId = $ToolchainId
                     platformTargetId = [string]$Contract.PlatformTargetId
                     rust = $RustRecord
                     msvc = $MsvcRecord
                 }
-                Write-SwawHarnessTextAtomic `
+                Write-OnzoaTextAtomic `
                     -Path (Join-Path $StagedRoot 'toolchain.json') `
-                    -Content (ConvertTo-SwawHarnessJsonText -Value $Metadata) `
+                    -Content (ConvertTo-OnzoaJsonText -Value $Metadata) `
                     -ControlledRoot $Context.StageRoot
-                Publish-SwawHarnessInstallDirectory `
+                Publish-OnzoaInstallDirectory `
                     -StagedPath $StagedRoot `
                     -TargetPath $TargetPath `
                     -ControlledRoot $Context.DataRepo `
@@ -314,12 +314,12 @@ function Get-SwawHarnessBootstrapToolchain {
                     )) {
                     throw 'Published toolchain validation did not return its target.'
                 }
-                [void](Assert-SwawHarnessNativeTreePathBudget `
+                [void](Assert-OnzoaNativeTreePathBudget `
                     -Root $Validation.Value.Root `
                     -Description 'Installed portable toolchain path')
                 return $Validation.Value
             } finally {
-                Remove-SwawHarnessControlledResidues `
+                Remove-OnzoaControlledResidues `
                     -ControlledRoot $Context.StageRoot `
                     -Paths @($WorkRoot) `
                     -Activity 'cleaning staged Bootstrap toolchain data'

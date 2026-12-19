@@ -63,10 +63,10 @@ function New-MsvcPayloadZip {
 
 $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $WindowsRoot '..\..'))
 . (Join-Path $PSScriptRoot 'paths.ps1')
-$DataRepo = Resolve-SwawHarnessWindowsTestDataRepo `
+$DataRepo = Resolve-OnzoaWindowsTestDataRepo `
     -DataRepo $DataRepo `
     -RepositoryRoot $RepositoryRoot
-$TestRoot = New-SwawHarnessWindowsTestRunRoot -DataRepo $DataRepo
+$TestRoot = New-OnzoaWindowsTestRunRoot -DataRepo $DataRepo
 $TestBase = Split-Path -Path $TestRoot -Parent
 try {
     $ArchivePath = Join-Path $TestRoot 'valid.vsix'
@@ -76,7 +76,7 @@ try {
         'ignored/secret.txt' = 'ignored'
     })
     $Destination = Join-Path $TestRoot 'expanded'
-    Expand-SwawHarnessMsvcVsix `
+    Expand-OnzoaMsvcVsix `
         -ArchivePath $ArchivePath `
         -Destination $Destination `
         -ControlledRoot $TestRoot
@@ -95,7 +95,7 @@ try {
     })
     $TraversalRejected = $false
     try {
-        Expand-SwawHarnessMsvcVsix `
+        Expand-OnzoaMsvcVsix `
             -ArchivePath $TraversalPath `
             -Destination (Join-Path $TestRoot 'traversal') `
             -ControlledRoot $TestRoot
@@ -107,7 +107,7 @@ try {
             -not [IO.File]::Exists((Join-Path $TestRoot 'escape.txt'))) `
         -Message 'MSVC VSIX extraction accepted path traversal.'
 
-    $MsiArguments = @(Get-SwawHarnessMsvcAdministrativeInstallArguments `
+    $MsiArguments = @(Get-OnzoaMsvcAdministrativeInstallArguments `
         -MsiPath 'C:\source\sdk.msi' `
         -Destination 'C:\stage\msvc' `
         -LogPath 'C:\logs\sdk.log')
@@ -122,7 +122,7 @@ try {
 
     Write-Host '[PASS] MSVC payload test' -ForegroundColor Green
 } finally {
-    Remove-SwawHarnessControlledPathWithRetry `
+    Remove-OnzoaControlledPathWithRetry `
         -Path $TestRoot `
         -ControlledRoot $TestBase `
         -Activity 'cleaning the MSVC payload test'

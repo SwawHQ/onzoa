@@ -7,9 +7,9 @@
 . (Join-Path $PSScriptRoot '..\builder\build\candidate.ps1')
 . (Join-Path $PSScriptRoot 'contract.ps1')
 
-$script:SwawHarnessWindowsCoreHostRoot = $PSScriptRoot
+$script:OnzoaWindowsHostRoot = $PSScriptRoot
 
-function Invoke-SwawHarnessWindowsCoreHostCandidateBuild {
+function Invoke-OnzoaWindowsHostCandidateBuild {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)]$Context,
@@ -19,42 +19,42 @@ function Invoke-SwawHarnessWindowsCoreHostCandidateBuild {
         [IO.FileStream]$CandidateLifecycleLock = $null
     )
 
-    $HostRoot = $script:SwawHarnessWindowsCoreHostRoot
-    $RepositoryRoot = Assert-SwawHarnessRepositoryRootPathBudget `
+    $HostRoot = $script:OnzoaWindowsHostRoot
+    $RepositoryRoot = Assert-OnzoaRepositoryRootPathBudget `
         -RepositoryRoot (Join-Path $HostRoot '..\..\..')
-    $PlatformContract = Read-SwawHarnessWindowsBootstrapContract `
+    $PlatformContract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $HostRoot '..\contract.json')
-    $Contract = Read-SwawHarnessWindowsCoreHostContract `
+    $Contract = Read-OnzoaWindowsHostContract `
         -Path (Join-Path $HostRoot 'contract.json') `
         -PlatformTargetId $PlatformContract.PlatformTargetId
-    $BuildRoot = Assert-SwawHarnessPathInsideRoot `
+    $BuildRoot = Assert-OnzoaPathInsideRoot `
         -Path (Join-Path $Context.BuildRoot 'host') `
         -Root $Context.BuildRoot `
-        -Activity 'building the Windows Core Host candidate'
+        -Activity 'building the Windows Host candidate'
     [void][IO.Directory]::CreateDirectory($BuildRoot)
-    $CargoPath = Get-SwawHarnessFullPath -Path $CargoPath
-    [void](Assert-SwawHarnessRegularFile `
+    $CargoPath = Get-OnzoaFullPath -Path $CargoPath
+    [void](Assert-OnzoaRegularFile `
         -Path $CargoPath `
         -Description 'Cargo executable')
     $WorkspaceManifest = Join-Path $RepositoryRoot 'core\Cargo.toml'
-    [void](Assert-SwawHarnessRegularFile `
+    [void](Assert-OnzoaRegularFile `
         -Path $WorkspaceManifest `
         -Description 'Core Rust workspace manifest' `
         -MaximumBytes 1MB)
 
-    $LifecycleLock = Enter-SwawHarnessCandidateLifecycleLock `
+    $LifecycleLock = Enter-OnzoaCandidateLifecycleLock `
         -Context $Context `
         -PlatformTargetId $Contract.PlatformTargetId `
         -ExistingLock $CandidateLifecycleLock
     $BuildLock = $null
     try {
-        $BuildLock = Enter-SwawHarnessFileLock `
+        $BuildLock = Enter-OnzoaFileLock `
             -Path (Join-Path $Context.LockRoot (
                 "build-host-$($Contract.PlatformTargetId).lock"
             )) `
             -ControlledRoot $Context.DataRepo `
             -TimeoutSeconds 1800
-        Assert-SwawHarnessCargoBuildPathBudget `
+        Assert-OnzoaCargoBuildPathBudget `
             -TargetRoot $BuildRoot `
             -Contract $Contract `
             -CargoPath $CargoPath `
@@ -65,7 +65,7 @@ function Invoke-SwawHarnessWindowsCoreHostCandidateBuild {
             '["-C","target-feature=+crt-static",' +
             '"-C","link-arg=/Brepro"]'
         )
-        $Result = Invoke-SwawHarnessCapturedProcess `
+        $Result = Invoke-OnzoaCapturedProcess `
             -Executable $CargoPath `
             -Arguments @(
                 '--config', $RustTargetConfiguration,
@@ -81,24 +81,24 @@ function Invoke-SwawHarnessWindowsCoreHostCandidateBuild {
             -TimeoutSeconds 1800
         if ($Result.ExitCode -ne 0) {
             throw (
-                'Core Host Cargo build failed with exit code ' +
+                'Host Cargo build failed with exit code ' +
                 "$($Result.ExitCode). $($Result.Error) $($Result.Output)"
             ).Trim()
         }
-        [void](Assert-SwawHarnessNativeTreePathBudget `
+        [void](Assert-OnzoaNativeTreePathBudget `
             -Root $BuildRoot `
-            -Description 'Core Host Cargo output path')
+            -Description 'Host Cargo output path')
         $ArtifactPath = Join-Path $BuildRoot (
             "$($Contract.PlatformTargetId)\release\$($Contract.BuildBinary)"
         )
-        $Artifact = Assert-SwawHarnessRegularFile `
+        $Artifact = Assert-OnzoaRegularFile `
             -Path $ArtifactPath `
-            -Description 'Built Windows Core Host artifact' `
+            -Description 'Built Windows Host artifact' `
             -MaximumBytes $Contract.MaximumBytes
         if ([long]$Artifact.Length -le 0) {
-            throw 'Built Windows Core Host artifact is empty.'
+            throw 'Built Windows Host artifact is empty.'
         }
-        $CandidateRoot = Publish-SwawHarnessBootstrapCandidate `
+        $CandidateRoot = Publish-OnzoaBootstrapCandidate `
             -ArtifactPath $ArtifactPath `
             -Contract $Contract `
             -BuildRoot $BuildRoot `
@@ -109,6 +109,6 @@ function Invoke-SwawHarnessWindowsCoreHostCandidateBuild {
         if ($null -ne $BuildLock) {
             $BuildLock.Dispose()
         }
-        Exit-SwawHarnessCandidateLifecycleLock -LockHandle $LifecycleLock
+        Exit-OnzoaCandidateLifecycleLock -LockHandle $LifecycleLock
     }
 }

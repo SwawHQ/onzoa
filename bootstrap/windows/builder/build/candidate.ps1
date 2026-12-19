@@ -3,10 +3,10 @@
 . (Join-Path $PSScriptRoot '..\foundation.ps1')
 . (Join-Path $PSScriptRoot '..\filesystem.ps1')
 
-$script:SwawHarnessCandidateIdentityVersion = `
-    'swaw.harness.bootstrap-candidate/v4'
+$script:OnzoaCandidateIdentityVersion = `
+    'onzoa.bootstrap-candidate/v4'
 
-function Get-SwawHarnessCandidateId {
+function Get-OnzoaCandidateId {
     param(
         [Parameter(Mandatory = $true)][string]$ContractRevision,
         [Parameter(Mandatory = $true)][string]$PlatformTargetId,
@@ -18,8 +18,8 @@ function Get-SwawHarnessCandidateId {
     $LengthText = $Length.ToString(
         [Globalization.CultureInfo]::InvariantCulture
     )
-    return Get-SwawHarnessTextSha256 -Value ([string]::Join("`n", @(
-        $script:SwawHarnessCandidateIdentityVersion,
+    return Get-OnzoaTextSha256 -Value ([string]::Join("`n", @(
+        $script:OnzoaCandidateIdentityVersion,
         "contract=$ContractRevision",
         "target=$PlatformTargetId",
         "artifact=$Name",
@@ -28,14 +28,14 @@ function Get-SwawHarnessCandidateId {
     )))
 }
 
-function Enter-SwawHarnessCandidateLifecycleLock {
+function Enter-OnzoaCandidateLifecycleLock {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
         [Parameter(Mandatory = $true)][string]$PlatformTargetId,
         [IO.FileStream]$ExistingLock = $null
     )
 
-    $LockPath = Assert-SwawHarnessPathInsideRoot `
+    $LockPath = Assert-OnzoaPathInsideRoot `
         -Path (Join-Path $Context.LockRoot (
             "bootstrap-$PlatformTargetId.lock"
         )) `
@@ -43,7 +43,7 @@ function Enter-SwawHarnessCandidateLifecycleLock {
         -Activity 'coordinating the Candidate lifecycle'
     if ($null -eq $ExistingLock) {
         return [pscustomobject][ordered]@{
-            Stream = Enter-SwawHarnessFileLock `
+            Stream = Enter-OnzoaFileLock `
                 -Path $LockPath `
                 -ControlledRoot $Context.DataRepo `
                 -TimeoutSeconds 7200
@@ -71,7 +71,7 @@ function Enter-SwawHarnessCandidateLifecycleLock {
     }
 }
 
-function Exit-SwawHarnessCandidateLifecycleLock {
+function Exit-OnzoaCandidateLifecycleLock {
     param([Parameter(Mandatory = $true)][object]$LockHandle)
 
     if ([bool]$LockHandle.OwnsStream) {
@@ -79,13 +79,13 @@ function Exit-SwawHarnessCandidateLifecycleLock {
     }
 }
 
-function Get-SwawHarnessCandidateConsumerLockPath {
+function Get-OnzoaCandidateConsumerLockPath {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
         [Parameter(Mandatory = $true)][string]$PlatformTargetId
     )
 
-    return Assert-SwawHarnessPathInsideRoot `
+    return Assert-OnzoaPathInsideRoot `
         -Path (Join-Path $Context.LockRoot (
             "candidate-consumers-$PlatformTargetId.lock"
         )) `
@@ -93,14 +93,14 @@ function Get-SwawHarnessCandidateConsumerLockPath {
         -Activity 'coordinating Candidate consumers'
 }
 
-function Enter-SwawHarnessCandidateConsumerLock {
+function Enter-OnzoaCandidateConsumerLock {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
         [Parameter(Mandatory = $true)][string]$PlatformTargetId,
         [int]$TimeoutSeconds = 7200
     )
 
-    $Path = Get-SwawHarnessCandidateConsumerLockPath `
+    $Path = Get-OnzoaCandidateConsumerLockPath `
         -Context $Context `
         -PlatformTargetId $PlatformTargetId
     [void][IO.Directory]::CreateDirectory((Split-Path -Path $Path -Parent))
@@ -122,13 +122,13 @@ function Enter-SwawHarnessCandidateConsumerLock {
     } while ($true)
 }
 
-function Enter-SwawHarnessCandidateCleanupLock {
+function Enter-OnzoaCandidateCleanupLock {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
         [Parameter(Mandatory = $true)][string]$PlatformTargetId
     )
 
-    $Path = Get-SwawHarnessCandidateConsumerLockPath `
+    $Path = Get-OnzoaCandidateConsumerLockPath `
         -Context $Context `
         -PlatformTargetId $PlatformTargetId
     [void][IO.Directory]::CreateDirectory((Split-Path -Path $Path -Parent))
@@ -144,18 +144,18 @@ function Enter-SwawHarnessCandidateCleanupLock {
     }
 }
 
-function Read-SwawHarnessBootstrapCandidate {
+function Read-OnzoaBootstrapCandidate {
     param(
         [Parameter(Mandatory = $true)][string]$CandidateRoot,
         [Parameter(Mandatory = $true)][object]$Contract,
         [Parameter(Mandatory = $true)][string]$BuildRoot
     )
 
-    $CandidatesRoot = Assert-SwawHarnessPathInsideRoot `
+    $CandidatesRoot = Assert-OnzoaPathInsideRoot `
         -Path (Join-Path $BuildRoot 'candidates') `
         -Root $BuildRoot `
         -Activity 'reading a Bootstrap candidate store'
-    $CandidateRoot = Assert-SwawHarnessPathInsideRoot `
+    $CandidateRoot = Assert-OnzoaPathInsideRoot `
         -Path $CandidateRoot `
         -Root $CandidatesRoot `
         -Activity 'reading a Bootstrap candidate'
@@ -193,16 +193,16 @@ function Read-SwawHarnessBootstrapCandidate {
     }
 
     $ArtifactName = [string]$Contract.ProductBinary
-    $ArtifactPath = Resolve-SwawHarnessChildPath `
+    $ArtifactPath = Resolve-OnzoaChildPath `
         -Root $CandidateRoot `
         -RelativePath $ArtifactName `
         -Description 'Bootstrap candidate artifact'
-    $Item = Assert-SwawHarnessRegularFile `
+    $Item = Assert-OnzoaRegularFile `
         -Path $ArtifactPath `
         -Description 'Bootstrap candidate artifact' `
         -MaximumBytes ([long]$Contract.MaximumBytes)
-    $Sha256 = Get-SwawHarnessFileSha256 -Path $ArtifactPath
-    $ComputedCandidateId = Get-SwawHarnessCandidateId `
+    $Sha256 = Get-OnzoaFileSha256 -Path $ArtifactPath
+    $ComputedCandidateId = Get-OnzoaCandidateId `
         -ContractRevision ([string]$Contract.Revision) `
         -PlatformTargetId ([string]$Contract.PlatformTargetId) `
         -Name $ArtifactName `
@@ -223,7 +223,7 @@ function Read-SwawHarnessBootstrapCandidate {
     }
 }
 
-function Publish-SwawHarnessBootstrapCandidate {
+function Publish-OnzoaBootstrapCandidate {
     param(
         [Parameter(Mandatory = $true)][string]$ArtifactPath,
         [Parameter(Mandatory = $true)][object]$Contract,
@@ -231,7 +231,7 @@ function Publish-SwawHarnessBootstrapCandidate {
         [Parameter(Mandatory = $true)][string]$ControlledRoot
     )
 
-    $BuildRoot = Assert-SwawHarnessPathInsideRoot `
+    $BuildRoot = Assert-OnzoaPathInsideRoot `
         -Path $BuildRoot `
         -Root $ControlledRoot `
         -Activity 'publishing a Bootstrap candidate'
@@ -239,25 +239,25 @@ function Publish-SwawHarnessBootstrapCandidate {
     foreach ($WorkItem in Get-ChildItem -LiteralPath $BuildRoot -Force) {
         if ([string]$WorkItem.Name -cmatch
             '^\.candidate-[a-f0-9]{32}\.tmp$') {
-            Remove-SwawHarnessControlledPathWithRetry `
+            Remove-OnzoaControlledPathWithRetry `
                 -Path ([string]$WorkItem.FullName) `
                 -ControlledRoot $ControlledRoot `
                 -Activity 'cleaning interrupted candidate work'
         }
     }
 
-    $Item = Assert-SwawHarnessRegularFile `
+    $Item = Assert-OnzoaRegularFile `
         -Path $ArtifactPath `
         -Description 'Built Windows candidate' `
         -MaximumBytes ([long]$Contract.MaximumBytes)
-    $ArtifactSha256 = Get-SwawHarnessFileSha256 -Path $ArtifactPath
-    $CandidateId = Get-SwawHarnessCandidateId `
+    $ArtifactSha256 = Get-OnzoaFileSha256 -Path $ArtifactPath
+    $CandidateId = Get-OnzoaCandidateId `
         -ContractRevision ([string]$Contract.Revision) `
         -PlatformTargetId ([string]$Contract.PlatformTargetId) `
         -Name ([string]$Contract.ProductBinary) `
         -Length ([long]$Item.Length) `
         -Sha256 $ArtifactSha256
-    $CandidatesRoot = Assert-SwawHarnessPathInsideRoot `
+    $CandidatesRoot = Assert-OnzoaPathInsideRoot `
         -Path (Join-Path $BuildRoot 'candidates') `
         -Root $BuildRoot `
         -Activity 'publishing a Bootstrap candidate'
@@ -265,18 +265,18 @@ function Publish-SwawHarnessBootstrapCandidate {
     $CandidateRoot = Join-Path $CandidatesRoot $CandidateId
     if ([IO.Directory]::Exists($CandidateRoot)) {
         try {
-            [void](Read-SwawHarnessBootstrapCandidate `
+            [void](Read-OnzoaBootstrapCandidate `
                 -CandidateRoot $CandidateRoot `
                 -Contract $Contract `
                 -BuildRoot $BuildRoot)
         } catch {
-            Remove-SwawHarnessControlledPathWithRetry `
+            Remove-OnzoaControlledPathWithRetry `
                 -Path $CandidateRoot `
                 -ControlledRoot $ControlledRoot `
                 -Activity 'removing a corrupt Bootstrap candidate'
         }
-    } elseif (Test-SwawHarnessPathExists -Path $CandidateRoot) {
-        Remove-SwawHarnessControlledPathWithRetry `
+    } elseif (Test-OnzoaPathExists -Path $CandidateRoot) {
+        Remove-OnzoaControlledPathWithRetry `
             -Path $CandidateRoot `
             -ControlledRoot $ControlledRoot `
             -Activity 'removing an unsafe Bootstrap candidate'
@@ -291,19 +291,19 @@ function Publish-SwawHarnessBootstrapCandidate {
         try {
             $StagedArtifact = Join-Path $StagedRoot $Contract.ProductBinary
             [IO.File]::Copy($ArtifactPath, $StagedArtifact, $false)
-            $StagedItem = Assert-SwawHarnessRegularFile `
+            $StagedItem = Assert-OnzoaRegularFile `
                 -Path $StagedArtifact `
                 -Description 'Staged Bootstrap candidate artifact' `
                 -MaximumBytes ([long]$Contract.MaximumBytes)
             if ([long]$StagedItem.Length -ne [long]$Item.Length -or
-                (Get-SwawHarnessFileSha256 -Path $StagedArtifact) -cne
+                (Get-OnzoaFileSha256 -Path $StagedArtifact) -cne
                     $ArtifactSha256) {
                 throw 'Staged Bootstrap candidate artifact is corrupt.'
             }
             [IO.Directory]::Move($StagedRoot, $CandidateRoot)
         } finally {
-            if (Test-SwawHarnessPathExists -Path $WorkParent) {
-                Remove-SwawHarnessControlledPathWithRetry `
+            if (Test-OnzoaPathExists -Path $WorkParent) {
+                Remove-OnzoaControlledPathWithRetry `
                     -Path $WorkParent `
                     -ControlledRoot $ControlledRoot `
                     -Activity 'cleaning candidate publication work'
@@ -311,7 +311,7 @@ function Publish-SwawHarnessBootstrapCandidate {
         }
     }
 
-    [void](Read-SwawHarnessBootstrapCandidate `
+    [void](Read-OnzoaBootstrapCandidate `
         -CandidateRoot $CandidateRoot `
         -Contract $Contract `
         -BuildRoot $BuildRoot)

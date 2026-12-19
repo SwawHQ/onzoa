@@ -4,7 +4,7 @@
 . (Join-Path $PSScriptRoot '..\inventory.ps1')
 . (Join-Path $PSScriptRoot 'definition.ps1')
 
-function Get-SwawHarnessRustFileShape {
+function Get-OnzoaRustFileShape {
     param(
         [Parameter(Mandatory = $true)][IO.FileInfo]$Item,
         [Parameter(Mandatory = $true)][string]$RelativePath
@@ -22,21 +22,21 @@ function Get-SwawHarnessRustFileShape {
     }
 }
 
-function Get-SwawHarnessRustFileRecords {
+function Get-OnzoaRustFileRecords {
     param(
         [Parameter(Mandatory = $true)][string]$RustRoot,
         [Parameter(Mandatory = $true)][string]$ControlledRoot
     )
 
-    $RustRoot = Get-SwawHarnessFullPath -Path $RustRoot
+    $RustRoot = Get-OnzoaFullPath -Path $RustRoot
     $Prefix = $RustRoot.TrimEnd('\', '/') +
         [IO.Path]::DirectorySeparatorChar
     $Records = [Collections.Generic.List[object]]::new()
-    foreach ($Item in Get-SwawHarnessTreeFileItems `
+    foreach ($Item in Get-OnzoaTreeFileItems `
         -Root $RustRoot `
         -ControlledRoot $ControlledRoot `
         -Description 'Rust installation') {
-        $FullPath = Get-SwawHarnessFullPath -Path $Item.FullName
+        $FullPath = Get-OnzoaFullPath -Path $Item.FullName
         if (-not $FullPath.StartsWith(
             $Prefix,
             [StringComparison]::OrdinalIgnoreCase
@@ -44,11 +44,11 @@ function Get-SwawHarnessRustFileRecords {
             throw "Rust inventory escaped its root: $FullPath"
         }
         $RelativePath = $FullPath.Substring($Prefix.Length)
-        [void](Resolve-SwawHarnessChildPath `
+        [void](Resolve-OnzoaChildPath `
             -Root $RustRoot `
             -RelativePath $RelativePath `
             -Description 'Rust inventory file')
-        $Shape = Get-SwawHarnessRustFileShape `
+        $Shape = Get-OnzoaRustFileShape `
             -Item $Item `
             -RelativePath $RelativePath
         $Records.Add([pscustomobject][ordered]@{
@@ -56,31 +56,31 @@ function Get-SwawHarnessRustFileRecords {
             kind = [string]$Shape.kind
             target = [string]$Shape.target
             length = [long]$Shape.length
-            sha256 = Get-SwawHarnessFileSha256 -Path $FullPath
+            sha256 = Get-OnzoaFileSha256 -Path $FullPath
         })
     }
-    return Sort-SwawHarnessPathRecords -Records $Records.ToArray()
+    return Sort-OnzoaPathRecords -Records $Records.ToArray()
 }
 
-function Get-SwawHarnessRustFileRecord {
+function Get-OnzoaRustFileRecord {
     param(
         [Parameter(Mandatory = $true)][string]$RustRoot,
         [Parameter(Mandatory = $true)][string]$ControlledRoot,
         [Parameter(Mandatory = $true)][string]$RelativePath
     )
 
-    $RustRoot = Assert-SwawHarnessPathInsideRoot `
+    $RustRoot = Assert-OnzoaPathInsideRoot `
         -Path $RustRoot `
         -Root $ControlledRoot `
         -Activity 'validating a Rust installation'
-    [void](Assert-SwawHarnessControlledRoot `
+    [void](Assert-OnzoaControlledRoot `
         -Root $RustRoot `
         -Description 'Rust installation root')
-    $Path = Resolve-SwawHarnessChildPath `
+    $Path = Resolve-OnzoaChildPath `
         -Root $RustRoot `
         -RelativePath $RelativePath `
         -Description 'Rust critical file'
-    [void](Assert-SwawHarnessPathInsideRoot `
+    [void](Assert-OnzoaPathInsideRoot `
         -Path (Split-Path -Path $Path -Parent) `
         -Root $ControlledRoot `
         -Activity 'validating a Rust critical file')
@@ -90,7 +90,7 @@ function Get-SwawHarnessRustFileRecord {
     }
     $Prefix = $RustRoot.TrimEnd('\', '/') +
         [IO.Path]::DirectorySeparatorChar
-    $FullPath = Get-SwawHarnessFullPath -Path $Item.FullName
+    $FullPath = Get-OnzoaFullPath -Path $Item.FullName
     if (-not $FullPath.StartsWith(
         $Prefix,
         [StringComparison]::OrdinalIgnoreCase
@@ -98,7 +98,7 @@ function Get-SwawHarnessRustFileRecord {
         throw "Rust critical file escaped its root: $FullPath"
     }
     $ActualRelativePath = $FullPath.Substring($Prefix.Length)
-    $Shape = Get-SwawHarnessRustFileShape `
+    $Shape = Get-OnzoaRustFileShape `
         -Item $Item `
         -RelativePath $ActualRelativePath
     return [pscustomobject][ordered]@{
@@ -106,11 +106,11 @@ function Get-SwawHarnessRustFileRecord {
         kind = [string]$Shape.kind
         target = [string]$Shape.target
         length = [long]$Shape.length
-        sha256 = Get-SwawHarnessFileSha256 -Path $FullPath
+        sha256 = Get-OnzoaFileSha256 -Path $FullPath
     }
 }
 
-function New-SwawHarnessRustInstallRecord {
+function New-OnzoaRustInstallRecord {
     param(
         [Parameter(Mandatory = $true)][object]$Contract,
         [Parameter(Mandatory = $true)][object]$Probe,
@@ -118,19 +118,19 @@ function New-SwawHarnessRustInstallRecord {
         [Parameter(Mandatory = $true)][string]$ControlledRoot
     )
 
-    $Files = @(Get-SwawHarnessRustFileRecords `
+    $Files = @(Get-OnzoaRustFileRecords `
         -RustRoot $RustRoot `
         -ControlledRoot $ControlledRoot)
-    $RequiredPaths = Get-SwawHarnessRustRequiredPaths -Contract $Contract
-    $CriticalFiles = @(Select-SwawHarnessRequiredFileRecords `
+    $RequiredPaths = Get-OnzoaRustRequiredPaths -Contract $Contract
+    $CriticalFiles = @(Select-OnzoaRequiredFileRecords `
         -Records $Files `
         -RequiredPaths $RequiredPaths `
         -Description 'Rust installation')
     return [pscustomobject][ordered]@{
-        schema = 'swaw.harness.bootstrap.rust-install/v3'
-        definitionId = Get-SwawHarnessRustDefinitionId -Contract $Contract
+        schema = 'onzoa.bootstrap.rust-install/v3'
+        definitionId = Get-OnzoaRustDefinitionId -Contract $Contract
         declaredToolchain = [string]$Contract.RustToolchain
-        toolchainName = Get-SwawHarnessRustToolchainName -Contract $Contract
+        toolchainName = Get-OnzoaRustToolchainName -Contract $Contract
         profile = [string]$Contract.RustProfile
         host = [string]$Contract.PlatformTargetId
         rustupInit = [pscustomobject][ordered]@{
@@ -140,14 +140,14 @@ function New-SwawHarnessRustInstallRecord {
             sha256 = [string]$Contract.RustupInitSha256
         }
         probe = $Probe
-        inventory = Get-SwawHarnessFileInventorySummary `
+        inventory = Get-OnzoaFileInventorySummary `
             -Records $Files `
             -Description 'Rust installation'
         criticalFiles = $CriticalFiles
     }
 }
 
-function Test-SwawHarnessRustInstallRecord {
+function Test-OnzoaRustInstallRecord {
     param(
         [Parameter(Mandatory = $true)][object]$Record,
         [Parameter(Mandatory = $true)][object]$Contract,
@@ -158,7 +158,7 @@ function Test-SwawHarnessRustInstallRecord {
     )
 
     try {
-        Assert-SwawHarnessObjectFields `
+        Assert-OnzoaObjectFields `
             -Value $Record `
             -Expected @(
                 'schema', 'definitionId', 'declaredToolchain',
@@ -166,11 +166,11 @@ function Test-SwawHarnessRustInstallRecord {
                 'probe', 'inventory', 'criticalFiles'
             ) `
             -Description 'Rust install record'
-        Assert-SwawHarnessObjectFields `
+        Assert-OnzoaObjectFields `
             -Value $Record.rustupInit `
             -Expected @('version', 'url', 'length', 'sha256') `
             -Description 'Rust installer record'
-        Assert-SwawHarnessObjectFields `
+        Assert-OnzoaObjectFields `
             -Value $Record.probe `
             -Expected @(
                 'rustupVersion', 'rustcVersion', 'rustcCommit',
@@ -178,13 +178,13 @@ function Test-SwawHarnessRustInstallRecord {
             ) `
             -Description 'Rust probe record'
         if ([string]$Record.schema -cne
-                'swaw.harness.bootstrap.rust-install/v3' -or
+                'onzoa.bootstrap.rust-install/v3' -or
             [string]$Record.definitionId -cne
-                (Get-SwawHarnessRustDefinitionId -Contract $Contract) -or
+                (Get-OnzoaRustDefinitionId -Contract $Contract) -or
             [string]$Record.declaredToolchain -cne
                 [string]$Contract.RustToolchain -or
             [string]$Record.toolchainName -cne
-                (Get-SwawHarnessRustToolchainName -Contract $Contract) -or
+                (Get-OnzoaRustToolchainName -Contract $Contract) -or
             [string]$Record.profile -cne [string]$Contract.RustProfile -or
             [string]$Record.host -cne [string]$Contract.PlatformTargetId -or
             [string]$Record.rustupInit.version -cne
@@ -205,32 +205,32 @@ function Test-SwawHarnessRustInstallRecord {
             throw 'Rust install identity record is inconsistent.'
         }
 
-        Assert-SwawHarnessFileInventorySummary `
+        Assert-OnzoaFileInventorySummary `
             -Summary $Record.inventory `
             -Description 'Rust inventory summary'
-        $RequiredPaths = Get-SwawHarnessRustRequiredPaths -Contract $Contract
+        $RequiredPaths = Get-OnzoaRustRequiredPaths -Contract $Contract
         $RecordedCriticalFiles = @($Record.criticalFiles)
         if ($RecordedCriticalFiles.Count -ne $RequiredPaths.Count) {
             throw 'Rust critical file record count is invalid.'
         }
-        $SelectedCriticalFiles = @(Select-SwawHarnessRequiredFileRecords `
+        $SelectedCriticalFiles = @(Select-OnzoaRequiredFileRecords `
             -Records $RecordedCriticalFiles `
             -RequiredPaths $RequiredPaths `
             -Description 'Rust critical files')
         for ($Index = 0; $Index -lt $RequiredPaths.Count; $Index++) {
-            $Actual = Get-SwawHarnessRustFileRecord `
+            $Actual = Get-OnzoaRustFileRecord `
                 -RustRoot $RustRoot `
                 -ControlledRoot $ControlledRoot `
                 -RelativePath $RequiredPaths[$Index]
-            if (-not (Test-SwawHarnessFileInventoryRecordEqual `
+            if (-not (Test-OnzoaFileInventoryRecordEqual `
                 -Left $SelectedCriticalFiles[$Index] `
                 -Right $Actual)) {
                 throw "Rust critical file differs: $($RequiredPaths[$Index])"
             }
         }
         if ($Full) {
-            $ActualSummary = Get-SwawHarnessFileInventorySummary `
-                -Records @(Get-SwawHarnessRustFileRecords `
+            $ActualSummary = Get-OnzoaFileInventorySummary `
+                -Records @(Get-OnzoaRustFileRecords `
                     -RustRoot $RustRoot `
                     -ControlledRoot $ControlledRoot) `
                 -Description 'Rust installation'

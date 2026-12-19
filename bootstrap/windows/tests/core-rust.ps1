@@ -11,12 +11,12 @@ $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $WindowsRoot '..\..'))
 . (Join-Path $WindowsRoot 'builder\process.ps1')
 . (Join-Path $PSScriptRoot 'paths.ps1')
 
-$DataRepo = Resolve-SwawHarnessWindowsTestDataRepo `
+$DataRepo = Resolve-OnzoaWindowsTestDataRepo `
     -DataRepo $DataRepo `
     -RepositoryRoot $RepositoryRoot
-$PlatformContract = Read-SwawHarnessWindowsBootstrapContract `
+$PlatformContract = Read-OnzoaWindowsBootstrapContract `
     -Path (Join-Path $WindowsRoot 'contract.json')
-$Context = New-SwawHarnessWindowsBootstrapContext -DataRepo $DataRepo
+$Context = New-OnzoaWindowsBootstrapContext -DataRepo $DataRepo
 $SetupResults = @(& (Join-Path $WindowsRoot 'toolchain-setup.ps1'))
 if ($SetupResults.Count -ne 1 -or
     -not [IO.Directory]::Exists([string]$SetupResults[0].Root)) {
@@ -30,7 +30,7 @@ $RustTargetConfiguration = (
     '["-C","target-feature=+crt-static"]'
 )
 $PowerShellPath = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
-$Result = Invoke-SwawHarnessCapturedProcess `
+$Result = Invoke-OnzoaCapturedProcess `
     -Executable $PowerShellPath `
     -Arguments @(
         '-NoLogo',

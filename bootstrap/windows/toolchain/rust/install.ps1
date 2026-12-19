@@ -5,7 +5,7 @@
 . (Join-Path $PSScriptRoot 'process.ps1')
 . (Join-Path $PSScriptRoot 'inventory.ps1')
 
-function Install-SwawHarnessRustIntoToolchainStage {
+function Install-OnzoaRustIntoToolchainStage {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
         [Parameter(Mandatory = $true)][object]$Contract,
@@ -13,30 +13,30 @@ function Install-SwawHarnessRustIntoToolchainStage {
         [Parameter(Mandatory = $true)][string]$RustInstallRoot
     )
 
-    $RustRoot = Assert-SwawHarnessPathInsideRoot `
+    $RustRoot = Assert-OnzoaPathInsideRoot `
         -Path (Join-Path $StagedToolchainRoot 'r') `
         -Root $Context.StageRoot `
         -Activity 'staging the Rust toolchain'
-    if (Test-SwawHarnessPathExists -Path $RustRoot) {
+    if (Test-OnzoaPathExists -Path $RustRoot) {
         throw "Rust stage must not already exist: $RustRoot"
     }
-    $Installer = Get-SwawHarnessVerifiedArtifact `
+    $Installer = Get-OnzoaVerifiedArtifact `
         -Context $Context `
         -Source ([string]$Contract.RustupInitUrl) `
         -ExpectedLength ([long]$Contract.RustupInitLength) `
         -ExpectedSha256 ([string]$Contract.RustupInitSha256) `
         -Description 'rustup-init executable'
-    $RustInstallRoot = Assert-SwawHarnessPathInsideRoot `
+    $RustInstallRoot = Assert-OnzoaPathInsideRoot `
         -Path $RustInstallRoot `
         -Root $Context.StageRoot `
         -Activity 'installing a normalized Rust toolchain'
-    $InstallLock = Enter-SwawHarnessFileLock `
+    $InstallLock = Enter-OnzoaFileLock `
         -Path (Join-Path $Context.LockRoot 'rust-install.lock') `
         -ControlledRoot $Context.DataRepo `
         -TimeoutSeconds 1800
     try {
-        if (Test-SwawHarnessPathExists -Path $RustInstallRoot) {
-            Remove-SwawHarnessControlledPathWithRetry `
+        if (Test-OnzoaPathExists -Path $RustInstallRoot) {
+            Remove-OnzoaControlledPathWithRetry `
                 -Path $RustInstallRoot `
                 -ControlledRoot $Context.StageRoot `
                 -Activity 'cleaning interrupted Rust installation work'
@@ -52,32 +52,32 @@ function Install-SwawHarnessRustIntoToolchainStage {
             "[STEP] Installing Rust $($Contract.RustToolchain) " +
             "($($Contract.RustProfile))..."
         ) -ForegroundColor Cyan
-        Invoke-SwawHarnessRustupInstaller `
+        Invoke-OnzoaRustupInstaller `
             -Contract $Contract `
             -InstallerPath $Installer `
             -RustRoot $RustInstallRoot
-        $Probe = Get-SwawHarnessRustProbe `
+        $Probe = Get-OnzoaRustProbe `
             -Contract $Contract `
             -RustRoot $RustInstallRoot
-        $ToolchainName = Get-SwawHarnessRustToolchainName -Contract $Contract
-        $InstalledSysroot = Assert-SwawHarnessPathInsideRoot `
+        $ToolchainName = Get-OnzoaRustToolchainName -Contract $Contract
+        $InstalledSysroot = Assert-OnzoaPathInsideRoot `
             -Path (Join-Path $RustInstallRoot "r\toolchains\$ToolchainName") `
             -Root $Context.StageRoot `
             -Activity 'normalizing the Rust sysroot'
-        [void](Assert-SwawHarnessControlledRoot `
+        [void](Assert-OnzoaControlledRoot `
             -Root $InstalledSysroot `
             -Description 'installed Rust sysroot')
-        Move-SwawHarnessControlledPathWithRetry `
+        Move-OnzoaControlledPathWithRetry `
             -Source $InstalledSysroot `
             -Destination $RustRoot `
             -ControlledRoot $Context.StageRoot `
             -Activity 'normalizing the Rust sysroot'
-        $Record = New-SwawHarnessRustInstallRecord `
+        $Record = New-OnzoaRustInstallRecord `
             -Contract $Contract `
             -Probe $Probe `
             -RustRoot $RustRoot `
             -ControlledRoot $Context.StageRoot
-        if (-not (Test-SwawHarnessRustInstallRecord `
+        if (-not (Test-OnzoaRustInstallRecord `
             -Record $Record `
             -Contract $Contract `
             -RustRoot $RustRoot `
@@ -89,8 +89,8 @@ function Install-SwawHarnessRustIntoToolchainStage {
         return $Record
     } finally {
         try {
-            if (Test-SwawHarnessPathExists -Path $RustInstallRoot) {
-                Remove-SwawHarnessControlledPathWithRetry `
+            if (Test-OnzoaPathExists -Path $RustInstallRoot) {
+                Remove-OnzoaControlledPathWithRetry `
                     -Path $RustInstallRoot `
                     -ControlledRoot $Context.StageRoot `
                     -Activity 'cleaning Rust installation work'

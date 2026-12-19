@@ -12,9 +12,9 @@ use identity::HostIdentity;
 pub(super) fn run() -> Result<(), String> {
     let identity = HostIdentity::discover()?;
     // The Host establishes this immutable per-process value before accepting
-    // connections or creating worker threads. Every module child inherits it.
+    // connections or creating worker threads. Every tool child inherits it.
     unsafe {
-        std::env::set_var("SWAW_HARNESS_USER_HOME", identity.user_home());
+        std::env::set_var("ONZOA_USER_HOME", identity.user_home());
     }
     server::serve(identity)
 }

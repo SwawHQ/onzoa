@@ -17,38 +17,38 @@ $WindowsRoot = Split-Path -Path $PSScriptRoot -Parent
 . (Join-Path $WindowsRoot 'toolchain\rust\inventory.ps1')
 . (Join-Path $WindowsRoot 'toolchain\msvc\inventory.ps1')
 
-$Contract = Read-SwawHarnessWindowsBootstrapContract `
+$Contract = Read-OnzoaWindowsBootstrapContract `
     -Path (Join-Path $WindowsRoot 'contract.json')
 $Contract.RustupInitLength = $RustupLength
 $Contract.RustupInitSha256 = $RustupSha256
-$RustRecord = Read-SwawHarnessJsonFile `
+$RustRecord = Read-OnzoaJsonFile `
     -Path $RustRecordPath `
     -Description 'cross-runtime Rust record' `
     -MaximumBytes 32MB
-$MsvcRecord = Read-SwawHarnessJsonFile `
+$MsvcRecord = Read-OnzoaJsonFile `
     -Path $MsvcRecordPath `
     -Description 'cross-runtime MSVC record' `
     -MaximumBytes 32MB
-[void](Test-SwawHarnessRustInstallRecord `
+[void](Test-OnzoaRustInstallRecord `
     -Record $RustRecord `
     -Contract $Contract `
     -RustRoot $RustRoot `
     -ControlledRoot $ControlledRoot `
     -Detailed)
-[void](Test-SwawHarnessRustInstallRecord `
+[void](Test-OnzoaRustInstallRecord `
     -Record $RustRecord `
     -Contract $Contract `
     -RustRoot $RustRoot `
     -ControlledRoot $ControlledRoot `
     -Full `
     -Detailed)
-[void](Test-SwawHarnessMsvcInstallRecord `
+[void](Test-OnzoaMsvcInstallRecord `
     -Record $MsvcRecord `
     -Contract $Contract `
     -MsvcRoot $MsvcRoot `
     -ControlledRoot $ControlledRoot `
     -Detailed)
-[void](Test-SwawHarnessMsvcInstallRecord `
+[void](Test-OnzoaMsvcInstallRecord `
     -Record $MsvcRecord `
     -Contract $Contract `
     -MsvcRoot $MsvcRoot `

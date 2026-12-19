@@ -3,18 +3,18 @@
 . (Join-Path $PSScriptRoot '..\builder\foundation.ps1')
 . (Join-Path $PSScriptRoot '..\builder\process.ps1')
 
-$script:SwawHarnessExternalCrtImportPattern = (
+$script:OnzoaExternalCrtImportPattern = (
     '^(?i:(?:vcruntime|msvcp|msvcr|msvcm|ucrtbase|concrt|vccorlib|' +
     'vcomp|vcamp)[A-Za-z0-9_-]*|api-ms-win-crt-[A-Za-z0-9_-]+)\.dll$'
 )
 
-function Test-SwawHarnessExternalCrtImport {
+function Test-OnzoaExternalCrtImport {
     param([Parameter(Mandatory = $true)][string]$LibraryName)
 
-    return $LibraryName -match $script:SwawHarnessExternalCrtImportPattern
+    return $LibraryName -match $script:OnzoaExternalCrtImportPattern
 }
 
-function Get-SwawHarnessPeImportedLibraries {
+function Get-OnzoaPeImportedLibraries {
     param(
         [Parameter(Mandatory = $true)][string]$ArtifactPath,
         [Parameter(Mandatory = $true)][string]$LinkerPath,
@@ -22,13 +22,13 @@ function Get-SwawHarnessPeImportedLibraries {
         [string[]]$UnsetEnvironmentVariables = @()
     )
 
-    $Artifact = Assert-SwawHarnessRegularFile `
+    $Artifact = Assert-OnzoaRegularFile `
         -Path $ArtifactPath `
         -Description 'PE import test artifact'
-    [void](Assert-SwawHarnessRegularFile `
+    [void](Assert-OnzoaRegularFile `
         -Path $LinkerPath `
         -Description 'MSVC linker executable')
-    $Result = Invoke-SwawHarnessCapturedProcess `
+    $Result = Invoke-OnzoaCapturedProcess `
         -Executable $LinkerPath `
         -Arguments @('/dump', '/nologo', '/imports', $Artifact.FullName) `
         -WorkingDirectory $Artifact.DirectoryName `
@@ -60,7 +60,7 @@ function Get-SwawHarnessPeImportedLibraries {
     return [string[]]@($Libraries)
 }
 
-function Assert-SwawHarnessNoExternalCrtImports {
+function Assert-OnzoaNoExternalCrtImports {
     param(
         [Parameter(Mandatory = $true)][string]$ArtifactPath,
         [Parameter(Mandatory = $true)][string]$LinkerPath,
@@ -68,13 +68,13 @@ function Assert-SwawHarnessNoExternalCrtImports {
         [string[]]$UnsetEnvironmentVariables = @()
     )
 
-    [string[]]$Libraries = @(Get-SwawHarnessPeImportedLibraries `
+    [string[]]$Libraries = @(Get-OnzoaPeImportedLibraries `
         -ArtifactPath $ArtifactPath `
         -LinkerPath $LinkerPath `
         -EnvironmentVariables $EnvironmentVariables `
         -UnsetEnvironmentVariables $UnsetEnvironmentVariables)
     $ExternalCrt = @($Libraries | Where-Object {
-        Test-SwawHarnessExternalCrtImport -LibraryName $_
+        Test-OnzoaExternalCrtImport -LibraryName $_
     })
     if ($ExternalCrt.Count -gt 0) {
         throw (

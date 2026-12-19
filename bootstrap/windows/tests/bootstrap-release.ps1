@@ -16,10 +16,10 @@ $WindowsRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $WindowsRoot '..\..'))
 . (Join-Path $WindowsRoot 'builder\context.ps1')
 . (Join-Path $WindowsRoot 'builder\contract.ps1')
-. (Join-Path $WindowsRoot 'builder\release\selector.ps1')
+. (Join-Path $WindowsRoot 'builder\release\pointer.ps1')
 . (Join-Path $WindowsRoot 'publication.ps1')
-. (Join-Path $WindowsRoot 'core\candidate-build.ps1')
-. (Join-Path $WindowsRoot 'module-publication.ps1')
+. (Join-Path $WindowsRoot 'tools\candidate-build.ps1')
+. (Join-Path $WindowsRoot 'tool-publication.ps1')
 . (Join-Path $WindowsRoot 'host\candidate-build.ps1')
 . (Join-Path $WindowsRoot 'user\candidate-build.ps1')
 . (Join-Path $WindowsRoot 'toolchain\lifecycle.ps1')
@@ -27,53 +27,53 @@ $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $WindowsRoot '..\..'))
 . (Join-Path $PSScriptRoot 'pe-imports.ps1')
 . (Join-Path $PSScriptRoot 'paths.ps1')
 
-$DataRepo = Resolve-SwawHarnessWindowsTestDataRepo `
+$DataRepo = Resolve-OnzoaWindowsTestDataRepo `
     -DataRepo $DataRepo `
     -RepositoryRoot $RepositoryRoot
-$TestRoot = New-SwawHarnessWindowsTestRunRoot -DataRepo $DataRepo
-$ModuleFixtureRoot = Join-Path `
+$TestRoot = New-OnzoaWindowsTestRunRoot -DataRepo $DataRepo
+$ToolFixtureRoot = Join-Path `
     (Join-Path $DataRepo 'windows.test') `
     ("mh" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
-$ModuleCaseFixtureRoot = Join-Path `
+$ToolCaseFixtureRoot = Join-Path `
     (Join-Path $DataRepo 'windows.test') `
     ("mc" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 try {
-    $SharedContext = New-SwawHarnessWindowsBootstrapContext -DataRepo $DataRepo
-    $PlatformContract = Read-SwawHarnessWindowsBootstrapContract `
+    $SharedContext = New-OnzoaWindowsBootstrapContext -DataRepo $DataRepo
+    $PlatformContract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $WindowsRoot 'contract.json')
-    $Contracts = @(Get-SwawHarnessWindowsProductContracts `
+    $Contracts = @(Get-OnzoaWindowsProductContracts `
         -WindowsRoot $WindowsRoot `
         -PlatformTargetId $PlatformContract.PlatformTargetId)
-    $InstallRoot = Get-SwawHarnessToolchainTargetPath `
+    $InstallRoot = Get-OnzoaToolchainTargetPath `
         -Context $SharedContext `
         -Contract $PlatformContract
-    $Toolchain = Get-SwawHarnessValidToolchain `
+    $Toolchain = Get-OnzoaValidToolchain `
         -Context $SharedContext `
         -Contract $PlatformContract `
         -InstallRoot $InstallRoot
     if ($null -eq $Toolchain) {
         throw 'Bootstrap Release test requires the Contract toolchain.'
     }
-    $Plan = Get-SwawHarnessToolchainEnvironment `
+    $Plan = Get-OnzoaToolchainEnvironment `
         -Context $SharedContext `
         -Contract $PlatformContract `
         -Toolchain $Toolchain
 
-    $Context = New-SwawHarnessWindowsBootstrapContext -DataRepo $TestRoot
-    $CoreCandidateRoots = @(
-        Invoke-SwawHarnessWindowsCoreCandidateBuild `
+    $Context = New-OnzoaWindowsBootstrapContext -DataRepo $TestRoot
+    $ToolsCandidateRoots = @(
+        Invoke-OnzoaWindowsToolsCandidateBuild `
             -Context $Context `
             -CargoPath $Plan.CargoPath `
             -EnvironmentVariables $Plan.EnvironmentVariables `
             -UnsetEnvironmentVariables $Plan.UnsetEnvironmentVariables
     )
-    $CoreHostCandidateRoot = Invoke-SwawHarnessWindowsCoreHostCandidateBuild `
+    $HostCandidateRoot = Invoke-OnzoaWindowsHostCandidateBuild `
         -Context $Context `
         -CargoPath $Plan.CargoPath `
         -EnvironmentVariables $Plan.EnvironmentVariables `
         -UnsetEnvironmentVariables $Plan.UnsetEnvironmentVariables |
         Select-Object -Last 1
-    $UserCliCandidateRoot = Invoke-SwawHarnessWindowsUserCliCandidateBuild `
+    $UserCliCandidateRoot = Invoke-OnzoaWindowsUserCliCandidateBuild `
         -Context $Context `
         -CompilerPath $Plan.CompilerPath `
         -LinkerPath $Plan.LinkerPath `
@@ -81,8 +81,8 @@ try {
         -UnsetEnvironmentVariables $Plan.UnsetEnvironmentVariables |
         Select-Object -Last 1
     $CandidateRoots = @(
-        [string[]]$CoreCandidateRoots
-        [string]$CoreHostCandidateRoot
+        [string[]]$ToolsCandidateRoots
+        [string]$HostCandidateRoot
         [string]$UserCliCandidateRoot
     )
     for ($Index = 0; $Index -lt $Contracts.Count; $Index++) {
@@ -101,14 +101,14 @@ try {
 
     $Arguments = @{
         Context = $Context
-        CoreCandidateRoots = [string[]]$CoreCandidateRoots
-        CoreHostCandidateRoot = [string]$CoreHostCandidateRoot
+        ToolsCandidateRoots = [string[]]$ToolsCandidateRoots
+        HostCandidateRoot = [string]$HostCandidateRoot
         UserCliCandidateRoot = [string]$UserCliCandidateRoot
     }
-    $First = Publish-SwawHarnessWindowsProducts @Arguments
+    $First = Publish-OnzoaWindowsProducts @Arguments
     $FirstCreated = (Get-Item -LiteralPath $First.Root).CreationTimeUtc
-    $Second = Publish-SwawHarnessWindowsProducts @Arguments
-    $Selected = Read-SwawHarnessSelectedRelease `
+    $Second = Publish-OnzoaWindowsProducts @Arguments
+    $Selected = Read-OnzoaSelectedRelease `
         -ReleasesRoot $Context.BootstrapReleaseRoot `
         -Contracts $Contracts
 
@@ -130,16 +130,16 @@ try {
                 [string]::Join('|', $ExpectedNames)
         ) `
         -Message 'bundle publication is not complete, immutable, and idempotent'
-    $Selector = [IO.File]::ReadAllText(
-        [string]$First.SelectorPath,
+    $ReleasePointer = [IO.File]::ReadAllText(
+        [string]$First.ReleasePointerPath,
         [Text.Encoding]::UTF8
     ).Trim()
     Assert-BootstrapReleaseTest `
-        -Condition ($Selector -ceq [string]$First.ReleaseId) `
-        -Message 'the target selector does not select the bundle Release'
+        -Condition ($ReleasePointer -ceq [string]$First.ReleaseId) `
+        -Message 'the target release pointer does not select the bundle Release'
 
     foreach ($Artifact in $Selected.Artifacts) {
-        [void](Assert-SwawHarnessNoExternalCrtImports `
+        [void](Assert-OnzoaNoExternalCrtImports `
             -ArtifactPath $Artifact.Path `
             -LinkerPath $Plan.LinkerPath `
             -EnvironmentVariables $Plan.EnvironmentVariables `
@@ -154,18 +154,18 @@ try {
             $LASTEXITCODE -eq 0 -and
             [string]$Output -ceq 'Hello, Bootstrap!'
         ) `
-        -Message 'the bundled Core executable did not run correctly'
+        -Message 'the bundled Helloworld tool did not run correctly'
     $DevArtifact = @($Selected.Artifacts | Where-Object {
-        $_.Name -ceq 'swaw-harness-dev.exe'
+        $_.Name -ceq 'onzoa-dev.exe'
     })[0]
     $DevUserHome = Join-Path $TestRoot 'dev-user-home'
     [void][IO.Directory]::CreateDirectory($DevUserHome)
-    $DevResult = Invoke-SwawHarnessCapturedProcess `
+    $DevResult = Invoke-OnzoaCapturedProcess `
         -Executable $DevArtifact.Path `
         -Arguments @('dev/bun/mode', 'managed') `
         -WorkingDirectory $Selected.Root `
         -EnvironmentVariables @{
-            SWAW_HARNESS_USER_HOME = $DevUserHome
+            ONZOA_USER_HOME = $DevUserHome
         }
     $DevDocument = Join-Path `
         $DevUserHome `
@@ -181,95 +181,95 @@ try {
         ) `
         -Message 'the bundled Dev executable did not persist Bun mode'
 
-    $ModuleCaseAdminRoot = Join-Path $ModuleCaseFixtureRoot 'data\admin'
+    $ToolCaseAdminRoot = Join-Path $ToolCaseFixtureRoot 'data\admin'
     [void][IO.Directory]::CreateDirectory(
-        (Join-Path $ModuleCaseAdminRoot 'modules\Swaw')
+        (Join-Path $ToolCaseAdminRoot 'tools\Onzoa')
     )
-    $ModuleCaseContext = New-SwawHarnessWindowsBootstrapContext `
-        -DataRepo (Join-Path $ModuleCaseFixtureRoot 'data.repo')
-    $NoncanonicalModuleParentRejected = $false
+    $ToolCaseContext = New-OnzoaWindowsBootstrapContext `
+        -DataRepo (Join-Path $ToolCaseFixtureRoot 'data.repo')
+    $NoncanonicalToolParentRejected = $false
     try {
-        [void](Publish-SwawHarnessWindowsBootstrapModules `
-            -Context $ModuleCaseContext `
+        [void](Publish-OnzoaWindowsBootstrapTools `
+            -Context $ToolCaseContext `
             -BootstrapRelease $First)
     } catch {
-        $NoncanonicalModuleParentRejected =
+        $NoncanonicalToolParentRejected =
             $_.Exception.Message.Contains('non-canonical name')
     }
     Assert-BootstrapReleaseTest `
-        -Condition $NoncanonicalModuleParentRejected `
-        -Message 'Module publication accepted a non-canonical ModuleId directory'
+        -Condition $NoncanonicalToolParentRejected `
+        -Message 'Tool publication accepted a non-canonical ToolId directory'
 
-    $ModuleAdminRoot = Join-Path $ModuleFixtureRoot 'data\admin'
-    [void][IO.Directory]::CreateDirectory($ModuleAdminRoot)
-    $ModuleContext = New-SwawHarnessWindowsBootstrapContext `
-        -DataRepo (Join-Path $ModuleFixtureRoot 'data.repo')
-    $FirstModules = @(Publish-SwawHarnessWindowsBootstrapModules `
-        -Context $ModuleContext `
+    $ToolAdminRoot = Join-Path $ToolFixtureRoot 'data\admin'
+    [void][IO.Directory]::CreateDirectory($ToolAdminRoot)
+    $ToolContext = New-OnzoaWindowsBootstrapContext `
+        -DataRepo (Join-Path $ToolFixtureRoot 'data.repo')
+    $FirstTools = @(Publish-OnzoaWindowsBootstrapTools `
+        -Context $ToolContext `
         -BootstrapRelease $First)
-    $FirstModuleCreated = @($FirstModules | ForEach-Object {
+    $FirstToolCreated = @($FirstTools | ForEach-Object {
         (Get-Item -LiteralPath $_.Root).CreationTimeUtc
     })
-    $SecondModules = @(Publish-SwawHarnessWindowsBootstrapModules `
-        -Context $ModuleContext `
+    $SecondTools = @(Publish-OnzoaWindowsBootstrapTools `
+        -Context $ToolContext `
         -BootstrapRelease $First)
-    $CoreContracts = @(Read-SwawHarnessWindowsCoreContracts `
-        -Path (Join-Path $WindowsRoot 'core\contract.json') `
+    $BuiltInToolContracts = @(Read-OnzoaWindowsToolContracts `
+        -Path (Join-Path $WindowsRoot 'tools\contract.json') `
         -PlatformTargetId $PlatformContract.PlatformTargetId)
-    $ModuleContracts = @(
-        $CoreContracts
-        Read-SwawHarnessWindowsCoreHostContract `
+    $ToolContracts = @(
+        $BuiltInToolContracts
+        Read-OnzoaWindowsHostContract `
             -Path (Join-Path $WindowsRoot 'host\contract.json') `
             -PlatformTargetId $PlatformContract.PlatformTargetId
     )
-    $ExpectedModuleRoots = @($ModuleContracts | ForEach-Object {
+    $ExpectedToolRoots = @($ToolContracts | ForEach-Object {
         Join-Path `
-            $ModuleAdminRoot `
-            ("modules\" + $_.ModuleId.Replace('/', '\') + "\" +
-                $_.PlatformTargetId + "\" + $_.ModuleVersion)
+            $ToolAdminRoot `
+            ("tools\" + $_.ToolId.Replace('/', '\') + "\" +
+                $_.PlatformTargetId + "\" + $_.ToolVersion)
     })
     Assert-BootstrapReleaseTest `
         -Condition (
-            $FirstModules.Count -eq $ModuleContracts.Count -and
-            $SecondModules.Count -eq $ModuleContracts.Count -and
-            @($ExpectedModuleRoots | Where-Object {
+            $FirstTools.Count -eq $ToolContracts.Count -and
+            $SecondTools.Count -eq $ToolContracts.Count -and
+            @($ExpectedToolRoots | Where-Object {
                 [IO.File]::Exists((Join-Path `
                     $_ `
-                    'swaw-harness.module.json'))
-            }).Count -eq $ModuleContracts.Count -and
-            @($SecondModules | ForEach-Object {
+                    'onzoa.tool.json'))
+            }).Count -eq $ToolContracts.Count -and
+            @($SecondTools | ForEach-Object {
                 (Get-Item -LiteralPath $_.Root).CreationTimeUtc
             } | Where-Object {
-                $FirstModuleCreated -cnotcontains $_
+                $FirstToolCreated -cnotcontains $_
             }).Count -eq 0 -and
             -not [IO.File]::Exists((Join-Path `
-                $ModuleAdminRoot `
+                $ToolAdminRoot `
                 'user.json')) -and
             -not [IO.Directory]::Exists((Join-Path `
-                $ModuleAdminRoot `
+                $ToolAdminRoot `
                 'runtime'))
         ) `
-        -Message 'Bootstrap modules were not published directly and idempotently'
+        -Message 'Bootstrap tools were not published directly and idempotently'
 
-    $InvalidLengthModule = $SecondModules[0]
-    $InvalidLengthManifestPath = [string]$InvalidLengthModule.ManifestPath
+    $InvalidLengthTool = $SecondTools[0]
+    $InvalidLengthManifestPath = [string]$InvalidLengthTool.ManifestPath
     [byte[]]$OriginalManifestBytes =
         [IO.File]::ReadAllBytes($InvalidLengthManifestPath)
     foreach ($InvalidLength in @('123', [double]123.5)) {
         try {
-            $InvalidLengthManifest = Read-SwawHarnessJsonFile `
+            $InvalidLengthManifest = Read-OnzoaJsonFile `
                 -Path $InvalidLengthManifestPath `
-                -Description 'Module Release manifest test fixture'
+                -Description 'Tool Release manifest test fixture'
             $InvalidLengthManifest.executable.length = $InvalidLength
             [IO.File]::WriteAllText(
                 $InvalidLengthManifestPath,
-                (ConvertTo-SwawHarnessJsonText -Value $InvalidLengthManifest),
+                (ConvertTo-OnzoaJsonText -Value $InvalidLengthManifest),
                 [Text.UTF8Encoding]::new($false)
             )
             $InvalidLengthRejected = $false
             try {
-                [void](Publish-SwawHarnessWindowsBootstrapModules `
-                    -Context $ModuleContext `
+                [void](Publish-OnzoaWindowsBootstrapTools `
+                    -Context $ToolContext `
                     -BootstrapRelease $First)
             } catch {
                 $InvalidLengthRejected = $_.Exception.Message.Contains(
@@ -278,7 +278,7 @@ try {
             }
             Assert-BootstrapReleaseTest `
                 -Condition $InvalidLengthRejected `
-                -Message 'Module publication accepted a non-integer manifest length'
+                -Message 'Tool publication accepted a non-integer manifest length'
         } finally {
             [IO.File]::WriteAllBytes(
                 $InvalidLengthManifestPath,
@@ -287,65 +287,65 @@ try {
         }
     }
 
-    $InstalledDev = @($SecondModules | Where-Object {
-        $_.ModuleId -ceq 'swaw/core/dev'
+    $InstalledDev = @($SecondTools | Where-Object {
+        $_.ToolId -ceq 'onzoa/core/dev'
     })[0]
-    $InstalledDevUserHome = Join-Path $ModuleFixtureRoot 'data\dev'
+    $InstalledDevUserHome = Join-Path $ToolFixtureRoot 'data\dev'
     [void][IO.Directory]::CreateDirectory($InstalledDevUserHome)
-    $InstalledDevResult = Invoke-SwawHarnessCapturedProcess `
+    $InstalledDevResult = Invoke-OnzoaCapturedProcess `
         -Executable $InstalledDev.ExecutablePath `
         -Arguments @('dev/bun/mode', 'disabled') `
         -WorkingDirectory $InstalledDev.Root `
         -EnvironmentVariables @{
-            SWAW_HARNESS_USER_HOME = $InstalledDevUserHome
+            ONZOA_USER_HOME = $InstalledDevUserHome
         }
     Assert-BootstrapReleaseTest `
         -Condition (
             $InstalledDevResult.ExitCode -eq 0 -and
             $InstalledDevResult.Output -ceq 'disabled'
         ) `
-        -Message 'installed Module Release did not run independently'
+        -Message 'installed Tool Release did not run independently'
 
-    $TamperedModule = $SecondModules[0]
-    $TamperedBytes = [IO.File]::ReadAllBytes($TamperedModule.ExecutablePath)
+    $TamperedTool = $SecondTools[0]
+    $TamperedBytes = [IO.File]::ReadAllBytes($TamperedTool.ExecutablePath)
     $TamperedBytes[0] = $TamperedBytes[0] -bxor 0xff
-    [IO.File]::WriteAllBytes($TamperedModule.ExecutablePath, $TamperedBytes)
-    $TamperedModuleRejected = $false
+    [IO.File]::WriteAllBytes($TamperedTool.ExecutablePath, $TamperedBytes)
+    $TamperedToolRejected = $false
     try {
-        [void](Publish-SwawHarnessWindowsBootstrapModules `
-            -Context $ModuleContext `
+        [void](Publish-OnzoaWindowsBootstrapTools `
+            -Context $ToolContext `
             -BootstrapRelease $First)
     } catch {
-        $TamperedModuleRejected = $true
+        $TamperedToolRejected = $true
     }
     Assert-BootstrapReleaseTest `
-        -Condition $TamperedModuleRejected `
-        -Message 'Module publication overwrote or accepted a changed exact version'
+        -Condition $TamperedToolRejected `
+        -Message 'Tool publication overwrote or accepted a changed exact version'
 
-    $CoreCandidateArtifact = Join-Path `
-        $CoreCandidateRoots[0] `
+    $ToolsCandidateArtifact = Join-Path `
+        $ToolsCandidateRoots[0] `
         $Contracts[0].ProductBinary
-    $CandidateBytes = [IO.File]::ReadAllBytes($CoreCandidateArtifact)
+    $CandidateBytes = [IO.File]::ReadAllBytes($ToolsCandidateArtifact)
     $CandidateBytes[0] = $CandidateBytes[0] -bxor 0xff
-    [IO.File]::WriteAllBytes($CoreCandidateArtifact, $CandidateBytes)
+    [IO.File]::WriteAllBytes($ToolsCandidateArtifact, $CandidateBytes)
     $Rejected = $false
     try {
-        [void](Publish-SwawHarnessWindowsProducts @Arguments)
+        [void](Publish-OnzoaWindowsProducts @Arguments)
     } catch {
         $Rejected = $true
     }
     Assert-BootstrapReleaseTest `
         -Condition $Rejected `
         -Message 'bundle publication accepted a tampered Candidate'
-    $SelectorAfterFailure = [IO.File]::ReadAllText(
-        [string]$First.SelectorPath,
+    $ReleasePointerAfterFailure = [IO.File]::ReadAllText(
+        [string]$First.ReleasePointerPath,
         [Text.Encoding]::UTF8
     ).Trim()
     Assert-BootstrapReleaseTest `
-        -Condition ($SelectorAfterFailure -ceq [string]$First.ReleaseId) `
-        -Message 'failed bundle publication changed the selector'
+        -Condition ($ReleasePointerAfterFailure -ceq [string]$First.ReleaseId) `
+        -Message 'failed bundle publication changed the release pointer'
 
-    $UserCliContractIndex = $CoreCandidateRoots.Count + 1
+    $UserCliContractIndex = $ToolsCandidateRoots.Count + 1
     $LockedCandidateArtifact = Join-Path `
         $UserCliCandidateRoot `
         $Contracts[$UserCliContractIndex].ProductBinary
@@ -357,7 +357,7 @@ try {
     )
     try {
         $CleanupRecords = @(
-            Clear-SwawHarnessWindowsProductCandidates -Context $Context 3>&1
+            Clear-OnzoaWindowsProductCandidates -Context $Context 3>&1
         )
     } finally {
         $LockedCandidateStream.Dispose()
@@ -372,19 +372,19 @@ try {
         ) `
         -Message 'Candidate cleanup failure was not reported as a warning'
 
-    Clear-SwawHarnessWindowsProductCandidates -Context $Context
+    Clear-OnzoaWindowsProductCandidates -Context $Context
     $RemainingCandidateRoots = @($CandidateRoots | Where-Object {
-        Test-SwawHarnessPathExists -Path $_
+        Test-OnzoaPathExists -Path $_
     })
     Assert-BootstrapReleaseTest `
         -Condition ($RemainingCandidateRoots.Count -eq 0) `
         -Message 'a later Candidate cleanup did not remove stale members'
 } finally {
-    if ([IO.Directory]::Exists($ModuleCaseFixtureRoot)) {
-        [IO.Directory]::Delete($ModuleCaseFixtureRoot, $true)
+    if ([IO.Directory]::Exists($ToolCaseFixtureRoot)) {
+        [IO.Directory]::Delete($ToolCaseFixtureRoot, $true)
     }
-    if ([IO.Directory]::Exists($ModuleFixtureRoot)) {
-        [IO.Directory]::Delete($ModuleFixtureRoot, $true)
+    if ([IO.Directory]::Exists($ToolFixtureRoot)) {
+        [IO.Directory]::Delete($ToolFixtureRoot, $true)
     }
     if ([IO.Directory]::Exists($TestRoot)) {
         [IO.Directory]::Delete($TestRoot, $true)

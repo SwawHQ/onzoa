@@ -2,13 +2,13 @@
 
 . (Join-Path $PSScriptRoot '..\..\builder\filesystem.ps1')
 
-function Get-SwawHarnessMsvcAssemblyVersions {
+function Get-OnzoaMsvcAssemblyVersions {
     param(
         [Parameter(Mandatory = $true)][string]$InstallRoot,
         [Parameter(Mandatory = $true)][string]$ControlledRoot
     )
 
-    $InstallRoot = Assert-SwawHarnessPathInsideRoot `
+    $InstallRoot = Assert-OnzoaPathInsideRoot `
         -Path $InstallRoot `
         -Root $ControlledRoot `
         -Activity 'inspecting an MSVC installation'
@@ -62,36 +62,36 @@ function Get-SwawHarnessMsvcAssemblyVersions {
     }
 }
 
-function Remove-SwawHarnessMsvcOptionalPath {
+function Remove-OnzoaMsvcOptionalPath {
     param(
         [Parameter(Mandatory = $true)][string]$InstallRoot,
         [Parameter(Mandatory = $true)][string]$ControlledRoot,
         [Parameter(Mandatory = $true)][string]$RelativePath
     )
 
-    $Path = Resolve-SwawHarnessChildPath `
+    $Path = Resolve-OnzoaChildPath `
         -Root $InstallRoot `
         -RelativePath $RelativePath `
         -Description 'MSVC cleanup path'
-    if (Test-SwawHarnessPathExists -Path $Path) {
-        Remove-SwawHarnessControlledPathWithRetry `
+    if (Test-OnzoaPathExists -Path $Path) {
+        Remove-OnzoaControlledPathWithRetry `
             -Path $Path `
             -ControlledRoot $ControlledRoot `
             -Activity 'cleaning an unused MSVC component'
     }
 }
 
-function Complete-SwawHarnessMsvcAssembly {
+function Complete-OnzoaMsvcAssembly {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
         [Parameter(Mandatory = $true)][string]$InstallRoot
     )
 
-    $InstallRoot = Assert-SwawHarnessPathInsideRoot `
+    $InstallRoot = Assert-OnzoaPathInsideRoot `
         -Path $InstallRoot `
         -Root $Context.StageRoot `
         -Activity 'completing an MSVC installation'
-    $Versions = Get-SwawHarnessMsvcAssemblyVersions `
+    $Versions = Get-OnzoaMsvcAssemblyVersions `
         -InstallRoot $InstallRoot `
         -ControlledRoot $Context.StageRoot
     $ToolVersion = [string]$Versions.ToolVersion
@@ -100,7 +100,7 @@ function Complete-SwawHarnessMsvcAssembly {
     $ToolBin = Join-Path $InstallRoot (
         "VC\Tools\MSVC\$ToolVersion\bin\Hostx64\x64"
     )
-    [void](Assert-SwawHarnessRegularFile `
+    [void](Assert-OnzoaRegularFile `
         -Path $DiaSource `
         -Description 'x64 DIA runtime')
     [void][IO.Directory]::CreateDirectory($ToolBin)
@@ -121,7 +121,7 @@ function Complete-SwawHarnessMsvcAssembly {
         "VC\Tools\MSVC\$ToolVersion\bin\Hostarm"
         "VC\Tools\MSVC\$ToolVersion\bin\Hostarm64"
     )) {
-        Remove-SwawHarnessMsvcOptionalPath `
+        Remove-OnzoaMsvcOptionalPath `
             -InstallRoot $InstallRoot `
             -ControlledRoot $Context.StageRoot `
             -RelativePath $RelativePath
@@ -132,7 +132,7 @@ function Complete-SwawHarnessMsvcAssembly {
             "Windows Kits\10\Lib\$SdkVersion\ucrt\$Architecture"
             "Windows Kits\10\Lib\$SdkVersion\um\$Architecture"
         )) {
-            Remove-SwawHarnessMsvcOptionalPath `
+            Remove-OnzoaMsvcOptionalPath `
                 -InstallRoot $InstallRoot `
                 -ControlledRoot $Context.StageRoot `
                 -RelativePath $RelativePath

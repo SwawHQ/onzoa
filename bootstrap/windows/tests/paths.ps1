@@ -1,6 +1,6 @@
 ﻿Set-StrictMode -Version 2.0
 
-function Resolve-SwawHarnessWindowsTestDataRepo {
+function Resolve-OnzoaWindowsTestDataRepo {
     param(
         [string]$DataRepo = '',
         [Parameter(Mandatory = $true)][string]$RepositoryRoot
@@ -12,7 +12,7 @@ function Resolve-SwawHarnessWindowsTestDataRepo {
     return [IO.Path]::GetFullPath($DataRepo)
 }
 
-function Get-SwawHarnessWindowsTestRoot {
+function Get-OnzoaWindowsTestRoot {
     param([Parameter(Mandatory = $true)][string]$DataRepo)
 
     return Join-Path `
@@ -20,11 +20,11 @@ function Get-SwawHarnessWindowsTestRoot {
         'windows.test'
 }
 
-function New-SwawHarnessWindowsTestRunRoot {
+function New-OnzoaWindowsTestRunRoot {
     param([Parameter(Mandatory = $true)][string]$DataRepo)
 
     $RunsRoot = Join-Path `
-        (Get-SwawHarnessWindowsTestRoot -DataRepo $DataRepo) `
+        (Get-OnzoaWindowsTestRoot -DataRepo $DataRepo) `
         'runs'
     [void][IO.Directory]::CreateDirectory($RunsRoot)
     $RunToken = [Guid]::NewGuid().ToString('N').Substring(0, 16)
@@ -33,10 +33,10 @@ function New-SwawHarnessWindowsTestRunRoot {
     return $RunRoot
 }
 
-function Get-SwawHarnessWindowsTestBuildRoot {
+function Get-OnzoaWindowsTestBuildRoot {
     param([Parameter(Mandatory = $true)][string]$DataRepo)
 
     return Join-Path `
-        (Get-SwawHarnessWindowsTestRoot -DataRepo $DataRepo) `
+        (Get-OnzoaWindowsTestRoot -DataRepo $DataRepo) `
         'build'
 }

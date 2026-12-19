@@ -2,9 +2,9 @@
 
 . (Join-Path $PSScriptRoot '..\..\builder\foundation.ps1')
 
-$script:SwawHarnessMsvcRecipeVersion = 'portable-x64-v2'
+$script:OnzoaMsvcRecipeVersion = 'portable-x64-v2'
 
-function Get-SwawHarnessMsvcRecipeConfig {
+function Get-OnzoaMsvcRecipeConfig {
     return [pscustomobject][ordered]@{
         ResourceLanguage = 'en-US'
         ToolPackageTemplates = [string[]]@(
@@ -29,13 +29,13 @@ function Get-SwawHarnessMsvcRecipeConfig {
     }
 }
 
-function Get-SwawHarnessMsvcDefinitionId {
+function Get-OnzoaMsvcDefinitionId {
     param([Parameter(Mandatory = $true)][object]$Contract)
 
-    $Config = Get-SwawHarnessMsvcRecipeConfig
-    return Get-SwawHarnessTextSha256 -Value ([string]::Join("`n", @(
-        'swaw.harness.bootstrap.msvc-definition/v2'
-        "recipe=$script:SwawHarnessMsvcRecipeVersion"
+    $Config = Get-OnzoaMsvcRecipeConfig
+    return Get-OnzoaTextSha256 -Value ([string]::Join("`n", @(
+        'onzoa.bootstrap.msvc-definition/v2'
+        "recipe=$script:OnzoaMsvcRecipeVersion"
         "target=$($Contract.PlatformTargetId)"
         "productLine=$($Contract.MsvcProductLine)"
         "licenseUrl=$($Contract.MsvcLicenseUrl)"
@@ -49,7 +49,7 @@ function Get-SwawHarnessMsvcDefinitionId {
     )))
 }
 
-function Get-SwawHarnessMsvcRequiredPaths {
+function Get-OnzoaMsvcRequiredPaths {
     param(
         [Parameter(Mandatory = $true)][string]$ToolVersion,
         [Parameter(Mandatory = $true)][string]$SdkVersion

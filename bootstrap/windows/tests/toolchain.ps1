@@ -21,7 +21,7 @@ function Assert-ToolchainTest {
 function Write-ToolchainFixtureFile {
     param([string]$Root, [string]$RelativePath, [string]$Content)
 
-    $Path = Resolve-SwawHarnessChildPath `
+    $Path = Resolve-OnzoaChildPath `
         -Root $Root `
         -RelativePath $RelativePath `
         -Description 'toolchain fixture file'
@@ -35,13 +35,13 @@ function Write-ToolchainFixtureFile {
 
 $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $WindowsRoot '..\..'))
 . (Join-Path $PSScriptRoot 'paths.ps1')
-$DataRepo = Resolve-SwawHarnessWindowsTestDataRepo `
+$DataRepo = Resolve-OnzoaWindowsTestDataRepo `
     -DataRepo $DataRepo `
     -RepositoryRoot $RepositoryRoot
-$TestRoot = New-SwawHarnessWindowsTestRunRoot -DataRepo $DataRepo
+$TestRoot = New-OnzoaWindowsTestRunRoot -DataRepo $DataRepo
 $PreviousRustFlags = [Environment]::GetEnvironmentVariable('RUSTFLAGS', 'Process')
 try {
-    $Context = New-SwawHarnessWindowsBootstrapContext -DataRepo $TestRoot
+    $Context = New-OnzoaWindowsBootstrapContext -DataRepo $TestRoot
     Assert-ToolchainTest `
         -Condition (
             (Split-Path -Path $TestRoot -Parent) -ceq
@@ -78,15 +78,15 @@ try {
             ))
         ) `
         -Message 'flat DataRepo layout is invalid'
-    $Contract = Read-SwawHarnessWindowsBootstrapContract `
+    $Contract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $WindowsRoot 'contract.json')
     $RustupContent = 'rustup fixture'
     $Contract.RustupInitLength = [Text.Encoding]::UTF8.GetByteCount(
         $RustupContent
     )
-    $Contract.RustupInitSha256 = Get-SwawHarnessTextSha256 `
+    $Contract.RustupInitSha256 = Get-OnzoaTextSha256 `
         -Value $RustupContent
-    $ToolchainId = Get-SwawHarnessToolchainId -Contract $Contract
+    $ToolchainId = Get-OnzoaToolchainId -Contract $Contract
     $CollisionId = $ToolchainId.Substring(0, 7) +
         $(if ($ToolchainId[7] -ceq 'f') { 'e' } else { 'f' }) +
         $ToolchainId.Substring(8)
@@ -96,12 +96,12 @@ try {
     [void][IO.Directory]::CreateDirectory($CollisionRoot)
     [IO.File]::WriteAllText(
         (Join-Path $CollisionRoot 'toolchain.json'),
-        (ConvertTo-SwawHarnessJsonText -Value ([ordered]@{
+        (ConvertTo-OnzoaJsonText -Value ([ordered]@{
             toolchainId = $CollisionId
         })),
         [Text.UTF8Encoding]::new($false)
     )
-    $InstallRoot = Get-SwawHarnessToolchainTargetPath `
+    $InstallRoot = Get-OnzoaToolchainTargetPath `
         -Context $Context `
         -Contract $Contract
     Assert-ToolchainTest `
@@ -115,7 +115,7 @@ try {
     [void][IO.Directory]::CreateDirectory($RustRoot)
     [void][IO.Directory]::CreateDirectory($MsvcRoot)
 
-    foreach ($RelativePath in Get-SwawHarnessRustRequiredPaths `
+    foreach ($RelativePath in Get-OnzoaRustRequiredPaths `
         -Contract $Contract) {
         Write-ToolchainFixtureFile `
             -Root $RustRoot `
@@ -129,7 +129,7 @@ try {
         cargoVersion = [string]$Contract.RustToolchain
         host = [string]$Contract.PlatformTargetId
     }
-    $RustRecord = New-SwawHarnessRustInstallRecord `
+    $RustRecord = New-OnzoaRustInstallRecord `
         -Contract $Contract `
         -Probe $Probe `
         -RustRoot $RustRoot `
@@ -137,7 +137,7 @@ try {
 
     $ToolVersion = '14.51.36231'
     $SdkVersion = '10.0.28000.0'
-    foreach ($RelativePath in Get-SwawHarnessMsvcRequiredPaths `
+    foreach ($RelativePath in Get-OnzoaMsvcRequiredPaths `
         -ToolVersion $ToolVersion `
         -SdkVersion $SdkVersion) {
         Write-ToolchainFixtureFile `
@@ -160,9 +160,9 @@ try {
         Url = 'https://download.visualstudio.microsoft.com/fixture.vsix'
         DeclaredSize = 123
         Length = 120
-        Sha256 = Get-SwawHarnessTextSha256 -Value 'fixture-vsix'
+        Sha256 = Get-OnzoaTextSha256 -Value 'fixture-vsix'
     }
-    $MsvcRecord = New-SwawHarnessMsvcInstallRecord `
+    $MsvcRecord = New-OnzoaMsvcInstallRecord `
         -Contract $Contract `
         -Recipe ([pscustomobject]@{
             ManifestUrl = [string]$Contract.MsvcManifestUrl
@@ -179,7 +179,7 @@ try {
         -MsvcRoot $MsvcRoot `
         -ControlledRoot $Context.DataRepo
     $Metadata = [ordered]@{
-        schema = 'swaw.harness.bootstrap.toolchain/v4'
+        schema = 'onzoa.bootstrap.toolchain/v4'
         toolchainId = $ToolchainId
         platformTargetId = [string]$Contract.PlatformTargetId
         rust = $RustRecord
@@ -187,11 +187,11 @@ try {
     }
     [IO.File]::WriteAllText(
         (Join-Path $InstallRoot 'toolchain.json'),
-        (ConvertTo-SwawHarnessJsonText -Value $Metadata),
+        (ConvertTo-OnzoaJsonText -Value $Metadata),
         [Text.UTF8Encoding]::new($false)
     )
 
-    $Toolchain = Get-SwawHarnessValidToolchain `
+    $Toolchain = Get-OnzoaValidToolchain `
         -Context $Context `
         -Contract $Contract `
         -InstallRoot $InstallRoot
@@ -199,14 +199,14 @@ try {
         -Condition ($null -ne $Toolchain) `
         -Message 'complete combined toolchain was not trusted'
     Assert-ToolchainTest `
-        -Condition (Test-SwawHarnessToolchainFullInventory `
+        -Condition (Test-OnzoaToolchainFullInventory `
             -Context $Context `
             -Contract $Contract `
             -InstallRoot $InstallRoot) `
         -Message 'combined toolchain failed its explicit full audit'
     [Environment]::SetEnvironmentVariable('RUSTFLAGS', 'ambient', 'Process')
     $EnvironmentBefore = [Environment]::GetEnvironmentVariables('Process')
-    $Plan = Get-SwawHarnessToolchainEnvironment `
+    $Plan = Get-OnzoaToolchainEnvironment `
         -Context $Context `
         -Contract $Contract `
         -Toolchain $Toolchain
@@ -238,7 +238,7 @@ try {
     $Unexpected = Join-Path $InstallRoot 'unexpected.txt'
     [IO.File]::WriteAllText($Unexpected, 'unexpected')
     Assert-ToolchainTest `
-        -Condition ($null -eq (Get-SwawHarnessValidToolchain `
+        -Condition ($null -eq (Get-OnzoaValidToolchain `
             -Context $Context `
             -Contract $Contract `
             -InstallRoot $InstallRoot)) `
@@ -252,7 +252,7 @@ try {
         'damage'
     )
     Assert-ToolchainTest `
-        -Condition ($null -eq (Get-SwawHarnessValidToolchain `
+        -Condition ($null -eq (Get-OnzoaValidToolchain `
             -Context $Context `
             -Contract $Contract `
             -InstallRoot $InstallRoot)) `

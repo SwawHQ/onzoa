@@ -8,9 +8,9 @@
 . (Join-Path $PSScriptRoot '..\builder\filesystem.ps1')
 . (Join-Path $PSScriptRoot 'contract.ps1')
 
-$script:SwawHarnessWindowsUserCliRoot = $PSScriptRoot
+$script:OnzoaWindowsUserCliRoot = $PSScriptRoot
 
-function Invoke-SwawHarnessWindowsUserCliCandidateBuild {
+function Invoke-OnzoaWindowsUserCliCandidateBuild {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)]$Context,
@@ -21,37 +21,37 @@ function Invoke-SwawHarnessWindowsUserCliCandidateBuild {
         [IO.FileStream]$CandidateLifecycleLock = $null
     )
 
-    $UserCliRoot = $script:SwawHarnessWindowsUserCliRoot
-    [void](Assert-SwawHarnessRepositoryRootPathBudget `
+    $UserCliRoot = $script:OnzoaWindowsUserCliRoot
+    [void](Assert-OnzoaRepositoryRootPathBudget `
         -RepositoryRoot (Join-Path $UserCliRoot '..\..\..'))
-    $PlatformContract = Read-SwawHarnessWindowsBootstrapContract `
+    $PlatformContract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $UserCliRoot '..\contract.json')
-    $Contract = Read-SwawHarnessWindowsUserCliContract `
+    $Contract = Read-OnzoaWindowsUserCliContract `
         -Path (Join-Path $UserCliRoot 'contract.json') `
         -PlatformTargetId $PlatformContract.PlatformTargetId
     $BuildRoot = Join-Path $Context.BuildRoot 'user'
-    $BuildRoot = Assert-SwawHarnessPathInsideRoot `
+    $BuildRoot = Assert-OnzoaPathInsideRoot `
         -Path $BuildRoot `
         -Root $Context.BuildRoot `
-        -Activity 'building the Windows User CLI executable candidate'
+        -Activity 'building the Windows User CLI candidate'
     [void][IO.Directory]::CreateDirectory($BuildRoot)
 
-    $CompilerPath = Get-SwawHarnessFullPath -Path $CompilerPath
-    $LinkerPath = Get-SwawHarnessFullPath -Path $LinkerPath
-    [void](Assert-SwawHarnessRegularFile `
+    $CompilerPath = Get-OnzoaFullPath -Path $CompilerPath
+    $LinkerPath = Get-OnzoaFullPath -Path $LinkerPath
+    [void](Assert-OnzoaRegularFile `
         -Path $CompilerPath `
         -Description 'C compiler executable')
-    [void](Assert-SwawHarnessRegularFile `
+    [void](Assert-OnzoaRegularFile `
         -Path $LinkerPath `
         -Description 'linker executable')
 
-    $LifecycleLock = Enter-SwawHarnessCandidateLifecycleLock `
+    $LifecycleLock = Enter-OnzoaCandidateLifecycleLock `
         -Context $Context `
         -PlatformTargetId $Contract.PlatformTargetId `
         -ExistingLock $CandidateLifecycleLock
     $Lock = $null
     try {
-        $Lock = Enter-SwawHarnessFileLock `
+        $Lock = Enter-OnzoaFileLock `
             -Path (Join-Path $Context.LockRoot (
                 "build-user-$($Contract.PlatformTargetId).lock"
             )) `
@@ -64,36 +64,36 @@ function Invoke-SwawHarnessWindowsUserCliCandidateBuild {
         })
         $ArtifactPath = Join-Path $OutputRoot $Contract.BuildBinary
         foreach ($OutputPath in @($ObjectPaths + $ArtifactPath)) {
-            if (Test-SwawHarnessPathExists -Path $OutputPath) {
-                Remove-SwawHarnessControlledPathWithRetry `
+            if (Test-OnzoaPathExists -Path $OutputPath) {
+                Remove-OnzoaControlledPathWithRetry `
                     -Path $OutputPath `
                     -ControlledRoot $Context.BuildRoot `
-                    -Activity 'replacing a User CLI executable build output'
+                    -Activity 'replacing a User CLI build output'
             }
         }
 
         $SourcePaths = @($Contract.Sources | ForEach-Object {
-            $SourcePath = Resolve-SwawHarnessChildPath `
+            $SourcePath = Resolve-OnzoaChildPath `
                 -Root $UserCliRoot `
                 -RelativePath $_ `
-                -Description 'Windows User CLI executable source'
-            [void](Assert-SwawHarnessRegularFile `
+                -Description 'Windows User CLI source'
+            [void](Assert-OnzoaRegularFile `
                 -Path $SourcePath `
-                -Description 'Windows User CLI executable source' `
+                -Description 'Windows User CLI source' `
                 -MaximumBytes 1MB)
             $SourcePath
         })
-        [void](Assert-SwawHarnessRegularFile `
+        [void](Assert-OnzoaRegularFile `
             -Path (Join-Path $UserCliRoot 'user.h') `
-            -Description 'Windows User CLI executable header' `
+            -Description 'Windows User CLI header' `
             -MaximumBytes 1MB)
         [string[]]$NativePaths = @($CompilerPath, $LinkerPath) +
             $SourcePaths + $ObjectPaths + @($ArtifactPath, $OutputRoot)
-        [void](Assert-SwawHarnessNativePathBudget `
+        [void](Assert-OnzoaNativePathBudget `
             -Paths $NativePaths `
             -Description 'planned User CLI native build path')
         for ($Index = 0; $Index -lt $SourcePaths.Count; $Index++) {
-            $CompileResult = Invoke-SwawHarnessCapturedProcess `
+            $CompileResult = Invoke-OnzoaCapturedProcess `
                 -Executable $CompilerPath `
                 -Arguments @(
                     $Contract.CompilerArguments
@@ -106,17 +106,17 @@ function Invoke-SwawHarnessWindowsUserCliCandidateBuild {
                 -TimeoutSeconds 300
             if ($CompileResult.ExitCode -ne 0) {
                 throw (
-                    'User CLI executable compilation failed with exit code ' +
+                    'User CLI compilation failed with exit code ' +
                     "$($CompileResult.ExitCode). $($CompileResult.Error) " +
                     "$($CompileResult.Output)"
                 ).Trim()
             }
-            [void](Assert-SwawHarnessRegularFile `
+            [void](Assert-OnzoaRegularFile `
                 -Path $ObjectPaths[$Index] `
-                -Description 'Windows User CLI executable object')
+                -Description 'Windows User CLI object')
         }
 
-        $LinkResult = Invoke-SwawHarnessCapturedProcess `
+        $LinkResult = Invoke-OnzoaCapturedProcess `
             -Executable $LinkerPath `
             -Arguments @(
                 $Contract.LinkerArguments
@@ -130,22 +130,22 @@ function Invoke-SwawHarnessWindowsUserCliCandidateBuild {
             -TimeoutSeconds 300
         if ($LinkResult.ExitCode -ne 0) {
             throw (
-                "User CLI executable link failed with exit code " +
+                "User CLI link failed with exit code " +
                 "$($LinkResult.ExitCode). $($LinkResult.Error) " +
                 "$($LinkResult.Output)"
             ).Trim()
         }
-        [void](Assert-SwawHarnessNativeTreePathBudget `
+        [void](Assert-OnzoaNativeTreePathBudget `
             -Root $OutputRoot `
             -Description 'User CLI native output path')
-        $Artifact = Assert-SwawHarnessRegularFile `
+        $Artifact = Assert-OnzoaRegularFile `
             -Path $ArtifactPath `
-            -Description 'Built Windows User CLI executable' `
+            -Description 'Built Windows User CLI' `
             -MaximumBytes $Contract.MaximumBytes
         if ([long]$Artifact.Length -le 0) {
-            throw 'Built Windows User CLI executable is empty.'
+            throw 'Built Windows User CLI is empty.'
         }
-        $CandidateRoot = Publish-SwawHarnessBootstrapCandidate `
+        $CandidateRoot = Publish-OnzoaBootstrapCandidate `
             -ArtifactPath $ArtifactPath `
             -Contract $Contract `
             -BuildRoot $BuildRoot `
@@ -156,6 +156,6 @@ function Invoke-SwawHarnessWindowsUserCliCandidateBuild {
         if ($null -ne $Lock) {
             $Lock.Dispose()
         }
-        Exit-SwawHarnessCandidateLifecycleLock -LockHandle $LifecycleLock
+        Exit-OnzoaCandidateLifecycleLock -LockHandle $LifecycleLock
     }
 }

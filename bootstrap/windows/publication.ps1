@@ -4,68 +4,68 @@
 . (Join-Path $PSScriptRoot 'builder\contract.ps1')
 . (Join-Path $PSScriptRoot 'builder\build\candidate.ps1')
 . (Join-Path $PSScriptRoot 'builder\release\publication.ps1')
-. (Join-Path $PSScriptRoot 'core\contract.ps1')
+. (Join-Path $PSScriptRoot 'tools\contract.ps1')
 . (Join-Path $PSScriptRoot 'host\contract.ps1')
 . (Join-Path $PSScriptRoot 'user\contract.ps1')
 
-$script:SwawHarnessWindowsPublicationRoot = $PSScriptRoot
+$script:OnzoaWindowsPublicationRoot = $PSScriptRoot
 
-function Get-SwawHarnessWindowsProductContracts {
+function Get-OnzoaWindowsProductContracts {
     param(
         [Parameter(Mandatory = $true)][string]$WindowsRoot,
         [Parameter(Mandatory = $true)][string]$PlatformTargetId
     )
 
     return @(
-        Read-SwawHarnessWindowsCoreContracts `
-            -Path (Join-Path $WindowsRoot 'core\contract.json') `
+        Read-OnzoaWindowsToolContracts `
+            -Path (Join-Path $WindowsRoot 'tools\contract.json') `
             -PlatformTargetId $PlatformTargetId
-        Read-SwawHarnessWindowsCoreHostContract `
+        Read-OnzoaWindowsHostContract `
             -Path (Join-Path $WindowsRoot 'host\contract.json') `
             -PlatformTargetId $PlatformTargetId
-        Read-SwawHarnessWindowsUserCliContract `
+        Read-OnzoaWindowsUserCliContract `
             -Path (Join-Path $WindowsRoot 'user\contract.json') `
             -PlatformTargetId $PlatformTargetId
     )
 }
 
-function Publish-SwawHarnessWindowsProducts {
+function Publish-OnzoaWindowsProducts {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)]$Context,
-        [Parameter(Mandatory = $true)][string[]]$CoreCandidateRoots,
-        [Parameter(Mandatory = $true)][string]$CoreHostCandidateRoot,
+        [Parameter(Mandatory = $true)][string[]]$ToolsCandidateRoots,
+        [Parameter(Mandatory = $true)][string]$HostCandidateRoot,
         [Parameter(Mandatory = $true)][string]$UserCliCandidateRoot,
         [IO.FileStream]$CandidateLifecycleLock = $null
     )
 
-    $WindowsRoot = $script:SwawHarnessWindowsPublicationRoot
-    $PlatformContract = Read-SwawHarnessWindowsBootstrapContract `
+    $WindowsRoot = $script:OnzoaWindowsPublicationRoot
+    $PlatformContract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $WindowsRoot 'contract.json')
-    $Contracts = @(Get-SwawHarnessWindowsProductContracts `
+    $Contracts = @(Get-OnzoaWindowsProductContracts `
         -WindowsRoot $WindowsRoot `
         -PlatformTargetId $PlatformContract.PlatformTargetId)
-    $CoreContracts = @(Read-SwawHarnessWindowsCoreContracts `
-        -Path (Join-Path $WindowsRoot 'core\contract.json') `
+    $ToolContracts = @(Read-OnzoaWindowsToolContracts `
+        -Path (Join-Path $WindowsRoot 'tools\contract.json') `
         -PlatformTargetId $PlatformContract.PlatformTargetId)
-    if ($CoreCandidateRoots.Count -ne $CoreContracts.Count) {
-        throw 'Windows publication requires every Core artifact Candidate.'
+    if ($ToolsCandidateRoots.Count -ne $ToolContracts.Count) {
+        throw 'Windows publication requires every built-in tool Candidate.'
     }
     $CandidateRoots = @(
-        $CoreCandidateRoots
-        $CoreHostCandidateRoot
+        $ToolsCandidateRoots
+        $HostCandidateRoot
         $UserCliCandidateRoot
     )
     $ProductNames = @(
-        @($CoreContracts | ForEach-Object { 'core' })
+        @($ToolContracts | ForEach-Object { 'tools' })
         'host'
         'user'
     )
-    $ConsumerLock = Enter-SwawHarnessCandidateConsumerLock `
+    $ConsumerLock = Enter-OnzoaCandidateConsumerLock `
         -Context $Context `
         -PlatformTargetId $PlatformContract.PlatformTargetId
     try {
-        $LifecycleLock = Enter-SwawHarnessCandidateLifecycleLock `
+        $LifecycleLock = Enter-OnzoaCandidateLifecycleLock `
             -Context $Context `
             -PlatformTargetId $PlatformContract.PlatformTargetId `
             -ExistingLock $CandidateLifecycleLock
@@ -73,38 +73,38 @@ function Publish-SwawHarnessWindowsProducts {
             $Candidates = [Collections.Generic.List[object]]::new()
             for ($Index = 0; $Index -lt $Contracts.Count; $Index++) {
                 $BuildRoot = Join-Path $Context.BuildRoot $ProductNames[$Index]
-                $Candidates.Add((Read-SwawHarnessBootstrapCandidate `
+                $Candidates.Add((Read-OnzoaBootstrapCandidate `
                     -CandidateRoot $CandidateRoots[$Index] `
                     -Contract $Contracts[$Index] `
                     -BuildRoot $BuildRoot))
             }
-            return Publish-SwawHarnessBootstrapRelease `
+            return Publish-OnzoaBootstrapRelease `
                 -Context $Context `
                 -Contracts $Contracts `
                 -Candidates $Candidates.ToArray()
         } finally {
-            Exit-SwawHarnessCandidateLifecycleLock -LockHandle $LifecycleLock
+            Exit-OnzoaCandidateLifecycleLock -LockHandle $LifecycleLock
         }
     } finally {
         $ConsumerLock.Dispose()
     }
 }
 
-function Clear-SwawHarnessWindowsProductCandidates {
+function Clear-OnzoaWindowsProductCandidates {
     param(
         [Parameter(Mandatory = $true)]$Context,
         [IO.FileStream]$CandidateLifecycleLock = $null
     )
 
-    $PlatformContract = Read-SwawHarnessWindowsBootstrapContract `
-        -Path (Join-Path $script:SwawHarnessWindowsPublicationRoot 'contract.json')
-    $LifecycleLock = Enter-SwawHarnessCandidateLifecycleLock `
+    $PlatformContract = Read-OnzoaWindowsBootstrapContract `
+        -Path (Join-Path $script:OnzoaWindowsPublicationRoot 'contract.json')
+    $LifecycleLock = Enter-OnzoaCandidateLifecycleLock `
         -Context $Context `
         -PlatformTargetId $PlatformContract.PlatformTargetId `
         -ExistingLock $CandidateLifecycleLock
     $CleanupLock = $null
     try {
-        $CleanupLock = Enter-SwawHarnessCandidateCleanupLock `
+        $CleanupLock = Enter-OnzoaCandidateCleanupLock `
             -Context $Context `
             -PlatformTargetId $PlatformContract.PlatformTargetId
         if ($null -eq $CleanupLock) {
@@ -114,17 +114,17 @@ function Clear-SwawHarnessWindowsProductCandidates {
             )
             return
         }
-        $CandidateRoots = @('core', 'host', 'user') | ForEach-Object {
-            $BuildRoot = Assert-SwawHarnessPathInsideRoot `
+        $CandidateRoots = @('tools', 'host', 'user') | ForEach-Object {
+            $BuildRoot = Assert-OnzoaPathInsideRoot `
                 -Path (Join-Path $Context.BuildRoot $_) `
                 -Root $Context.BuildRoot `
                 -Activity 'planning Windows Candidate cleanup'
-            Assert-SwawHarnessPathInsideRoot `
+            Assert-OnzoaPathInsideRoot `
                 -Path (Join-Path $BuildRoot 'candidates') `
                 -Root $BuildRoot `
                 -Activity 'planning Windows Candidate cleanup'
         }
-        Remove-SwawHarnessControlledResidues `
+        Remove-OnzoaControlledResidues `
             -ControlledRoot $Context.BuildRoot `
             -Paths $CandidateRoots `
             -Activity 'cleaning published Windows Candidates'
@@ -132,6 +132,6 @@ function Clear-SwawHarnessWindowsProductCandidates {
         if ($null -ne $CleanupLock) {
             $CleanupLock.Dispose()
         }
-        Exit-SwawHarnessCandidateLifecycleLock -LockHandle $LifecycleLock
+        Exit-OnzoaCandidateLifecycleLock -LockHandle $LifecycleLock
     }
 }

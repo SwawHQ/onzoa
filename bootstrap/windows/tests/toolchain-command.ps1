@@ -16,7 +16,7 @@ $WindowsRoot = Split-Path -Path $PSScriptRoot -Parent
 . (Join-Path $WindowsRoot 'builder\process.ps1')
 $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $WindowsRoot '..\..'))
 . (Join-Path $PSScriptRoot 'paths.ps1')
-$DataRepo = Resolve-SwawHarnessWindowsTestDataRepo `
+$DataRepo = Resolve-OnzoaWindowsTestDataRepo `
     -DataRepo $DataRepo `
     -RepositoryRoot $RepositoryRoot
 $Before = [Environment]::GetEnvironmentVariable('RUSTFLAGS', 'Process')
@@ -27,7 +27,7 @@ try {
         -Condition ($Setup.Count -eq 1 -and
             [IO.Directory]::Exists([string]$Setup[0].Root)) `
         -Message 'setup command did not return one valid toolchain'
-    $Success = Invoke-SwawHarnessCapturedProcess `
+    $Success = Invoke-OnzoaCapturedProcess `
         -Executable ([Diagnostics.Process]::GetCurrentProcess().MainModule.FileName) `
         -Arguments @(
             '-NoProfile', '-ExecutionPolicy', 'Bypass',
@@ -40,7 +40,7 @@ try {
         -Condition ($Success.ExitCode -eq 0 -and
             $Success.Output -cmatch '^cargo [0-9]') `
         -Message 'tool command did not preserve Cargo success semantics'
-    $Failure = Invoke-SwawHarnessCapturedProcess `
+    $Failure = Invoke-OnzoaCapturedProcess `
         -Executable ([Diagnostics.Process]::GetCurrentProcess().MainModule.FileName) `
         -Arguments @(
             '-NoProfile', '-ExecutionPolicy', 'Bypass',

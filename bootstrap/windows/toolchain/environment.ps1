@@ -4,13 +4,13 @@
 . (Join-Path $PSScriptRoot '..\builder\path-budget.ps1')
 . (Join-Path $PSScriptRoot 'rust\definition.ps1')
 
-function Assert-SwawHarnessToolchainDirectory {
+function Assert-OnzoaToolchainDirectory {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
         [Parameter(Mandatory = $true)][string]$Description
     )
 
-    $Path = Get-SwawHarnessFullPath -Path $Path
+    $Path = Get-OnzoaFullPath -Path $Path
     $Item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
     if ($null -eq $Item -or -not $Item.PSIsContainer -or
         ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
@@ -19,54 +19,54 @@ function Assert-SwawHarnessToolchainDirectory {
     return $Path
 }
 
-function Get-SwawHarnessToolchainEnvironment {
+function Get-OnzoaToolchainEnvironment {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
         [Parameter(Mandatory = $true)][object]$Contract,
         [Parameter(Mandatory = $true)][object]$Toolchain
     )
 
-    [void](Assert-SwawHarnessNativeTreePathBudget `
+    [void](Assert-OnzoaNativeTreePathBudget `
         -Root ([string]$Toolchain.Root) `
         -Description 'Managed toolchain path')
-    $RustRoot = Assert-SwawHarnessPathInsideRoot `
+    $RustRoot = Assert-OnzoaPathInsideRoot `
         -Path ([string]$Toolchain.RustRoot) `
         -Root $Context.ToolchainRoot `
         -Activity 'preparing the Rust build environment'
-    $MsvcRoot = Assert-SwawHarnessPathInsideRoot `
+    $MsvcRoot = Assert-OnzoaPathInsideRoot `
         -Path ([string]$Toolchain.MsvcRoot) `
         -Root $Context.ToolchainRoot `
         -Activity 'preparing the MSVC build environment'
     $ToolVersion = [string]$Toolchain.Metadata.msvc.toolVersion
     $SdkVersion = [string]$Toolchain.Metadata.msvc.sdkVersion
-    $RustBin = Assert-SwawHarnessToolchainDirectory `
+    $RustBin = Assert-OnzoaToolchainDirectory `
         -Path (Join-Path $RustRoot 'bin') `
         -Description 'Rust toolchain bin'
-    $CargoHome = Assert-SwawHarnessPathInsideRoot `
+    $CargoHome = Assert-OnzoaPathInsideRoot `
         -Path $Context.CargoHome `
         -Root $Context.CacheRoot `
         -Activity 'using the mutable Cargo cache'
     [void][IO.Directory]::CreateDirectory($CargoHome)
-    [void](Assert-SwawHarnessControlledRoot `
+    [void](Assert-OnzoaControlledRoot `
         -Root $CargoHome `
         -Description 'Cargo cache')
 
-    $VcRoot = Assert-SwawHarnessToolchainDirectory `
+    $VcRoot = Assert-OnzoaToolchainDirectory `
         -Path (Join-Path $MsvcRoot 'VC') `
         -Description 'MSVC VC root'
-    $ToolRoot = Assert-SwawHarnessToolchainDirectory `
+    $ToolRoot = Assert-OnzoaToolchainDirectory `
         -Path (Join-Path $VcRoot "Tools\MSVC\$ToolVersion") `
         -Description 'MSVC tool root'
-    $SdkRoot = Assert-SwawHarnessToolchainDirectory `
+    $SdkRoot = Assert-OnzoaToolchainDirectory `
         -Path (Join-Path $MsvcRoot 'Windows Kits\10') `
         -Description 'Windows SDK root'
-    $ToolBin = Assert-SwawHarnessToolchainDirectory `
+    $ToolBin = Assert-OnzoaToolchainDirectory `
         -Path (Join-Path $ToolRoot 'bin\Hostx64\x64') `
         -Description 'MSVC x64 bin'
-    $SdkBin = Assert-SwawHarnessToolchainDirectory `
+    $SdkBin = Assert-OnzoaToolchainDirectory `
         -Path (Join-Path $SdkRoot "bin\$SdkVersion\x64") `
         -Description 'Windows SDK x64 bin'
-    $SdkUcrtBin = Assert-SwawHarnessToolchainDirectory `
+    $SdkUcrtBin = Assert-OnzoaToolchainDirectory `
         -Path (Join-Path $SdkBin 'ucrt') `
         -Description 'Windows SDK UCRT bin'
 
@@ -84,7 +84,7 @@ function Get-SwawHarnessToolchainEnvironment {
         (Join-Path $SdkRoot "Lib\$SdkVersion\um\x64")
     )
     foreach ($Directory in @($IncludePaths + $LibPaths)) {
-        [void](Assert-SwawHarnessToolchainDirectory `
+        [void](Assert-OnzoaToolchainDirectory `
             -Path $Directory `
             -Description 'compiler search directory')
     }
@@ -100,7 +100,7 @@ function Get-SwawHarnessToolchainEnvironment {
         $CargoPath, $RustcPath, $RustdocPath,
         $CompilerPath, $LinkerPath, $LibrarianPath, $ResourceCompilerPath
     )) {
-        [void](Assert-SwawHarnessRegularFile `
+        [void](Assert-OnzoaRegularFile `
             -Path $Executable `
             -Description 'managed toolchain executable')
     }
@@ -156,7 +156,7 @@ function Get-SwawHarnessToolchainEnvironment {
     )) {
         [void]$UnsetNames.Add($Name)
     }
-    foreach ($Name in Get-SwawHarnessRustAmbientOverrideNames) {
+    foreach ($Name in Get-OnzoaRustAmbientOverrideNames) {
         [void]$UnsetNames.Add($Name)
     }
     return [pscustomobject][ordered]@{

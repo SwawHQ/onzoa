@@ -2,7 +2,7 @@
 
 . (Join-Path $PSScriptRoot 'foundation.ps1')
 
-function Assert-SwawHarnessHttpsSource {
+function Assert-OnzoaHttpsSource {
     param(
         [Parameter(Mandatory = $true)][string]$Value,
         [Parameter(Mandatory = $true)][string]$ExpectedHost,
@@ -17,7 +17,7 @@ function Assert-SwawHarnessHttpsSource {
     return $Uri.AbsoluteUri
 }
 
-function Assert-SwawHarnessSha256 {
+function Assert-OnzoaSha256 {
     param(
         [Parameter(Mandatory = $true)][string]$Value,
         [Parameter(Mandatory = $true)][string]$Description
@@ -30,33 +30,33 @@ function Assert-SwawHarnessSha256 {
     return $Normalized
 }
 
-function Read-SwawHarnessWindowsBootstrapContract {
+function Read-OnzoaWindowsBootstrapContract {
     param([Parameter(Mandatory = $true)][string]$Path)
 
-    $Contract = Read-SwawHarnessJsonFile `
+    $Contract = Read-OnzoaJsonFile `
         -Path $Path `
         -Description 'Windows Bootstrap contract'
-    Assert-SwawHarnessObjectFields `
+    Assert-OnzoaObjectFields `
         -Value $Contract `
         -Expected @('schema', 'platformTargetId', 'rust', 'msvc') `
         -Description 'Windows Bootstrap contract'
-    Assert-SwawHarnessObjectFields `
+    Assert-OnzoaObjectFields `
         -Value $Contract.rust `
         -Expected @('toolchain', 'profile', 'rustupInit') `
         -Description 'Windows Bootstrap rust contract'
-    Assert-SwawHarnessObjectFields `
+    Assert-OnzoaObjectFields `
         -Value $Contract.rust.rustupInit `
         -Expected @('version', 'url', 'length', 'sha256') `
         -Description 'Windows Bootstrap rustup-init contract'
-    Assert-SwawHarnessObjectFields `
+    Assert-OnzoaObjectFields `
         -Value $Contract.msvc `
         -Expected @('productLine', 'license', 'manifest') `
         -Description 'Windows Bootstrap MSVC contract'
-    Assert-SwawHarnessObjectFields `
+    Assert-OnzoaObjectFields `
         -Value $Contract.msvc.license `
         -Expected @('url', 'acceptance') `
         -Description 'Windows Bootstrap MSVC license contract'
-    Assert-SwawHarnessObjectFields `
+    Assert-OnzoaObjectFields `
         -Value $Contract.msvc.manifest `
         -Expected @('url', 'length', 'sha256') `
         -Description 'Windows Bootstrap MSVC manifest contract'
@@ -69,7 +69,7 @@ function Read-SwawHarnessWindowsBootstrapContract {
         Trim().ToLowerInvariant()
     $MsvcLicenseAcceptance = ([string]$Contract.msvc.license.acceptance).
         Trim().ToLowerInvariant()
-    if ([string]$Contract.schema -cne 'swaw.harness.bootstrap.windows/v4') {
+    if ([string]$Contract.schema -cne 'onzoa.bootstrap.windows/v4') {
         throw 'Unsupported Windows Bootstrap contract schema.'
     }
     if ($PlatformTargetId -cnotmatch '^[a-z0-9][a-z0-9._-]{0,127}$') {
@@ -101,7 +101,7 @@ function Read-SwawHarnessWindowsBootstrapContract {
     if ($ManifestLength -le 0 -or $ManifestLength -gt 64MB) {
         throw 'Windows Bootstrap MSVC manifest length is invalid.'
     }
-    $RustupUrl = Assert-SwawHarnessHttpsSource `
+    $RustupUrl = Assert-OnzoaHttpsSource `
         -Value ([string]$Contract.rust.rustupInit.url) `
         -ExpectedHost 'static.rust-lang.org' `
         -Description 'rustup-init source'
@@ -111,7 +111,7 @@ function Read-SwawHarnessWindowsBootstrapContract {
     if (([Uri]$RustupUrl).AbsolutePath -cne $ExpectedRustupPath) {
         throw 'rustup-init source does not match its version and target.'
     }
-    $ManifestUrl = Assert-SwawHarnessHttpsSource `
+    $ManifestUrl = Assert-OnzoaHttpsSource `
         -Value ([string]$Contract.msvc.manifest.url) `
         -ExpectedHost 'download.visualstudio.microsoft.com' `
         -Description 'Visual Studio manifest source'
@@ -119,7 +119,7 @@ function Read-SwawHarnessWindowsBootstrapContract {
         'VisualStudio.vsman') {
         throw 'Visual Studio manifest source has an unexpected file name.'
     }
-    $LicenseUrl = Assert-SwawHarnessHttpsSource `
+    $LicenseUrl = Assert-OnzoaHttpsSource `
         -Value ([string]$Contract.msvc.license.url) `
         -ExpectedHost 'go.microsoft.com' `
         -Description 'Microsoft Build Tools license source'
@@ -136,7 +136,7 @@ function Read-SwawHarnessWindowsBootstrapContract {
         RustProfile = $Profile
         RustupInitVersion = $RustupVersion
         RustupInitUrl = $RustupUrl
-        RustupInitSha256 = Assert-SwawHarnessSha256 `
+        RustupInitSha256 = Assert-OnzoaSha256 `
             -Value ([string]$Contract.rust.rustupInit.sha256) `
             -Description 'rustup-init checksum'
         RustupInitLength = $RustupLength
@@ -144,7 +144,7 @@ function Read-SwawHarnessWindowsBootstrapContract {
         MsvcLicenseUrl = $LicenseUrl
         MsvcLicenseAcceptance = $MsvcLicenseAcceptance
         MsvcManifestUrl = $ManifestUrl
-        MsvcManifestSha256 = Assert-SwawHarnessSha256 `
+        MsvcManifestSha256 = Assert-OnzoaSha256 `
             -Value ([string]$Contract.msvc.manifest.sha256) `
             -Description 'Visual Studio manifest checksum'
         MsvcManifestLength = $ManifestLength

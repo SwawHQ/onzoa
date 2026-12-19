@@ -17,11 +17,11 @@ $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $WindowsRoot '..\..'))
 . (Join-Path $WindowsRoot 'builder\contract.ps1')
 . (Join-Path $WindowsRoot 'toolchain\lifecycle.ps1')
 
-$Contract = Read-SwawHarnessWindowsBootstrapContract `
+$Contract = Read-OnzoaWindowsBootstrapContract `
     -Path (Join-Path $WindowsRoot 'contract.json')
 $FixtureParent = Split-Path -Path $RepositoryRoot -Parent
 $Token = [Guid]::NewGuid().ToString('N').Substring(0, 8)
-$LeafPrefix = "swaw-path-$Token-"
+$LeafPrefix = "onzoa-path-$Token-"
 $LeafLength = 60 - $FixtureParent.Length - 1
 if ($LeafLength -lt $LeafPrefix.Length) {
     throw "Cannot place path-budget fixtures below: $FixtureParent"
@@ -33,7 +33,7 @@ $BoundaryRoot = [IO.Path]::GetFullPath((
 $OverlongRoot = $BoundaryRoot + 'x'
 $OverlongChild = Join-Path $OverlongRoot 'repo'
 $AliasRoot = [IO.Path]::GetFullPath((
-    Join-Path $FixtureParent "swaw-alias-$Token"
+    Join-Path $FixtureParent "onzoa-alias-$Token"
 ))
 $AliasChild = Join-Path $AliasRoot 'repo'
 
@@ -54,59 +54,59 @@ try {
         -Target $OverlongRoot `
         -ErrorAction Stop)
 
-    [void](Assert-SwawHarnessRepositoryRootPathBudget `
+    [void](Assert-OnzoaRepositoryRootPathBudget `
         -RepositoryRoot $BoundaryRoot)
     $DataRepo = Join-Path $BoundaryRoot 'data.repo'
     $Context = [pscustomobject][ordered]@{
-        HarnessRoot = $BoundaryRoot
+        OnzoaRoot = $BoundaryRoot
         DataRepo = $DataRepo
         RustupStageRoot = Join-Path $DataRepo 'windows.stage\rustup'
         ToolchainRoot = Join-Path $DataRepo 'windows.tool'
         StageRoot = Join-Path $DataRepo 'windows.stage'
     }
-    $ToolchainId = Get-SwawHarnessToolchainId -Contract $Contract
-    Assert-SwawHarnessToolchainInstallPathBudget `
+    $ToolchainId = Get-OnzoaToolchainId -Contract $Contract
+    Assert-OnzoaToolchainInstallPathBudget `
         -Context $Context `
         -Contract $Contract `
         -ToolchainId $ToolchainId
 
-    $CoreContracts = @(
+    $ToolContracts = @(
         [pscustomobject][ordered]@{
             PlatformTargetId = [string]$Contract.PlatformTargetId
-            ProductPackage = 'swaw-harness-helloworld'
-            BuildBinary = 'swaw-harness-helloworld.exe'
+            ProductPackage = 'onzoa-helloworld'
+            BuildBinary = 'onzoa-helloworld.exe'
             ProductBinary = 'helloworld.exe'
         }
         [pscustomobject][ordered]@{
             PlatformTargetId = [string]$Contract.PlatformTargetId
-            ProductPackage = 'swaw-harness-dev'
-            BuildBinary = 'swaw-harness-dev.exe'
-            ProductBinary = 'swaw-harness-dev.exe'
+            ProductPackage = 'onzoa-dev'
+            BuildBinary = 'onzoa-dev.exe'
+            ProductBinary = 'onzoa-dev.exe'
         }
         [pscustomobject][ordered]@{
             PlatformTargetId = [string]$Contract.PlatformTargetId
-            ProductPackage = 'swaw-harness-admin'
-            BuildBinary = 'swaw-harness-admin.exe'
-            ProductBinary = 'swaw-harness-admin.exe'
+            ProductPackage = 'onzoa-admin'
+            BuildBinary = 'onzoa-admin.exe'
+            ProductBinary = 'onzoa-admin.exe'
         }
     )
     $HostContract = [pscustomobject][ordered]@{
         PlatformTargetId = [string]$Contract.PlatformTargetId
-        ProductPackage = 'swaw-harness-core'
-        BuildBinary = 'swaw-harness-core.exe'
-        ProductBinary = 'swaw-harness-core.exe'
+        ProductPackage = 'onzoa-host'
+        BuildBinary = 'onzoa-host.exe'
+        ProductBinary = 'onzoa-host.exe'
     }
     foreach ($Build in @(
-        [pscustomobject]@{ Contract = $CoreContracts[0]; Product = 'core' }
-        [pscustomobject]@{ Contract = $CoreContracts[1]; Product = 'core' }
-        [pscustomobject]@{ Contract = $CoreContracts[2]; Product = 'core' }
+        [pscustomobject]@{ Contract = $ToolContracts[0]; Product = 'tools' }
+        [pscustomobject]@{ Contract = $ToolContracts[1]; Product = 'tools' }
+        [pscustomobject]@{ Contract = $ToolContracts[2]; Product = 'tools' }
         [pscustomobject]@{ Contract = $HostContract; Product = 'host' }
     )) {
         $TargetRoot = Join-Path $DataRepo (
             "windows.build\$($Build.Product)"
         )
-        [void](Assert-SwawHarnessNativePathBudget `
-            -Paths (Get-SwawHarnessCargoPlannedPaths `
+        [void](Assert-OnzoaNativePathBudget `
+            -Paths (Get-OnzoaCargoPlannedPaths `
                 -TargetRoot $TargetRoot `
                 -PlatformTargetId $Build.Contract.PlatformTargetId `
                 -Package $Build.Contract.ProductPackage `
@@ -121,18 +121,18 @@ try {
     )
     $RuntimeAdminPath = Join-Path $BoundaryRoot (
         "data\$('u' * 16)\runtime\$('a' * 64)\" +
-        'swaw-harness-admin.exe'
+        'onzoa-admin.exe'
     )
     Assert-PathBudgetTest `
         -Condition (
             $RuntimeMsvcPath.Length -eq 235 -and
-            $RuntimeAdminPath.Length -eq 178
+            $RuntimeAdminPath.Length -eq 171
         ) `
-        -Message 'the reserved Harness user runtime paths changed unexpectedly'
+        -Message 'the reserved Onzoa user runtime paths changed unexpectedly'
 
     $OverlongRepositoryRejected = $false
     try {
-        [void](Assert-SwawHarnessRepositoryRootPathBudget `
+        [void](Assert-OnzoaRepositoryRootPathBudget `
             -RepositoryRoot $OverlongRoot)
     } catch {
         $OverlongRepositoryRejected = $_.Exception.Message -match 'measured 61'
@@ -143,7 +143,7 @@ try {
 
     $AliasRepositoryRejected = $false
     try {
-        [void](Assert-SwawHarnessRepositoryRootPathBudget `
+        [void](Assert-OnzoaRepositoryRootPathBudget `
             -RepositoryRoot $AliasChild)
     } catch {
         $AliasRepositoryRejected = $_.Exception.Message -match (
@@ -158,7 +158,7 @@ try {
         'main.ps1',
         'toolchain-setup.ps1',
         'toolchain.ps1',
-        'core\build.ps1',
+        'tools\build.ps1',
         'host\build.ps1',
         'user\build.ps1'
     )) {
@@ -170,7 +170,7 @@ try {
 
     $OverlongNativePathRejected = $false
     try {
-        [void](Assert-SwawHarnessNativePathBudget `
+        [void](Assert-OnzoaNativePathBudget `
             -Paths @('C:\' + ('a' * 238)) `
             -Description 'Synthetic native path')
     } catch {

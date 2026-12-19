@@ -260,29 +260,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
-name = "swaw-harness-admin"
+name = "onzoa-admin"
 version = "1.0.0"
 dependencies = [
  "serde",
  "sha2",
- "swaw-harness-core-protocol",
+ "onzoa-protocol",
  "windows-sys",
 ]
 
 [[package]]
-name = "swaw-harness-core"
+name = "onzoa-host"
 version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "swaw-harness-core-protocol",
+ "onzoa-protocol",
  "uuid",
  "windows-sys",
 ]
 
 [[package]]
-name = "swaw-harness-core-protocol"
+name = "onzoa-protocol"
 version = "1.0.0"
 dependencies = [
  "serde",
@@ -292,17 +292,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "swaw-harness-dev"
+name = "onzoa-dev"
 version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
- "swaw-harness-core-protocol",
+ "onzoa-protocol",
  "windows-sys",
 ]
 
 [[package]]
-name = "swaw-harness-helloworld"
+name = "onzoa-helloworld"
 version = "1.0.0"
 
 [[package]]

@@ -5,7 +5,7 @@
 . (Join-Path $PSScriptRoot 'host\contract.ps1')
 . (Join-Path $PSScriptRoot 'user\contract.ps1')
 
-function Assert-SwawHarnessAdminInitializationDirectory {
+function Assert-OnzoaAdminInitializationDirectory {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
         [Parameter(Mandatory = $true)][string]$Description
@@ -19,17 +19,17 @@ function Assert-SwawHarnessAdminInitializationDirectory {
     return [string]$Item.FullName
 }
 
-function Read-SwawHarnessCoreHostVersionPointer {
+function Read-OnzoaHostVersionPointer {
     param([Parameter(Mandatory = $true)][string]$Path)
 
-    $Pointer = Assert-SwawHarnessRegularFile `
+    $Pointer = Assert-OnzoaRegularFile `
         -Path $Path `
-        -Description 'Core Host version pointer' `
+        -Description 'Host version pointer' `
         -MaximumBytes 128
     [byte[]]$Bytes = [IO.File]::ReadAllBytes([string]$Pointer.FullName)
     if ($Bytes.Count -lt 6 -or $Bytes[$Bytes.Count - 1] -ne 10 -or
         @($Bytes | Where-Object { $_ -gt 127 }).Count -ne 0) {
-        throw "Core Host version pointer has invalid framing: $Path"
+        throw "Host version pointer has invalid framing: $Path"
     }
     $ContentLength = $Bytes.Count - 1
     if ($ContentLength -gt 0 -and $Bytes[$ContentLength - 1] -eq 13) {
@@ -38,44 +38,44 @@ function Read-SwawHarnessCoreHostVersionPointer {
     $Version = [Text.Encoding]::ASCII.GetString($Bytes, 0, $ContentLength)
     if ($Version -cnotmatch
         '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
-        throw "Core Host version pointer is not an exact version: $Path"
+        throw "Host version pointer is not an exact version: $Path"
     }
     return $Version
 }
 
-function Publish-SwawHarnessAdminCoreHostVersionPointer {
+function Publish-OnzoaAdminHostVersionPointer {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
-        [Parameter(Mandatory = $true)][object]$HostModuleRelease
+        [Parameter(Mandatory = $true)][object]$HostToolRelease
     )
 
-    $PlatformContract = Read-SwawHarnessWindowsBootstrapContract `
+    $PlatformContract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $PSScriptRoot 'contract.json')
-    $Contract = Read-SwawHarnessWindowsCoreHostContract `
+    $Contract = Read-OnzoaWindowsHostContract `
         -Path (Join-Path $PSScriptRoot 'host\contract.json') `
         -PlatformTargetId $PlatformContract.PlatformTargetId
-    if ([string]$HostModuleRelease.ModuleId -cne $Contract.ModuleId -or
-        [string]$HostModuleRelease.Version -cne $Contract.ModuleVersion -or
-        [string]$HostModuleRelease.PlatformTargetId -cne
+    if ([string]$HostToolRelease.ToolId -cne $Contract.ToolId -or
+        [string]$HostToolRelease.Version -cne $Contract.ToolVersion -or
+        [string]$HostToolRelease.PlatformTargetId -cne
             $Contract.PlatformTargetId) {
-        throw 'Core Host Module Release does not match its build contract.'
+        throw 'Host Tool Release does not match its build contract.'
     }
 
-    $DataHome = Assert-SwawHarnessAdminInitializationDirectory `
-        -Path (Join-Path $Context.HarnessRoot 'data') `
+    $DataHome = Assert-OnzoaAdminInitializationDirectory `
+        -Path (Join-Path $Context.OnzoaRoot 'data') `
         -Description 'DataHome'
-    $AdminRoot = Assert-SwawHarnessAdminInitializationDirectory `
+    $AdminRoot = Assert-OnzoaAdminInitializationDirectory `
         -Path (Join-Path $DataHome 'admin') `
         -Description 'Admin UserHome'
     $HostRoot = Join-Path $AdminRoot 'host'
     [void][IO.Directory]::CreateDirectory($HostRoot)
-    $HostRoot = Assert-SwawHarnessAdminInitializationDirectory `
+    $HostRoot = Assert-OnzoaAdminInitializationDirectory `
         -Path $HostRoot `
-        -Description 'Admin Core Host selection root'
+        -Description 'Admin Host selection root'
     $PointerPath = Join-Path `
         $HostRoot `
         "current.$($Contract.PlatformTargetId)"
-    $Lock = Enter-SwawHarnessFileLock `
+    $Lock = Enter-OnzoaFileLock `
         -Path (Join-Path $HostRoot (
             ".select-$($Contract.PlatformTargetId).lock"
         )) `
@@ -84,18 +84,18 @@ function Publish-SwawHarnessAdminCoreHostVersionPointer {
     try {
         $Matches = $false
         try {
-            $Matches = (Read-SwawHarnessCoreHostVersionPointer `
-                -Path $PointerPath) -ceq $Contract.ModuleVersion
+            $Matches = (Read-OnzoaHostVersionPointer `
+                -Path $PointerPath) -ceq $Contract.ToolVersion
         } catch {}
         if (-not $Matches) {
-            Write-SwawHarnessTextAtomic `
+            Write-OnzoaTextAtomic `
                 -Path $PointerPath `
-                -Content "$($Contract.ModuleVersion)`n" `
+                -Content "$($Contract.ToolVersion)`n" `
                 -ControlledRoot $HostRoot
         }
-        if ((Read-SwawHarnessCoreHostVersionPointer `
-            -Path $PointerPath) -cne $Contract.ModuleVersion) {
-            throw 'Core Host version pointer publication failed.'
+        if ((Read-OnzoaHostVersionPointer `
+            -Path $PointerPath) -cne $Contract.ToolVersion) {
+            throw 'Host version pointer publication failed.'
         }
         return $PointerPath
     } finally {
@@ -103,26 +103,26 @@ function Publish-SwawHarnessAdminCoreHostVersionPointer {
     }
 }
 
-function Publish-SwawHarnessAdminUserCli {
+function Publish-OnzoaAdminUserCli {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
         [Parameter(Mandatory = $true)][object]$BootstrapRelease
     )
 
-    $PlatformContract = Read-SwawHarnessWindowsBootstrapContract `
+    $PlatformContract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $PSScriptRoot 'contract.json')
-    $Contract = Read-SwawHarnessWindowsUserCliContract `
+    $Contract = Read-OnzoaWindowsUserCliContract `
         -Path (Join-Path $PSScriptRoot 'user\contract.json') `
         -PlatformTargetId $PlatformContract.PlatformTargetId
     $Sources = @($BootstrapRelease.Artifacts | Where-Object {
         [string]$_.Name -ceq [string]$Contract.ProductBinary
     })
     if ($Sources.Count -ne 1) {
-        throw 'Bootstrap Release must contain exactly one User CLI executable.'
+        throw 'Bootstrap Release must contain exactly one User CLI.'
     }
     $Source = $Sources[0]
-    $DataHome = Assert-SwawHarnessAdminInitializationDirectory `
-        -Path (Join-Path $Context.HarnessRoot 'data') `
+    $DataHome = Assert-OnzoaAdminInitializationDirectory `
+        -Path (Join-Path $Context.OnzoaRoot 'data') `
         -Description 'DataHome'
     $Destination = Join-Path $DataHome 'admin.exe'
     $Existing = Get-Item -LiteralPath $Destination -Force -ErrorAction SilentlyContinue
@@ -130,7 +130,7 @@ function Publish-SwawHarnessAdminUserCli {
         -not $Existing.PSIsContainer -and
         ($Existing.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0 -and
         [long]$Existing.Length -eq [long]$Source.Length -and
-        (Get-SwawHarnessFileSha256 -Path $Destination) -ceq
+        (Get-OnzoaFileSha256 -Path $Destination) -ceq
             [string]$Source.Sha256) {
         return $Destination
     }
@@ -140,14 +140,14 @@ function Publish-SwawHarnessAdminUserCli {
     $Backup = "$Stage.backup"
     try {
         [IO.File]::Copy([string]$Source.Path, $Stage, $false)
-        $Staged = Assert-SwawHarnessRegularFile `
+        $Staged = Assert-OnzoaRegularFile `
             -Path $Stage `
-            -Description 'staged Admin User CLI executable' `
+            -Description 'staged Admin User CLI' `
             -MaximumBytes $Contract.MaximumBytes
         if ([long]$Staged.Length -ne [long]$Source.Length -or
-            (Get-SwawHarnessFileSha256 -Path $Stage) -cne
+            (Get-OnzoaFileSha256 -Path $Stage) -cne
                 [string]$Source.Sha256) {
-            throw 'Staged Admin User CLI executable is corrupt.'
+            throw 'Staged Admin User CLI is corrupt.'
         }
         $DestinationItem = Get-Item `
             -LiteralPath $Destination `
@@ -165,7 +165,7 @@ function Publish-SwawHarnessAdminUserCli {
                     ($Concurrent.Attributes -band
                         [IO.FileAttributes]::ReparsePoint) -ne 0 -or
                     [long]$Concurrent.Length -ne [long]$Source.Length -or
-                    (Get-SwawHarnessFileSha256 -Path $Destination) -cne
+                    (Get-OnzoaFileSha256 -Path $Destination) -cne
                         [string]$Source.Sha256) {
                     throw
                 }
@@ -177,21 +177,21 @@ function Publish-SwawHarnessAdminUserCli {
         } else {
             [IO.File]::Replace($Stage, $Destination, $Backup, $true)
         }
-        $Published = Assert-SwawHarnessRegularFile `
+        $Published = Assert-OnzoaRegularFile `
             -Path $Destination `
-            -Description 'published Admin User CLI executable' `
+            -Description 'published Admin User CLI' `
             -MaximumBytes $Contract.MaximumBytes
         if ([long]$Published.Length -ne [long]$Source.Length -or
-            (Get-SwawHarnessFileSha256 -Path $Destination) -cne
+            (Get-OnzoaFileSha256 -Path $Destination) -cne
                 [string]$Source.Sha256) {
-            throw 'Published Admin User CLI executable is corrupt.'
+            throw 'Published Admin User CLI is corrupt.'
         }
     } finally {
         foreach ($WorkPath in @($Stage, $Backup)) {
-            if (-not (Test-SwawHarnessPathExists -Path $WorkPath)) {
+            if (-not (Test-OnzoaPathExists -Path $WorkPath)) {
                 continue
             }
-            Remove-SwawHarnessControlledPathWithRetry `
+            Remove-OnzoaControlledPathWithRetry `
                 -Path $WorkPath `
                 -ControlledRoot $DataHome `
                 -Activity 'cleaning Admin User CLI publication work'
@@ -200,23 +200,23 @@ function Publish-SwawHarnessAdminUserCli {
     return $Destination
 }
 
-function Initialize-SwawHarnessWindowsAdmin {
+function Initialize-OnzoaWindowsAdmin {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
         [Parameter(Mandatory = $true)][object]$BootstrapRelease,
-        [Parameter(Mandatory = $true)][object]$HostModuleRelease
+        [Parameter(Mandatory = $true)][object]$HostToolRelease
     )
 
-    $UserCliPath = Publish-SwawHarnessAdminUserCli `
+    $UserCliPath = Publish-OnzoaAdminUserCli `
         -Context $Context `
         -BootstrapRelease $BootstrapRelease
-    $VersionPointerPath = Publish-SwawHarnessAdminCoreHostVersionPointer `
+    $VersionPointerPath = Publish-OnzoaAdminHostVersionPointer `
         -Context $Context `
-        -HostModuleRelease $HostModuleRelease
+        -HostToolRelease $HostToolRelease
     return [pscustomobject][ordered]@{
         UserId = 'admin'
         UserCliPath = $UserCliPath
-        HostModuleRelease = $HostModuleRelease
+        HostToolRelease = $HostToolRelease
         HostVersionPointerPath = $VersionPointerPath
     }
 }

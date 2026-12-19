@@ -1,5 +1,0 @@
-schema = "swaw.harness.skill/v2"
-module = "swaw/core/admin"
-version = "1.*"
-executable = "swaw-harness-admin.exe"
-arguments = ["user", "create"]

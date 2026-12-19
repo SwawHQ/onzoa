@@ -38,7 +38,7 @@ impl LocalSecurity {
             )
         } == 0
         {
-            return Err(last_error("cannot create Core Host security descriptor"));
+            return Err(last_error("cannot create Host security descriptor"));
         }
         Ok(Self {
             descriptor,
@@ -68,7 +68,7 @@ impl Drop for LocalSecurity {
 fn current_logon_sid_string() -> Result<String, String> {
     let mut raw_token = null_mut();
     if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut raw_token) } == 0 {
-        return Err(last_error("cannot open the Core Host process token"));
+        return Err(last_error("cannot open the Host process token"));
     }
     let token = unsafe { OwnedHandle::from_raw_handle(raw_token) };
     let mut required = 0_u32;
@@ -84,7 +84,7 @@ fn current_logon_sid_string() -> Result<String, String> {
     if required < size_of::<TOKEN_GROUPS>() as u32
         || unsafe { GetLastError() } != ERROR_INSUFFICIENT_BUFFER
     {
-        return Err(last_error("cannot size the Core Host logon SID"));
+        return Err(last_error("cannot size the Host logon SID"));
     }
     let mut buffer = vec![0_u8; required as usize];
     if unsafe {
@@ -97,23 +97,23 @@ fn current_logon_sid_string() -> Result<String, String> {
         )
     } == 0
     {
-        return Err(last_error("cannot read the Core Host logon SID"));
+        return Err(last_error("cannot read the Host logon SID"));
     }
     let groups = unsafe { &*buffer.as_ptr().cast::<TOKEN_GROUPS>() };
     if groups.GroupCount != 1 || groups.Groups[0].Sid.is_null() {
-        return Err("Core Host process token has no unique logon SID".to_owned());
+        return Err("Host process token has no unique logon SID".to_owned());
     }
     let mut raw_string = null_mut();
     if unsafe { ConvertSidToStringSidW(groups.Groups[0].Sid, &mut raw_string) } == 0 {
-        return Err(last_error("cannot format the Core Host logon SID"));
+        return Err(last_error("cannot format the Host logon SID"));
     }
     let length = unsafe {
         (0..)
             .find(|index| *raw_string.add(*index) == 0)
-            .ok_or_else(|| "Core Host logon SID is not terminated".to_owned())?
+            .ok_or_else(|| "Host logon SID is not terminated".to_owned())?
     };
     let result = String::from_utf16(unsafe { std::slice::from_raw_parts(raw_string, length) })
-        .map_err(|_| "Core Host logon SID is not valid UTF-16".to_owned());
+        .map_err(|_| "Host logon SID is not valid UTF-16".to_owned());
     unsafe {
         LocalFree(raw_string.cast());
     }

@@ -29,17 +29,17 @@ function New-PublicationTestCandidate {
         $ArtifactPath,
         [Text.Encoding]::UTF8.GetBytes("$SetName-$ProductName")
     )
-    $LifecycleLock = Enter-SwawHarnessCandidateLifecycleLock `
+    $LifecycleLock = Enter-OnzoaCandidateLifecycleLock `
         -Context $Context `
         -PlatformTargetId $Contract.PlatformTargetId
     try {
-        return Publish-SwawHarnessBootstrapCandidate `
+        return Publish-OnzoaBootstrapCandidate `
             -ArtifactPath $ArtifactPath `
             -Contract $Contract `
             -BuildRoot $BuildRoot `
             -ControlledRoot $Context.BuildRoot
     } finally {
-        Exit-SwawHarnessCandidateLifecycleLock -LockHandle $LifecycleLock
+        Exit-OnzoaCandidateLifecycleLock -LockHandle $LifecycleLock
     }
 }
 
@@ -57,17 +57,17 @@ $WindowsRoot = Split-Path -Path $PSScriptRoot -Parent
 . (Join-Path $WindowsRoot 'builder\contract.ps1')
 . (Join-Path $WindowsRoot 'builder\build\candidate.ps1')
 . (Join-Path $WindowsRoot 'builder\process.ps1')
-. (Join-Path $WindowsRoot 'builder\release\selector.ps1')
-. (Join-Path $WindowsRoot 'core\contract.ps1')
+. (Join-Path $WindowsRoot 'builder\release\pointer.ps1')
+. (Join-Path $WindowsRoot 'tools\contract.ps1')
 . (Join-Path $WindowsRoot 'host\contract.ps1')
 . (Join-Path $WindowsRoot 'user\contract.ps1')
 . (Join-Path $WindowsRoot 'publication.ps1')
 . (Join-Path $PSScriptRoot 'paths.ps1')
 $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $WindowsRoot '..\..'))
-$DataRepo = Resolve-SwawHarnessWindowsTestDataRepo `
+$DataRepo = Resolve-OnzoaWindowsTestDataRepo `
     -DataRepo $DataRepo `
     -RepositoryRoot $RepositoryRoot
-$TestRoot = New-SwawHarnessWindowsTestRunRoot -DataRepo $DataRepo
+$TestRoot = New-OnzoaWindowsTestRunRoot -DataRepo $DataRepo
 $PublicationDataRepo = Join-Path $TestRoot 'data.repo'
 $FixtureRoot = Join-Path $TestRoot 'artifacts'
 [void][IO.Directory]::CreateDirectory($FixtureRoot)
@@ -80,7 +80,7 @@ param(
     [Parameter(Mandatory = $true)][string]$CoreHelloworldCandidateRoot,
     [Parameter(Mandatory = $true)][string]$CoreDevCandidateRoot,
     [Parameter(Mandatory = $true)][string]$CoreAdminCandidateRoot,
-    [Parameter(Mandatory = $true)][string]$CoreHostCandidateRoot,
+    [Parameter(Mandatory = $true)][string]$HostCandidateRoot,
     [Parameter(Mandatory = $true)][string]$UserCliCandidateRoot,
     [Parameter(Mandatory = $true)][string]$ReadyPath,
     [Parameter(Mandatory = $true)][string]$ResultPath
@@ -90,20 +90,20 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
 
 . (Join-Path $WindowsRoot 'publication.ps1')
-$Context = New-SwawHarnessWindowsBootstrapContext -DataRepo $DataRepo
+$Context = New-OnzoaWindowsBootstrapContext -DataRepo $DataRepo
 [IO.File]::WriteAllText(
     $ReadyPath,
     "ready`n",
     [Text.UTF8Encoding]::new($false)
 )
-$Results = @(Publish-SwawHarnessWindowsProducts `
+$Results = @(Publish-OnzoaWindowsProducts `
     -Context $Context `
-    -CoreCandidateRoots @(
+    -ToolsCandidateRoots @(
         $CoreHelloworldCandidateRoot,
         $CoreDevCandidateRoot,
         $CoreAdminCandidateRoot
     ) `
-    -CoreHostCandidateRoot $CoreHostCandidateRoot `
+    -HostCandidateRoot $HostCandidateRoot `
     -UserCliCandidateRoot $UserCliCandidateRoot)
 if ($Results.Count -ne 1) {
     throw 'Concurrent publication must return exactly one result.'
@@ -120,38 +120,38 @@ $Processes = [Collections.Generic.List[Diagnostics.Process]]::new()
 $Results = [Collections.Generic.List[object]]::new()
 $Gate = $null
 try {
-    $PlatformContract = Read-SwawHarnessWindowsBootstrapContract `
+    $PlatformContract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $WindowsRoot 'contract.json')
-    $Context = New-SwawHarnessWindowsBootstrapContext `
+    $Context = New-OnzoaWindowsBootstrapContext `
         -DataRepo $PublicationDataRepo
-    $CoreContracts = @(Read-SwawHarnessWindowsCoreContracts `
-        -Path (Join-Path $WindowsRoot 'core\contract.json') `
+    $ToolContracts = @(Read-OnzoaWindowsToolContracts `
+        -Path (Join-Path $WindowsRoot 'tools\contract.json') `
         -PlatformTargetId $PlatformContract.PlatformTargetId)
-    $CoreHostContract = Read-SwawHarnessWindowsCoreHostContract `
+    $HostContract = Read-OnzoaWindowsHostContract `
         -Path (Join-Path $WindowsRoot 'host\contract.json') `
         -PlatformTargetId $PlatformContract.PlatformTargetId
-    $UserCliContract = Read-SwawHarnessWindowsUserCliContract `
+    $UserCliContract = Read-OnzoaWindowsUserCliContract `
         -Path (Join-Path $WindowsRoot 'user\contract.json') `
         -PlatformTargetId $PlatformContract.PlatformTargetId
     $Definitions = @(
         [pscustomobject]@{
             Name = 'core-helloworld'
-            Contract = $CoreContracts[0]
-            BuildRoot = Join-Path $Context.BuildRoot 'core'
+            Contract = $ToolContracts[0]
+            BuildRoot = Join-Path $Context.BuildRoot 'tools'
         },
         [pscustomobject]@{
             Name = 'core-dev'
-            Contract = $CoreContracts[1]
-            BuildRoot = Join-Path $Context.BuildRoot 'core'
+            Contract = $ToolContracts[1]
+            BuildRoot = Join-Path $Context.BuildRoot 'tools'
         },
         [pscustomobject]@{
             Name = 'core-admin'
-            Contract = $CoreContracts[2]
-            BuildRoot = Join-Path $Context.BuildRoot 'core'
+            Contract = $ToolContracts[2]
+            BuildRoot = Join-Path $Context.BuildRoot 'tools'
         },
         [pscustomobject]@{
             Name = 'host'
-            Contract = $CoreHostContract
+            Contract = $HostContract
             BuildRoot = Join-Path $Context.BuildRoot 'host'
         },
         [pscustomobject]@{
@@ -174,7 +174,7 @@ try {
         }
         $CandidateSets[$SetName] = $Set
     }
-    $Gate = Enter-SwawHarnessCandidateLifecycleLock `
+    $Gate = Enter-OnzoaCandidateLifecycleLock `
         -Context $Context `
         -PlatformTargetId $PlatformContract.PlatformTargetId
     $HostPath = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
@@ -183,7 +183,7 @@ try {
         $ResultPath = Join-Path $TestRoot "result-$SetName.clixml"
         $Info = [Diagnostics.ProcessStartInfo]::new()
         $Info.FileName = $HostPath
-        $Info.Arguments = ConvertTo-SwawHarnessWindowsArguments -Arguments @(
+        $Info.Arguments = ConvertTo-OnzoaWindowsArguments -Arguments @(
             '-NoProfile', '-ExecutionPolicy', 'Bypass',
             '-File', $RunnerPath,
             '-WindowsRoot', $WindowsRoot,
@@ -193,7 +193,7 @@ try {
             '-CoreDevCandidateRoot', $CandidateSets[$SetName]['core-dev'],
             '-CoreAdminCandidateRoot',
                 $CandidateSets[$SetName]['core-admin'],
-            '-CoreHostCandidateRoot', $CandidateSets[$SetName]['host'],
+            '-HostCandidateRoot', $CandidateSets[$SetName]['host'],
             '-UserCliCandidateRoot', $CandidateSets[$SetName]['user'],
             '-ReadyPath', $ReadyPath,
             '-ResultPath', $ResultPath
@@ -232,7 +232,7 @@ try {
     $ConsumerObserved = $false
     $ConsumerDeadline = [DateTime]::UtcNow.AddSeconds(30)
     do {
-        $CleanupProbe = Enter-SwawHarnessCandidateCleanupLock `
+        $CleanupProbe = Enter-OnzoaCandidateCleanupLock `
             -Context $Context `
             -PlatformTargetId $PlatformContract.PlatformTargetId
         if ($null -eq $CleanupProbe) {
@@ -249,11 +249,11 @@ try {
         -Condition (@($Processes | Where-Object { $_.HasExited }).Count -eq 0) `
         -Message 'a publication bypassed the Candidate lifecycle lock'
     Assert-PublicationConcurrencyTest `
-        -Condition (-not (Test-SwawHarnessPathExists `
+        -Condition (-not (Test-OnzoaPathExists `
             -Path $Context.BootstrapReleaseRoot)) `
         -Message 'publication advanced a Release store while its gate was held'
     $CleanupRecords = @(
-        Clear-SwawHarnessWindowsProductCandidates `
+        Clear-OnzoaWindowsProductCandidates `
             -Context $Context `
             -CandidateLifecycleLock $Gate.Stream 3>&1
     )
@@ -262,12 +262,12 @@ try {
             $_ -is [Management.Automation.WarningRecord]
         }).Count -ge 1) `
         -Message 'cleanup did not preserve Candidates held by active publishers'
-    Exit-SwawHarnessCandidateLifecycleLock -LockHandle $Gate
+    Exit-OnzoaCandidateLifecycleLock -LockHandle $Gate
     $Gate = $null
 
     foreach ($Process in $Processes) {
         if (-not $Process.WaitForExit(60000)) {
-            Stop-SwawHarnessProcessTree -Process $Process
+            Stop-OnzoaProcessTree -Process $Process
             throw 'Concurrent publication timed out.'
         }
         $Process.WaitForExit()
@@ -294,11 +294,11 @@ try {
             -Right $Results[1])) `
         -Message 'the A and B fixtures did not produce distinct Release sets'
 
-    $Selected = Read-SwawHarnessSelectedRelease `
+    $Selected = Read-OnzoaSelectedRelease `
         -ReleasesRoot $Context.BootstrapReleaseRoot `
         -Contracts @(
-            $CoreContracts
-            $CoreHostContract
+            $ToolContracts
+            $HostContract
             $UserCliContract
         )
     Assert-PublicationConcurrencyTest `
@@ -306,18 +306,18 @@ try {
             (Test-PublicationReleaseEquals -Left $Selected -Right $Results[0]) -or
             (Test-PublicationReleaseEquals -Left $Selected -Right $Results[1])
         ) `
-        -Message 'final selector does not select either complete bundle'
+        -Message 'final release pointer does not select either complete bundle'
 
     $Rejected = $false
     try {
-        Publish-SwawHarnessWindowsProducts `
+        Publish-OnzoaWindowsProducts `
             -Context $Context `
-            -CoreCandidateRoots @(
+            -ToolsCandidateRoots @(
                 (Join-Path $TestRoot 'missing-candidate'),
                 $CandidateSets['A']['core-dev'],
                 $CandidateSets['A']['core-admin']
             ) `
-            -CoreHostCandidateRoot $CandidateSets['A']['host'] `
+            -HostCandidateRoot $CandidateSets['A']['host'] `
             -UserCliCandidateRoot $CandidateSets['A']['user'] |
             Out-Null
     } catch {
@@ -326,21 +326,21 @@ try {
     Assert-PublicationConcurrencyTest `
         -Condition $Rejected `
         -Message 'invalid publication fixture was not rejected'
-    $Probe = Enter-SwawHarnessFileLock `
+    $Probe = Enter-OnzoaFileLock `
         -Path (Join-Path $Context.LockRoot (
             "publish-bootstrap-$($PlatformContract.PlatformTargetId).lock"
         )) `
         -ControlledRoot $Context.DataRepo `
         -TimeoutSeconds 2
     $Probe.Dispose()
-    $AfterFailure = @(Publish-SwawHarnessWindowsProducts `
+    $AfterFailure = @(Publish-OnzoaWindowsProducts `
         -Context $Context `
-        -CoreCandidateRoots @(
+        -ToolsCandidateRoots @(
             $CandidateSets['B']['core-helloworld'],
             $CandidateSets['B']['core-dev'],
             $CandidateSets['B']['core-admin']
         ) `
-        -CoreHostCandidateRoot $CandidateSets['B']['host'] `
+        -HostCandidateRoot $CandidateSets['B']['host'] `
         -UserCliCandidateRoot $CandidateSets['B']['user'])
     Assert-PublicationConcurrencyTest `
         -Condition ($AfterFailure.Count -eq 1 -and
@@ -348,20 +348,20 @@ try {
                 -Left $AfterFailure[0] `
                 -Right $Results[1])) `
         -Message 'failed publication did not release its orchestration lock'
-    Clear-SwawHarnessWindowsProductCandidates -Context $Context
+    Clear-OnzoaWindowsProductCandidates -Context $Context
     Assert-PublicationConcurrencyTest `
-        -Condition (@(@('core', 'host', 'user') | Where-Object {
-            Test-SwawHarnessPathExists `
+        -Condition (@(@('tools', 'host', 'user') | Where-Object {
+            Test-OnzoaPathExists `
                 -Path (Join-Path $Context.BuildRoot "$_\candidates")
         }).Count -eq 0) `
         -Message 'released concurrent Candidates were not cleaned later'
 } finally {
     if ($null -ne $Gate) {
-        Exit-SwawHarnessCandidateLifecycleLock -LockHandle $Gate
+        Exit-OnzoaCandidateLifecycleLock -LockHandle $Gate
     }
     foreach ($Process in $Processes) {
         if (-not $Process.HasExited) {
-            Stop-SwawHarnessProcessTree -Process $Process
+            Stop-OnzoaProcessTree -Process $Process
         }
         $Process.Dispose()
     }

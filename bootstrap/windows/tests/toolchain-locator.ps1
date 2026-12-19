@@ -21,7 +21,7 @@ function Write-ToolchainLocatorIdentity {
     [void][IO.Directory]::CreateDirectory($Path)
     [IO.File]::WriteAllText(
         (Join-Path $Path 'toolchain.json'),
-        (ConvertTo-SwawHarnessJsonText -Value ([ordered]@{
+        (ConvertTo-OnzoaJsonText -Value ([ordered]@{
             toolchainId = $ToolchainId
         })),
         [Text.UTF8Encoding]::new($false)
@@ -34,15 +34,15 @@ $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $WindowsRoot '..\..'))
 . (Join-Path $WindowsRoot 'toolchain\lifecycle.ps1')
 . (Join-Path $PSScriptRoot 'paths.ps1')
 
-$DataRepo = Resolve-SwawHarnessWindowsTestDataRepo `
+$DataRepo = Resolve-OnzoaWindowsTestDataRepo `
     -DataRepo $DataRepo `
     -RepositoryRoot $RepositoryRoot
-$TestRoot = New-SwawHarnessWindowsTestRunRoot -DataRepo $DataRepo
+$TestRoot = New-OnzoaWindowsTestRunRoot -DataRepo $DataRepo
 try {
-    $Context = New-SwawHarnessWindowsBootstrapContext -DataRepo $TestRoot
+    $Context = New-OnzoaWindowsBootstrapContext -DataRepo $TestRoot
 
     $ToolchainId = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
-    $Selection = Get-SwawHarnessToolchainTargetSelection `
+    $Selection = Get-OnzoaToolchainTargetSelection `
         -Context $Context `
         -ToolchainId $ToolchainId
     Assert-ToolchainLocatorTest `
@@ -53,7 +53,7 @@ try {
     Write-ToolchainLocatorIdentity `
         -Path (Join-Path $Context.ToolchainRoot 'aaaaaaa') `
         -ToolchainId $CollidingId
-    $Selection = Get-SwawHarnessToolchainTargetSelection `
+    $Selection = Get-OnzoaToolchainTargetSelection `
         -Context $Context `
         -ToolchainId $ToolchainId
     Assert-ToolchainLocatorTest `
@@ -63,11 +63,11 @@ try {
     Write-ToolchainLocatorIdentity `
         -Path ([string]$Selection.Path) `
         -ToolchainId $ToolchainId
-    Remove-SwawHarnessControlledPathWithRetry `
+    Remove-OnzoaControlledPathWithRetry `
         -Path (Join-Path $Context.ToolchainRoot 'aaaaaaa') `
         -ControlledRoot $Context.DataRepo `
         -Activity 'preparing locator reuse coverage'
-    $Reused = Get-SwawHarnessToolchainTargetSelection `
+    $Reused = Get-OnzoaToolchainTargetSelection `
         -Context $Context `
         -ToolchainId $ToolchainId
     Assert-ToolchainLocatorTest `
@@ -84,7 +84,7 @@ try {
     )
     $MalformedRejected = $false
     try {
-        [void](Get-SwawHarnessToolchainTargetSelection `
+        [void](Get-OnzoaToolchainTargetSelection `
             -Context $Context `
             -ToolchainId $MalformedId)
     } catch {
@@ -106,7 +106,7 @@ try {
     }
     $ExhaustionRejected = $false
     try {
-        [void](Get-SwawHarnessToolchainTargetSelection `
+        [void](Get-OnzoaToolchainTargetSelection `
             -Context $Context `
             -ToolchainId $ExhaustedId)
     } catch {

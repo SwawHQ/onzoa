@@ -15,7 +15,7 @@ function Assert-RootBuildTest {
 $WindowsRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $WindowsRoot '..\..'))
 . (Join-Path $WindowsRoot 'builder\contract.ps1')
-. (Join-Path $WindowsRoot 'builder\release\selector.ps1')
+. (Join-Path $WindowsRoot 'builder\release\pointer.ps1')
 . (Join-Path $WindowsRoot 'publication.ps1')
 
 & (Join-Path $RepositoryRoot 'build.cmd')
@@ -23,35 +23,35 @@ Assert-RootBuildTest `
     -Condition ($LASTEXITCODE -eq 0) `
     -Message "build.cmd exited with $LASTEXITCODE"
 
-$PlatformContract = Read-SwawHarnessWindowsBootstrapContract `
+$PlatformContract = Read-OnzoaWindowsBootstrapContract `
     -Path (Join-Path $WindowsRoot 'contract.json')
-$Contracts = @(Get-SwawHarnessWindowsProductContracts `
+$Contracts = @(Get-OnzoaWindowsProductContracts `
     -WindowsRoot $WindowsRoot `
     -PlatformTargetId $PlatformContract.PlatformTargetId)
 $ReleasesRoot = Join-Path $RepositoryRoot 'data.repo\windows.release'
-$Release = Read-SwawHarnessSelectedRelease `
+$Release = Read-OnzoaSelectedRelease `
     -ReleasesRoot $ReleasesRoot `
     -Contracts $Contracts
 $ExpectedNames = @($Contracts | ForEach-Object { $_.ProductBinary })
 $ActualNames = @($Release.Artifacts | ForEach-Object { $_.Name })
-$CoreContracts = @(Read-SwawHarnessWindowsCoreContracts `
-    -Path (Join-Path $WindowsRoot 'core\contract.json') `
+$BuiltInToolContracts = @(Read-OnzoaWindowsToolContracts `
+    -Path (Join-Path $WindowsRoot 'tools\contract.json') `
     -PlatformTargetId $PlatformContract.PlatformTargetId)
-$HostContract = Read-SwawHarnessWindowsCoreHostContract `
+$HostContract = Read-OnzoaWindowsHostContract `
     -Path (Join-Path $WindowsRoot 'host\contract.json') `
     -PlatformTargetId $PlatformContract.PlatformTargetId
-$ModuleContracts = @($CoreContracts; $HostContract)
-$ModuleManifestPaths = @($ModuleContracts | ForEach-Object {
+$ToolContracts = @($BuiltInToolContracts; $HostContract)
+$ToolManifestPaths = @($ToolContracts | ForEach-Object {
     Join-Path `
-        (Join-Path $RepositoryRoot 'data\admin\modules') `
-        ($_.ModuleId.Replace('/', '\') + "\" + $_.PlatformTargetId +
-            "\" + $_.ModuleVersion + '\swaw-harness.module.json')
+        (Join-Path $RepositoryRoot 'data\admin\tools') `
+        ($_.ToolId.Replace('/', '\') + "\" + $_.PlatformTargetId +
+            "\" + $_.ToolVersion + '\onzoa.tool.json')
 })
 $HostVersionPointer = Join-Path $RepositoryRoot (
     'data\admin\host\current.' + $PlatformContract.PlatformTargetId
 )
 $CandidateMembers = @(
-    foreach ($Product in @('core', 'host', 'user')) {
+    foreach ($Product in @('tools', 'host', 'user')) {
         $CandidatesRoot = Join-Path `
             $RepositoryRoot `
             "data.repo\windows.build\$Product\candidates"
@@ -76,19 +76,19 @@ Assert-RootBuildTest `
             (Join-Path $RepositoryRoot 'helloworld.exe')
         ) -and
         -not [IO.File]::Exists(
-            (Join-Path $RepositoryRoot 'swaw-harness-dev.exe')
+            (Join-Path $RepositoryRoot 'onzoa-dev.exe')
         ) -and
         -not [IO.File]::Exists(
-            (Join-Path $RepositoryRoot 'swaw-harness-admin.exe')
+            (Join-Path $RepositoryRoot 'onzoa-admin.exe')
         ) -and
         -not [IO.File]::Exists(
-            (Join-Path $RepositoryRoot 'swaw-harness-core.exe')
+            (Join-Path $RepositoryRoot 'onzoa-host.exe')
         ) -and
         -not [IO.File]::Exists(
             (Join-Path $RepositoryRoot 'user.exe')
         ) -and
         [IO.Directory]::Exists(
-            (Join-Path $RepositoryRoot 'data\admin\map\core')
+            (Join-Path $RepositoryRoot 'data\admin\trees\core')
         ) -and
         [IO.File]::Exists(
             (Join-Path $RepositoryRoot 'data\admin.exe')
@@ -97,10 +97,10 @@ Assert-RootBuildTest `
         [IO.File]::ReadAllText(
             $HostVersionPointer,
             [Text.Encoding]::UTF8
-        ).TrimEnd("`r", "`n") -ceq $HostContract.ModuleVersion -and
-        @($ModuleManifestPaths | Where-Object {
+        ).TrimEnd("`r", "`n") -ceq $HostContract.ToolVersion -and
+        @($ToolManifestPaths | Where-Object {
             [IO.File]::Exists($_)
-        }).Count -eq $ModuleContracts.Count -and
+        }).Count -eq $ToolContracts.Count -and
         -not [IO.File]::Exists(
             (Join-Path $RepositoryRoot 'data\admin\user.json')
         ) -and

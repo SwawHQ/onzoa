@@ -21,10 +21,10 @@ function Assert-MsvcAssemblyTest {
 
 $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $WindowsRoot '..\..'))
 . (Join-Path $PSScriptRoot 'paths.ps1')
-$DataRepo = Resolve-SwawHarnessWindowsTestDataRepo `
+$DataRepo = Resolve-OnzoaWindowsTestDataRepo `
     -DataRepo $DataRepo `
     -RepositoryRoot $RepositoryRoot
-$TestRoot = New-SwawHarnessWindowsTestRunRoot -DataRepo $DataRepo
+$TestRoot = New-OnzoaWindowsTestRunRoot -DataRepo $DataRepo
 $TestBase = Split-Path -Path $TestRoot -Parent
 try {
     $ToolVersion = '14.51.36231'
@@ -61,7 +61,7 @@ try {
         StageRoot = $TestBase
         LogRoot = $TestBase
     }
-    $Versions = Complete-SwawHarnessMsvcAssembly `
+    $Versions = Complete-OnzoaMsvcAssembly `
         -Context $Context `
         -InstallRoot $TestRoot
     $Setup = [IO.File]::ReadAllText(
@@ -84,7 +84,7 @@ try {
 
     Write-Host '[PASS] MSVC assembly test' -ForegroundColor Green
 } finally {
-    Remove-SwawHarnessControlledPathWithRetry `
+    Remove-OnzoaControlledPathWithRetry `
         -Path $TestRoot `
         -ControlledRoot $TestBase `
         -Activity 'cleaning the MSVC assembly test'

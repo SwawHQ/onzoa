@@ -1,8 +1,8 @@
 #include "user.h"
 
-static WCHAR swaw_module_path[SWAW_MAX_PATH_UNITS];
+static WCHAR onzoa_cli_path[ONZOA_MAX_PATH_UNITS];
 
-static DWORD swaw_length(const WCHAR *value)
+static DWORD onzoa_length(const WCHAR *value)
 {
     DWORD length = 0;
     while (value[length] != L'\0') {
@@ -11,7 +11,7 @@ static DWORD swaw_length(const WCHAR *value)
     return length;
 }
 
-static BOOL swaw_copy(WCHAR *destination, DWORD capacity, const WCHAR *source)
+static BOOL onzoa_copy(WCHAR *destination, DWORD capacity, const WCHAR *source)
 {
     DWORD index = 0;
     while (source[index] != L'\0') {
@@ -25,9 +25,9 @@ static BOOL swaw_copy(WCHAR *destination, DWORD capacity, const WCHAR *source)
     return TRUE;
 }
 
-static BOOL swaw_append(WCHAR *destination, DWORD capacity, const WCHAR *suffix)
+static BOOL onzoa_append(WCHAR *destination, DWORD capacity, const WCHAR *suffix)
 {
-    DWORD position = swaw_length(destination);
+    DWORD position = onzoa_length(destination);
     DWORD index = 0;
     while (suffix[index] != L'\0') {
         if (position + 1U >= capacity) {
@@ -39,7 +39,7 @@ static BOOL swaw_append(WCHAR *destination, DWORD capacity, const WCHAR *suffix)
     return TRUE;
 }
 
-static BOOL swaw_equal_segment(
+static BOOL onzoa_equal_segment(
     const WCHAR *path,
     DWORD start,
     const WCHAR *expected
@@ -55,16 +55,16 @@ static BOOL swaw_equal_segment(
     return path[start + index] == L'\0';
 }
 
-static ULONGLONG swaw_hash_unit(ULONGLONG hash, WCHAR value)
+static ULONGLONG onzoa_hash_unit(ULONGLONG hash, WCHAR value)
 {
     hash ^= (ULONGLONG)value;
     return hash * 0x100000001b3ULL;
 }
 
-static ULONGLONG swaw_endpoint_hash(const SwawUserIdentity *identity)
+static ULONGLONG onzoa_endpoint_hash(const OnzoaUserIdentity *identity)
 {
-    const WCHAR *path = identity->harness_root;
-    DWORD length = swaw_length(path);
+    const WCHAR *path = identity->onzoa_root;
+    DWORD length = onzoa_length(path);
     DWORD index = 0U;
     ULONGLONG hash = 0xcbf29ce484222325ULL;
 
@@ -73,8 +73,8 @@ static ULONGLONG swaw_endpoint_hash(const SwawUserIdentity *identity)
         index = 4U;
         if (length >= 8U && path[4] == L'U' && path[5] == L'N' &&
             path[6] == L'C' && path[7] == L'\\') {
-            hash = swaw_hash_unit(hash, L'\\');
-            hash = swaw_hash_unit(hash, L'\\');
+            hash = onzoa_hash_unit(hash, L'\\');
+            hash = onzoa_hash_unit(hash, L'\\');
             index = 8U;
         }
     }
@@ -89,22 +89,22 @@ static ULONGLONG swaw_endpoint_hash(const SwawUserIdentity *identity)
         } else if (value >= L'A' && value <= L'Z') {
             value = (WCHAR)(value + (L'a' - L'A'));
         }
-        hash = swaw_hash_unit(hash, value);
+        hash = onzoa_hash_unit(hash, value);
     }
-    hash = swaw_hash_unit(hash, L'\0');
+    hash = onzoa_hash_unit(hash, L'\0');
     index = 0U;
     while (identity->user_id[index] != L'\0') {
-        hash = swaw_hash_unit(hash, identity->user_id[index++]);
+        hash = onzoa_hash_unit(hash, identity->user_id[index++]);
     }
     return hash;
 }
 
-static void swaw_initialize_pipe_name(SwawUserIdentity *identity)
+static void onzoa_initialize_pipe_name(OnzoaUserIdentity *identity)
 {
     static const WCHAR prefix[] =
-        L"\\\\.\\pipe\\swaw-harness-" SWAW_ENDPOINT_VERSION L"-";
+        L"\\\\.\\pipe\\onzoa-" ONZOA_ENDPOINT_VERSION L"-";
     static const WCHAR digits[] = L"0123456789abcdef";
-    ULONGLONG hash = swaw_endpoint_hash(identity);
+    ULONGLONG hash = onzoa_endpoint_hash(identity);
     DWORD position = 0U;
     DWORD index = 0U;
 
@@ -123,12 +123,12 @@ static void swaw_initialize_pipe_name(SwawUserIdentity *identity)
     identity->pipe_name[position] = L'\0';
 }
 
-BOOL swaw_initialize_identity(SwawUserIdentity *identity)
+BOOL onzoa_initialize_identity(OnzoaUserIdentity *identity)
 {
     DWORD length = GetModuleFileNameW(
         NULL,
-        swaw_module_path,
-        SWAW_MAX_PATH_UNITS
+        onzoa_cli_path,
+        ONZOA_MAX_PATH_UNITS
     );
     DWORD separator;
     DWORD name_start;
@@ -137,13 +137,13 @@ BOOL swaw_initialize_identity(SwawUserIdentity *identity)
     DWORD data_separator;
     WCHAR previous = L'\0';
 
-    if (length == 0U || length + 1U >= SWAW_MAX_PATH_UNITS) {
+    if (length == 0U || length + 1U >= ONZOA_MAX_PATH_UNITS) {
         return FALSE;
     }
     separator = length;
     while (separator > 0U &&
-           swaw_module_path[separator - 1U] != L'\\' &&
-           swaw_module_path[separator - 1U] != L'/') {
+           onzoa_cli_path[separator - 1U] != L'\\' &&
+           onzoa_cli_path[separator - 1U] != L'/') {
         --separator;
     }
     if (separator == 0U || length - separator <= 4U) {
@@ -152,14 +152,14 @@ BOOL swaw_initialize_identity(SwawUserIdentity *identity)
     name_start = separator;
     name_length = length - separator - 4U;
     if (name_length == 0U || name_length > 16U ||
-        swaw_module_path[length - 4U] != L'.' ||
-        swaw_module_path[length - 3U] != L'e' ||
-        swaw_module_path[length - 2U] != L'x' ||
-        swaw_module_path[length - 1U] != L'e') {
+        onzoa_cli_path[length - 4U] != L'.' ||
+        onzoa_cli_path[length - 3U] != L'e' ||
+        onzoa_cli_path[length - 2U] != L'x' ||
+        onzoa_cli_path[length - 1U] != L'e') {
         return FALSE;
     }
     for (index = 0U; index < name_length; ++index) {
-        WCHAR value = swaw_module_path[name_start + index];
+        WCHAR value = onzoa_cli_path[name_start + index];
         if ((index == 0U && !(value >= L'a' && value <= L'z')) ||
             (index > 0U && !((value >= L'a' && value <= L'z') ||
               (value >= L'0' && value <= L'9') || value == L'-')) ||
@@ -188,41 +188,41 @@ BOOL swaw_initialize_identity(SwawUserIdentity *identity)
         return FALSE;
     }
     identity->user_id[name_length] = L'\0';
-    swaw_module_path[separator - 1U] = L'\0';
-    if (!swaw_copy(identity->data_home, SWAW_MAX_PATH_UNITS, swaw_module_path)) {
+    onzoa_cli_path[separator - 1U] = L'\0';
+    if (!onzoa_copy(identity->data_home, ONZOA_MAX_PATH_UNITS, onzoa_cli_path)) {
         return FALSE;
     }
-    data_separator = swaw_length(identity->data_home);
+    data_separator = onzoa_length(identity->data_home);
     while (data_separator > 0U &&
            identity->data_home[data_separator - 1U] != L'\\' &&
            identity->data_home[data_separator - 1U] != L'/') {
         --data_separator;
     }
     if (data_separator == 0U ||
-        !swaw_equal_segment(identity->data_home, data_separator, L"data")) {
+        !onzoa_equal_segment(identity->data_home, data_separator, L"data")) {
         return FALSE;
     }
-    if (!swaw_copy(
-            identity->harness_root,
-            SWAW_MAX_PATH_UNITS,
+    if (!onzoa_copy(
+            identity->onzoa_root,
+            ONZOA_MAX_PATH_UNITS,
             identity->data_home
         )) {
         return FALSE;
     }
-    identity->harness_root[data_separator - 1U] = L'\0';
-    if (!swaw_copy(
+    identity->onzoa_root[data_separator - 1U] = L'\0';
+    if (!onzoa_copy(
             identity->user_home,
-            SWAW_MAX_PATH_UNITS,
+            ONZOA_MAX_PATH_UNITS,
             identity->data_home
         ) ||
-        !swaw_append(identity->user_home, SWAW_MAX_PATH_UNITS, L"\\") ||
-        !swaw_append(
+        !onzoa_append(identity->user_home, ONZOA_MAX_PATH_UNITS, L"\\") ||
+        !onzoa_append(
             identity->user_home,
-            SWAW_MAX_PATH_UNITS,
+            ONZOA_MAX_PATH_UNITS,
             identity->user_id
         )) {
         return FALSE;
     }
-    swaw_initialize_pipe_name(identity);
+    onzoa_initialize_pipe_name(identity);
     return TRUE;
 }

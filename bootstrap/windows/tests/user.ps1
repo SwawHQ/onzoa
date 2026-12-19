@@ -8,7 +8,7 @@ function Assert-UserCliTest {
     param([bool]$Condition, [string]$Message)
 
     if (-not $Condition) {
-        throw "User CLI executable test failed: $Message"
+        throw "User CLI test failed: $Message"
     }
 }
 
@@ -25,42 +25,42 @@ $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $WindowsRoot '..\..'))
 . (Join-Path $PSScriptRoot 'pe-imports.ps1')
 . (Join-Path $PSScriptRoot 'paths.ps1')
 
-$DataRepo = Resolve-SwawHarnessWindowsTestDataRepo `
+$DataRepo = Resolve-OnzoaWindowsTestDataRepo `
     -DataRepo $DataRepo `
     -RepositoryRoot $RepositoryRoot
-$TestRoot = New-SwawHarnessWindowsTestRunRoot -DataRepo $DataRepo
+$TestRoot = New-OnzoaWindowsTestRunRoot -DataRepo $DataRepo
 try {
-    $SharedContext = New-SwawHarnessWindowsBootstrapContext `
+    $SharedContext = New-OnzoaWindowsBootstrapContext `
         -DataRepo $DataRepo
-    $PlatformContract = Read-SwawHarnessWindowsBootstrapContract `
+    $PlatformContract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $WindowsRoot 'contract.json')
-    $InstallRoot = Get-SwawHarnessToolchainTargetPath `
+    $InstallRoot = Get-OnzoaToolchainTargetPath `
         -Context $SharedContext `
         -Contract $PlatformContract
-    $Toolchain = Get-SwawHarnessValidToolchain `
+    $Toolchain = Get-OnzoaValidToolchain `
         -Context $SharedContext `
         -Contract $PlatformContract `
         -InstallRoot $InstallRoot
     if ($null -eq $Toolchain) {
-        throw 'User CLI executable test requires the Contract toolchain to be installed.'
+        throw 'User CLI test requires the Contract toolchain to be installed.'
     }
-    $Plan = Get-SwawHarnessToolchainEnvironment `
+    $Plan = Get-OnzoaToolchainEnvironment `
         -Context $SharedContext `
         -Contract $PlatformContract `
         -Toolchain $Toolchain
-    $TestContext = New-SwawHarnessWindowsBootstrapContext -DataRepo $TestRoot
-    $CandidateRoot = Invoke-SwawHarnessWindowsUserCliCandidateBuild `
+    $TestContext = New-OnzoaWindowsBootstrapContext -DataRepo $TestRoot
+    $CandidateRoot = Invoke-OnzoaWindowsUserCliCandidateBuild `
         -Context $TestContext `
         -CompilerPath $Plan.CompilerPath `
         -LinkerPath $Plan.LinkerPath `
         -EnvironmentVariables $Plan.EnvironmentVariables `
         -UnsetEnvironmentVariables $Plan.UnsetEnvironmentVariables |
         Select-Object -Last 1
-    $UserCliContract = Read-SwawHarnessWindowsUserCliContract `
+    $UserCliContract = Read-OnzoaWindowsUserCliContract `
         -Path (Join-Path $WindowsRoot 'user\contract.json') `
         -PlatformTargetId $PlatformContract.PlatformTargetId
     $BuildRoot = Join-Path $TestContext.BuildRoot 'user'
-    $Candidate = Read-SwawHarnessBootstrapCandidate `
+    $Candidate = Read-OnzoaBootstrapCandidate `
         -CandidateRoot ([string]$CandidateRoot) `
         -Contract $UserCliContract `
         -BuildRoot $BuildRoot
@@ -71,14 +71,14 @@ try {
             $Artifact.Length -gt 0 -and
             $Artifact.Length -le $UserCliContract.MaximumBytes
         ) `
-        -Message 'User CLI executable build did not produce a valid Candidate'
-    [void](Assert-SwawHarnessNoExternalCrtImports `
+        -Message 'User CLI build did not produce a valid Candidate'
+    [void](Assert-OnzoaNoExternalCrtImports `
         -ArtifactPath $Candidate.ArtifactPath `
         -LinkerPath $Plan.LinkerPath `
         -EnvironmentVariables $Plan.EnvironmentVariables `
         -UnsetEnvironmentVariables $Plan.UnsetEnvironmentVariables)
 
-    $Result = Invoke-SwawHarnessCapturedProcess `
+    $Result = Invoke-OnzoaCapturedProcess `
         -Executable $Candidate.ArtifactPath `
         -Arguments @() `
         -WorkingDirectory (Split-Path $Candidate.ArtifactPath -Parent)
@@ -86,9 +86,9 @@ try {
         -Condition (
             $Result.ExitCode -eq 1 -and
             $Result.Error -ceq
-                '[ERROR] User CLI executable is not installed in DataHome.'
+                '[ERROR] User CLI is not installed in DataHome.'
         ) `
-        -Message 'uninstalled User CLI executable did not fail explicitly'
+        -Message 'uninstalled User CLI did not fail explicitly'
 
     $Implementation = @($UserCliContract.Sources | ForEach-Object {
         [IO.File]::ReadAllText((Join-Path $WindowsRoot "user\$_"))
@@ -107,5 +107,5 @@ try {
     }
 }
 
-Write-Host '[PASS] Windows User CLI executable build' `
+Write-Host '[PASS] Windows User CLI build' `
     -ForegroundColor Green

@@ -2,11 +2,11 @@
 !/data/admin/
 /data/admin/*
 !/data/admin/AGENTS.md
-!/data/admin/map/
-!/data/admin/map/**
-!/data/admin/modules/
-/data/admin/modules/*
-!/data/admin/modules/AGENTS.md
+!/data/admin/trees/
+!/data/admin/trees/**
+!/data/admin/tools/
+/data/admin/tools/*
+!/data/admin/tools/AGENTS.md
 /data.repo/
 /core/target/
 /.agents/skills/gidd

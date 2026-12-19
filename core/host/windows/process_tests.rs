@@ -15,10 +15,10 @@ use windows_sys::Win32::System::Threading::{
 use super::*;
 
 const SYNCHRONIZE_PROCESS: u32 = 0x0010_0000;
-const PROBE_MARKER: &str = "SWAW-HARNESS-MODULE-PROBE ";
+const PROBE_MARKER: &str = "ONZOA-TOOL-PROBE ";
 
 #[test]
-fn module_output_queue_applies_bounded_backpressure() {
+fn tool_output_queue_applies_bounded_backpressure() {
     let (sender, _receiver) = stream_channel();
     for _ in 0..STREAM_QUEUE_CAPACITY {
         assert!(sender.try_send(StreamEvent::Closed).is_ok());
@@ -46,15 +46,15 @@ fn windows_arguments_are_quoted_without_changing_content() {
 }
 
 #[test]
-fn module_process_is_batch_only_and_inherits_only_its_standard_handles() {
+fn tool_process_is_batch_only_and_inherits_only_its_standard_handles() {
     let (unrelated_read, unrelated_write) = child_pipe().unwrap();
     let executable = std::env::current_exe().unwrap();
     let working_directory = executable.parent().unwrap().to_owned();
-    let call = PreparedCall::for_test(
+    let call = PreparedToolCall::for_test(
         executable,
         vec![
             OsString::from("--exact"),
-            OsString::from("windows::process::tests::module_process_probe"),
+            OsString::from("windows::process::tests::tool_process_probe"),
             OsString::from("--ignored"),
             OsString::from("--nocapture"),
         ],
@@ -76,7 +76,7 @@ fn module_process_is_batch_only_and_inherits_only_its_standard_handles() {
             )
         },
         0,
-        "module inherited an unrelated handle"
+        "tool inherited an unrelated handle"
     );
     assert_eq!(
         std::io::Error::last_os_error().raw_os_error(),
@@ -99,7 +99,7 @@ fn module_process_is_batch_only_and_inherits_only_its_standard_handles() {
     });
     let (descendant_id, child_working_directory) = receiver
         .recv_timeout(Duration::from_secs(10))
-        .expect("module probe did not observe stdin EOF or start its descendant");
+        .expect("tool probe did not observe stdin EOF or start its descendant");
     assert_eq!(child_working_directory, working_directory);
     let descendant = unsafe {
         OpenProcess(
@@ -115,22 +115,22 @@ fn module_process_is_batch_only_and_inherits_only_its_standard_handles() {
     assert_eq!(
         unsafe { WaitForSingleObject(descendant.as_raw_handle(), 5000) },
         WAIT_OBJECT_0,
-        "closing the module Job Object did not terminate its descendant"
+        "closing the tool Job Object did not terminate its descendant"
     );
     assert_eq!(
         unsafe { WaitForSingleObject(child.process.as_raw_handle(), 5000) },
         WAIT_OBJECT_0,
-        "closing the module Job Object did not terminate its main process"
+        "closing the tool Job Object did not terminate its main process"
     );
     reader.join().unwrap();
 }
 
 #[test]
-#[ignore = "runs only as the supervised module process probe"]
-fn module_process_probe() {
+#[ignore = "runs only as the supervised tool process probe"]
+fn tool_process_probe() {
     let mut input = Vec::new();
     std::io::stdin().read_to_end(&mut input).unwrap();
-    assert!(input.is_empty(), "module stdin did not produce EOF");
+    assert!(input.is_empty(), "tool stdin did not produce EOF");
 
     let descendant = Command::new("cmd.exe")
         .args(["/d", "/s", "/c", "ping -n 30 127.0.0.1 >nul"])

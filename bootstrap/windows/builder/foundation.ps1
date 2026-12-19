@@ -1,6 +1,6 @@
 ﻿Set-StrictMode -Version 2.0
 
-function Get-SwawHarnessFullPath {
+function Get-OnzoaFullPath {
     param([Parameter(Mandatory = $true)][string]$Path)
 
     if ([string]::IsNullOrWhiteSpace($Path)) {
@@ -17,13 +17,13 @@ function Get-SwawHarnessFullPath {
     return $FullPath
 }
 
-function Assert-SwawHarnessControlledRoot {
+function Assert-OnzoaControlledRoot {
     param(
         [Parameter(Mandatory = $true)][string]$Root,
         [Parameter(Mandatory = $true)][string]$Description
     )
 
-    $FullRoot = Get-SwawHarnessFullPath -Path $Root
+    $FullRoot = Get-OnzoaFullPath -Path $Root
     $Item = Get-Item -LiteralPath $FullRoot -Force -ErrorAction SilentlyContinue
     if ($null -eq $Item) {
         return $FullRoot
@@ -35,17 +35,17 @@ function Assert-SwawHarnessControlledRoot {
     return $FullRoot
 }
 
-function Assert-SwawHarnessPathInsideRoot {
+function Assert-OnzoaPathInsideRoot {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
         [Parameter(Mandatory = $true)][string]$Root,
         [Parameter(Mandatory = $true)][string]$Activity
     )
 
-    $FullRoot = Assert-SwawHarnessControlledRoot `
+    $FullRoot = Assert-OnzoaControlledRoot `
         -Root $Root `
         -Description 'Controlled root'
-    $FullPath = Get-SwawHarnessFullPath -Path $Path
+    $FullPath = Get-OnzoaFullPath -Path $Path
     $Prefix = $FullRoot.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
     if (-not $FullPath.StartsWith(
         $Prefix,
@@ -79,14 +79,14 @@ function Assert-SwawHarnessPathInsideRoot {
     return $FullPath
 }
 
-function Assert-SwawHarnessRegularFile {
+function Assert-OnzoaRegularFile {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
         [Parameter(Mandatory = $true)][string]$Description,
         [long]$MaximumBytes = 536870912
     )
 
-    $FullPath = Get-SwawHarnessFullPath -Path $Path
+    $FullPath = Get-OnzoaFullPath -Path $Path
     $Item = Get-Item -LiteralPath $FullPath -Force -ErrorAction SilentlyContinue
     if ($null -eq $Item -or $Item.PSIsContainer -or
         ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or
@@ -96,7 +96,7 @@ function Assert-SwawHarnessRegularFile {
     return $Item
 }
 
-function Get-SwawHarnessSafeSegment {
+function Get-OnzoaSafeSegment {
     param(
         [Parameter(Mandatory = $true)][string]$Value,
         [Parameter(Mandatory = $true)][string]$Description
@@ -108,7 +108,7 @@ function Get-SwawHarnessSafeSegment {
     return $Value
 }
 
-function Resolve-SwawHarnessChildPath {
+function Resolve-OnzoaChildPath {
     param(
         [Parameter(Mandatory = $true)][string]$Root,
         [Parameter(Mandatory = $true)][string]$RelativePath,
@@ -119,10 +119,10 @@ function Resolve-SwawHarnessChildPath {
         [IO.Path]::IsPathRooted($RelativePath)) {
         throw "Invalid $Description '$RelativePath': expected a relative path."
     }
-    $FullRoot = Get-SwawHarnessFullPath -Path $Root
+    $FullRoot = Get-OnzoaFullPath -Path $Root
     $Prefix = $FullRoot.TrimEnd('\', '/') +
         [IO.Path]::DirectorySeparatorChar
-    $FullPath = Get-SwawHarnessFullPath -Path (
+    $FullPath = Get-OnzoaFullPath -Path (
         Join-Path $FullRoot $RelativePath
     )
     if (-not $FullPath.StartsWith(
@@ -134,7 +134,7 @@ function Resolve-SwawHarnessChildPath {
     return $FullPath
 }
 
-function Assert-SwawHarnessWindowsX64 {
+function Assert-OnzoaWindowsX64 {
     if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
         throw 'Windows Bootstrap can run on Windows only.'
     }
@@ -151,11 +151,11 @@ function Assert-SwawHarnessWindowsX64 {
     }
 }
 
-function Get-SwawHarnessFileSha256 {
+function Get-OnzoaFileSha256 {
     param([Parameter(Mandatory = $true)][string]$Path)
 
     $Stream = [IO.File]::Open(
-        (Get-SwawHarnessFullPath -Path $Path),
+        (Get-OnzoaFullPath -Path $Path),
         [IO.FileMode]::Open,
         [IO.FileAccess]::Read,
         [IO.FileShare]::Read
@@ -171,7 +171,7 @@ function Get-SwawHarnessFileSha256 {
     }
 }
 
-function Get-SwawHarnessTextSha256 {
+function Get-OnzoaTextSha256 {
     param([Parameter(Mandatory = $true)][string]$Value)
 
     $Algorithm = [Security.Cryptography.SHA256]::Create()
@@ -185,7 +185,7 @@ function Get-SwawHarnessTextSha256 {
     }
 }
 
-function ConvertTo-SwawHarnessJsonText {
+function ConvertTo-OnzoaJsonText {
     param([Parameter(Mandatory = $true)]$Value)
 
     $Json = $Value | ConvertTo-Json -Depth 12
@@ -195,20 +195,20 @@ function ConvertTo-SwawHarnessJsonText {
     return "$Json`r`n"
 }
 
-function Read-SwawHarnessJsonFile {
+function Read-OnzoaJsonFile {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
         [Parameter(Mandatory = $true)][string]$Description,
         [long]$MaximumBytes = 1048576
     )
 
-    [void](Assert-SwawHarnessRegularFile `
+    [void](Assert-OnzoaRegularFile `
         -Path $Path `
         -Description $Description `
         -MaximumBytes $MaximumBytes)
     try {
         return [IO.File]::ReadAllText(
-            (Get-SwawHarnessFullPath -Path $Path),
+            (Get-OnzoaFullPath -Path $Path),
             [Text.Encoding]::UTF8
         ) | ConvertFrom-Json
     } catch {
@@ -216,7 +216,7 @@ function Read-SwawHarnessJsonFile {
     }
 }
 
-function Assert-SwawHarnessObjectFields {
+function Assert-OnzoaObjectFields {
     param(
         [Parameter(Mandatory = $true)]$Value,
         [Parameter(Mandatory = $true)][string[]]$Expected,
@@ -239,14 +239,14 @@ function Assert-SwawHarnessObjectFields {
     }
 }
 
-function Write-SwawHarnessTextAtomic {
+function Write-OnzoaTextAtomic {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
         [Parameter(Mandatory = $true)][string]$Content,
         [Parameter(Mandatory = $true)][string]$ControlledRoot
     )
 
-    $Path = Assert-SwawHarnessPathInsideRoot `
+    $Path = Assert-OnzoaPathInsideRoot `
         -Path $Path `
         -Root $ControlledRoot `
         -Activity 'writing an atomic file'
@@ -316,14 +316,14 @@ function Write-SwawHarnessTextAtomic {
     }
 }
 
-function Enter-SwawHarnessFileLock {
+function Enter-OnzoaFileLock {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
         [Parameter(Mandatory = $true)][string]$ControlledRoot,
         [int]$TimeoutSeconds = 120
     )
 
-    $Path = Assert-SwawHarnessPathInsideRoot `
+    $Path = Assert-OnzoaPathInsideRoot `
         -Path $Path `
         -Root $ControlledRoot `
         -Activity 'opening a lock file'

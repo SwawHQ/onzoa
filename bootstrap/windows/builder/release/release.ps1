@@ -2,16 +2,16 @@
 
 . (Join-Path $PSScriptRoot '..\foundation.ps1')
 
-$script:SwawHarnessReleaseSchema = 'swaw.harness.bootstrap-release/v1'
+$script:OnzoaReleaseSchema = 'onzoa.bootstrap-release/v1'
 
-function Get-SwawHarnessReleasePlatformTargetId {
+function Get-OnzoaReleasePlatformTargetId {
     param([Parameter(Mandatory = $true)][object[]]$Contracts)
 
     if ($Contracts.Count -eq 0 -or $Contracts.Count -gt 32) {
         throw 'Bootstrap Release must contain between 1 and 32 products.'
     }
     $PlatformTargetId = [string]$Contracts[0].PlatformTargetId
-    [void](Get-SwawHarnessSafeSegment `
+    [void](Get-OnzoaSafeSegment `
         -Value $PlatformTargetId `
         -Description 'Bootstrap Release platform target ID')
     $Names = [Collections.Generic.HashSet[string]]::new(
@@ -19,7 +19,7 @@ function Get-SwawHarnessReleasePlatformTargetId {
     )
     foreach ($Contract in $Contracts) {
         $Name = [string]$Contract.ProductBinary
-        [void](Get-SwawHarnessSafeSegment `
+        [void](Get-OnzoaSafeSegment `
             -Value $Name `
             -Description 'Bootstrap Release artifact name')
         if ([string]$Contract.PlatformTargetId -cne $PlatformTargetId -or
@@ -31,14 +31,14 @@ function Get-SwawHarnessReleasePlatformTargetId {
     return $PlatformTargetId
 }
 
-function Get-SwawHarnessReleaseId {
+function Get-OnzoaReleaseId {
     param(
         [Parameter(Mandatory = $true)][string]$PlatformTargetId,
         [Parameter(Mandatory = $true)][object[]]$Artifacts
     )
 
     $Lines = [Collections.Generic.List[string]]::new()
-    $Lines.Add($script:SwawHarnessReleaseSchema)
+    $Lines.Add($script:OnzoaReleaseSchema)
     $Lines.Add("target=$PlatformTargetId")
     foreach ($Artifact in $Artifacts) {
         $Length = [long]$Artifact.Length
@@ -52,10 +52,10 @@ function Get-SwawHarnessReleaseId {
         ))")
         $Lines.Add("sha256=$Sha256")
     }
-    return Get-SwawHarnessTextSha256 -Value ([string]::Join("`n", $Lines))
+    return Get-OnzoaTextSha256 -Value ([string]::Join("`n", $Lines))
 }
 
-function Read-SwawHarnessRelease {
+function Read-OnzoaRelease {
     param(
         [Parameter(Mandatory = $true)][string]$ReleaseRoot,
         [Parameter(Mandatory = $true)][string]$ReleaseId,
@@ -63,12 +63,12 @@ function Read-SwawHarnessRelease {
         [Parameter(Mandatory = $true)][string]$ReleasesRoot
     )
 
-    $PlatformTargetId = Get-SwawHarnessReleasePlatformTargetId `
+    $PlatformTargetId = Get-OnzoaReleasePlatformTargetId `
         -Contracts $Contracts
     if ($ReleaseId -cnotmatch '^[a-f0-9]{64}$') {
         throw 'Release ID must be a lowercase SHA-256 digest.'
     }
-    $ReleaseRoot = Assert-SwawHarnessPathInsideRoot `
+    $ReleaseRoot = Assert-OnzoaPathInsideRoot `
         -Path $ReleaseRoot `
         -Root $ReleasesRoot `
         -Activity 'reading a Bootstrap Release'
@@ -101,10 +101,10 @@ function Read-SwawHarnessRelease {
     }
 
     $ManifestPath = Join-Path $ReleaseRoot 'manifest.json'
-    $Manifest = Read-SwawHarnessJsonFile `
+    $Manifest = Read-OnzoaJsonFile `
         -Path $ManifestPath `
         -Description 'Bootstrap Release manifest'
-    Assert-SwawHarnessObjectFields `
+    Assert-OnzoaObjectFields `
         -Value $Manifest `
         -Expected @('schema', 'releaseId', 'platformTargetId', 'artifacts') `
         -Description 'Bootstrap Release manifest'
@@ -117,7 +117,7 @@ function Read-SwawHarnessRelease {
     for ($Index = 0; $Index -lt $Contracts.Count; $Index++) {
         $Contract = $Contracts[$Index]
         $Record = $Records[$Index]
-        Assert-SwawHarnessObjectFields `
+        Assert-OnzoaObjectFields `
             -Value $Record `
             -Expected @('name', 'length', 'sha256') `
             -Description 'Bootstrap Release artifact record'
@@ -125,18 +125,18 @@ function Read-SwawHarnessRelease {
         if ($Name -cne [string]$Contract.ProductBinary) {
             throw "Release artifact order or name is invalid: $ManifestPath"
         }
-        $Path = Resolve-SwawHarnessChildPath `
+        $Path = Resolve-OnzoaChildPath `
             -Root $ReleaseRoot `
             -RelativePath $Name `
             -Description 'Bootstrap Release artifact'
-        $Item = Assert-SwawHarnessRegularFile `
+        $Item = Assert-OnzoaRegularFile `
             -Path $Path `
             -Description 'Bootstrap Release artifact' `
             -MaximumBytes ([long]$Contract.MaximumBytes)
         $Sha256 = ([string]$Record.sha256).Trim().ToLowerInvariant()
         if ([long]$Record.length -ne [long]$Item.Length -or
             $Sha256 -cnotmatch '^[a-f0-9]{64}$' -or
-            (Get-SwawHarnessFileSha256 -Path $Path) -cne $Sha256) {
+            (Get-OnzoaFileSha256 -Path $Path) -cne $Sha256) {
             throw "Release artifact validation failed: $Path"
         }
         $Artifacts.Add([pscustomobject][ordered]@{
@@ -146,12 +146,12 @@ function Read-SwawHarnessRelease {
             Path = $Path
         })
     }
-    if ([string]$Manifest.schema -cne $script:SwawHarnessReleaseSchema -or
+    if ([string]$Manifest.schema -cne $script:OnzoaReleaseSchema -or
         [string]$Manifest.releaseId -cne $ReleaseId -or
         [string]$Manifest.platformTargetId -cne $PlatformTargetId) {
         throw "Release validation failed: $ReleaseRoot"
     }
-    $ComputedId = Get-SwawHarnessReleaseId `
+    $ComputedId = Get-OnzoaReleaseId `
         -PlatformTargetId $PlatformTargetId `
         -Artifacts $Artifacts.ToArray()
     if ($ComputedId -cne $ReleaseId) {

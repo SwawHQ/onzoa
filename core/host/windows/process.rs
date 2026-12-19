@@ -29,24 +29,24 @@ use windows_sys::Win32::System::Threading::{
     STARTUPINFOEXW, TerminateProcess, UpdateProcThreadAttribute, WaitForSingleObject,
 };
 
-use crate::dispatch::PreparedCall;
+use crate::dispatch::PreparedToolCall;
 use crate::wire::{self, KIND_STDERR, KIND_STDOUT};
 
 const STREAM_BUFFER_BYTES: usize = 16 * 1024;
 const STREAM_QUEUE_CAPACITY: usize = 8;
 const CLIENT_POLL_INTERVAL: Duration = Duration::from_millis(25);
 
-pub(super) fn execute(call: &PreparedCall, client: &mut File) -> Result<u32, String> {
+pub(super) fn execute(call: &PreparedToolCall, client: &mut File) -> Result<u32, String> {
     let mut child = ChildProcess::spawn(call)?;
     let (sender, receiver) = stream_channel();
     let stdout = child
         .stdout
         .take()
-        .ok_or_else(|| "Core Host child stdout pipe is absent".to_owned())?;
+        .ok_or_else(|| "Host child stdout pipe is absent".to_owned())?;
     let stderr = child
         .stderr
         .take()
-        .ok_or_else(|| "Core Host child stderr pipe is absent".to_owned())?;
+        .ok_or_else(|| "Host child stderr pipe is absent".to_owned())?;
     let stdout_thread = spawn_reader(stdout, KIND_STDOUT, sender.clone());
     let stderr_thread = spawn_reader(stderr, KIND_STDERR, sender);
 
@@ -56,7 +56,7 @@ pub(super) fn execute(call: &PreparedCall, client: &mut File) -> Result<u32, Str
             Ok(StreamEvent::Data(kind, data)) => {
                 if let Err(error) = wire::write_frame(client, kind, &data) {
                     child.cancel();
-                    return Err(format!("Core Host client disconnected: {error}"));
+                    return Err(format!("Host client disconnected: {error}"));
                 }
             }
             Ok(StreamEvent::Closed) => open_streams -= 1,
@@ -66,14 +66,14 @@ pub(super) fn execute(call: &PreparedCall, client: &mut File) -> Result<u32, Str
             }
             Err(RecvTimeoutError::Disconnected) if open_streams != 0 => {
                 child.cancel();
-                return Err("Core Host output readers stopped unexpectedly".to_owned());
+                return Err("Host output readers stopped unexpectedly".to_owned());
             }
             Err(RecvTimeoutError::Disconnected | RecvTimeoutError::Timeout) => {}
         }
 
         if !client_is_connected(client) {
             child.cancel();
-            return Err("Core Host client disconnected".to_owned());
+            return Err("Host client disconnected".to_owned());
         }
         if let Some(code) = child.exit_code()? {
             child.finish();
@@ -85,10 +85,10 @@ pub(super) fn execute(call: &PreparedCall, client: &mut File) -> Result<u32, Str
 
     stdout_thread
         .join()
-        .map_err(|_| "Core Host stdout reader panicked".to_owned())?;
+        .map_err(|_| "Host stdout reader panicked".to_owned())?;
     stderr_thread
         .join()
-        .map_err(|_| "Core Host stderr reader panicked".to_owned())?;
+        .map_err(|_| "Host stderr reader panicked".to_owned())?;
     Ok(exit_code)
 }
 
@@ -125,7 +125,7 @@ fn spawn_reader(
                 }
                 Err(error) => {
                     let _ = sender.send(StreamEvent::Failed(format!(
-                        "cannot read module output: {error}"
+                        "cannot read tool output: {error}"
                     )));
                     break;
                 }
@@ -155,7 +155,7 @@ struct ChildProcess {
 }
 
 impl ChildProcess {
-    fn spawn(call: &PreparedCall) -> Result<Self, String> {
+    fn spawn(call: &PreparedToolCall) -> Result<Self, String> {
         let (stdout_read, stdout_write) = child_pipe()?;
         let (stderr_read, stderr_write) = child_pipe()?;
         let null_input = inherited_null_input()?;
@@ -192,7 +192,7 @@ impl ChildProcess {
             )
         } == 0
         {
-            return Err(last_error("cannot create module process"));
+            return Err(last_error("cannot create tool process"));
         }
         let process = unsafe { OwnedHandle::from_raw_handle(information.hProcess) };
         let thread = unsafe { OwnedHandle::from_raw_handle(information.hThread) };
@@ -200,13 +200,13 @@ impl ChildProcess {
             unsafe {
                 TerminateProcess(process.as_raw_handle(), 1);
             }
-            return Err(last_error("cannot assign module process to its Job Object"));
+            return Err(last_error("cannot assign tool process to its Job Object"));
         }
         if unsafe { ResumeThread(thread.as_raw_handle()) } == u32::MAX {
             unsafe {
                 TerminateProcess(process.as_raw_handle(), 1);
             }
-            return Err(last_error("cannot resume module process"));
+            return Err(last_error("cannot resume tool process"));
         }
         drop(thread);
         drop(stdout_write);
@@ -228,12 +228,12 @@ impl ChildProcess {
                 let mut exit_code = 0_u32;
                 if unsafe { GetExitCodeProcess(self.process.as_raw_handle(), &mut exit_code) } == 0
                 {
-                    Err(last_error("cannot read module exit code"))
+                    Err(last_error("cannot read tool exit code"))
                 } else {
                     Ok(Some(exit_code))
                 }
             }
-            _ => Err(last_error("cannot wait for module process")),
+            _ => Err(last_error("cannot wait for tool process")),
         }
     }
 
@@ -243,7 +243,7 @@ impl ChildProcess {
 
     fn finish(&mut self) {
         // Closing the completed call's Job Object also terminates descendants
-        // that outlived the module's main process.
+        // that outlived the tool's main process.
         self.job.take();
     }
 }
@@ -260,7 +260,7 @@ impl ProcThreadAttributes {
             InitializeProcThreadAttributeList(null_mut(), 1, 0, &mut required);
         }
         if required == 0 {
-            return Err(last_error("cannot size the module process attribute list"));
+            return Err(last_error("cannot size the tool process attribute list"));
         }
         let words = required.div_ceil(size_of::<usize>());
         let mut result = Self {
@@ -269,7 +269,7 @@ impl ProcThreadAttributes {
         };
         if unsafe { InitializeProcThreadAttributeList(result.as_ptr(), 1, 0, &mut required) } == 0 {
             return Err(last_error(
-                "cannot initialize the module process attribute list",
+                "cannot initialize the tool process attribute list",
             ));
         }
         result.initialized = true;
@@ -286,7 +286,7 @@ impl ProcThreadAttributes {
         } == 0
         {
             return Err(last_error(
-                "cannot restrict the module process inherited handles",
+                "cannot restrict the tool process inherited handles",
             ));
         }
         Ok(result)
@@ -316,7 +316,7 @@ fn child_pipe() -> Result<(OwnedHandle, OwnedHandle), String> {
     let mut read: HANDLE = null_mut();
     let mut write: HANDLE = null_mut();
     if unsafe { CreatePipe(&mut read, &mut write, &attributes, 0) } == 0 {
-        return Err(last_error("cannot create module output pipe"));
+        return Err(last_error("cannot create tool output pipe"));
     }
     let read = unsafe { OwnedHandle::from_raw_handle(read) };
     let write = unsafe { OwnedHandle::from_raw_handle(write) };
@@ -328,7 +328,7 @@ fn child_pipe() -> Result<(OwnedHandle, OwnedHandle), String> {
         )
     } == 0
     {
-        return Err(last_error("cannot make module output reader private"));
+        return Err(last_error("cannot make tool output reader private"));
     }
     Ok((read, write))
 }
@@ -352,7 +352,7 @@ fn inherited_null_input() -> Result<OwnedHandle, String> {
         )
     };
     if handle == INVALID_HANDLE_VALUE {
-        Err(last_error("cannot open the module null stdin"))
+        Err(last_error("cannot open the tool null stdin"))
     } else {
         Ok(unsafe { OwnedHandle::from_raw_handle(handle) })
     }
@@ -361,7 +361,7 @@ fn inherited_null_input() -> Result<OwnedHandle, String> {
 fn create_kill_on_close_job() -> Result<OwnedHandle, String> {
     let handle = unsafe { CreateJobObjectW(null(), null()) };
     if handle.is_null() {
-        return Err(last_error("cannot create module Job Object"));
+        return Err(last_error("cannot create tool Job Object"));
     }
     let job = unsafe { OwnedHandle::from_raw_handle(handle) };
     let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
@@ -375,12 +375,12 @@ fn create_kill_on_close_job() -> Result<OwnedHandle, String> {
         )
     } == 0
     {
-        return Err(last_error("cannot configure module Job Object"));
+        return Err(last_error("cannot configure tool Job Object"));
     }
     Ok(job)
 }
 
-fn command_line(call: &PreparedCall) -> Result<Vec<u16>, String> {
+fn command_line(call: &PreparedToolCall) -> Result<Vec<u16>, String> {
     let mut result = quote_argument(call.executable().as_os_str())?;
     for argument in call.arguments() {
         result.push(b' ' as u16);
@@ -393,7 +393,7 @@ fn command_line(call: &PreparedCall) -> Result<Vec<u16>, String> {
 fn quote_argument(value: &OsStr) -> Result<Vec<u16>, String> {
     let units: Vec<_> = value.encode_wide().collect();
     if units.contains(&0) {
-        return Err("module argument contains NUL".to_owned());
+        return Err("tool argument contains NUL".to_owned());
     }
     if !units.is_empty()
         && units
@@ -426,7 +426,7 @@ fn quote_argument(value: &OsStr) -> Result<Vec<u16>, String> {
 fn wide_null(value: &OsStr) -> Result<Vec<u16>, String> {
     let mut result: Vec<_> = value.encode_wide().collect();
     if result.contains(&0) {
-        return Err("module path contains NUL".to_owned());
+        return Err("tool path contains NUL".to_owned());
     }
     result.push(0);
     Ok(result)

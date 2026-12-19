@@ -3,7 +3,7 @@ mod node;
 
 use std::fs::File;
 
-use swaw_harness_core_protocol::{SkillInvocationTarget, SkillNodeMethod};
+use onzoa_protocol::{SkillInvocationTarget, InvocationMethod};
 
 use super::identity::HostIdentity;
 
@@ -14,10 +14,10 @@ pub(super) fn invoke(
     arguments: impl IntoIterator<Item = Vec<u16>>,
 ) -> Result<(), String> {
     match target.method() {
-        SkillNodeMethod::Node => node::invoke(pipe, identity, target, arguments),
-        SkillNodeMethod::Help => help::invoke(pipe, identity, target, arguments),
+        InvocationMethod::Node => node::invoke(pipe, identity, target, arguments),
+        InvocationMethod::Help => help::invoke(pipe, identity, target, arguments),
         method => Err(format!(
-            "Core Host node method '/.{}' is not implemented",
+            "Host invocation method '/.{}' is not implemented",
             method.name()
         )),
     }

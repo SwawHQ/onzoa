@@ -1,17 +1,17 @@
 ﻿Set-StrictMode -Version 2.0
 
 . (Join-Path $PSScriptRoot 'release.ps1')
-. (Join-Path $PSScriptRoot 'selector.ps1')
+. (Join-Path $PSScriptRoot 'pointer.ps1')
 . (Join-Path $PSScriptRoot '..\filesystem.ps1')
 
-function Publish-SwawHarnessBootstrapRelease {
+function Publish-OnzoaBootstrapRelease {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
         [Parameter(Mandatory = $true)][object[]]$Contracts,
         [Parameter(Mandatory = $true)][object[]]$Candidates
     )
 
-    $PlatformTargetId = Get-SwawHarnessReleasePlatformTargetId `
+    $PlatformTargetId = Get-OnzoaReleasePlatformTargetId `
         -Contracts $Contracts
     $StageNamePrefix = ".publish-$PlatformTargetId-"
     $StageNamePattern = (
@@ -21,7 +21,7 @@ function Publish-SwawHarnessBootstrapRelease {
     if ($Candidates.Count -ne $Contracts.Count) {
         throw 'Bootstrap Release requires one Candidate for every product.'
     }
-    $ReleasesRoot = Assert-SwawHarnessPathInsideRoot `
+    $ReleasesRoot = Assert-OnzoaPathInsideRoot `
         -Path ([string]$Context.BootstrapReleaseRoot) `
         -Root $Context.DataRepo `
         -Activity 'using the Bootstrap Release store'
@@ -39,16 +39,16 @@ function Publish-SwawHarnessBootstrapRelease {
             $Sha256 -cnotmatch '^[a-f0-9]{64}$') {
             throw 'Candidate does not satisfy its Bootstrap Release contract.'
         }
-        $CandidatePath = Assert-SwawHarnessPathInsideRoot `
+        $CandidatePath = Assert-OnzoaPathInsideRoot `
             -Path ([string]$Candidate.ArtifactPath) `
             -Root $Context.BuildRoot `
             -Activity 'reading a Bootstrap Release candidate artifact'
-        $Item = Assert-SwawHarnessRegularFile `
+        $Item = Assert-OnzoaRegularFile `
             -Path $CandidatePath `
             -Description 'Bootstrap Release candidate artifact' `
             -MaximumBytes ([long]$Contract.MaximumBytes)
         if ([long]$Item.Length -ne $Length -or
-            (Get-SwawHarnessFileSha256 -Path $CandidatePath) -cne $Sha256) {
+            (Get-OnzoaFileSha256 -Path $CandidatePath) -cne $Sha256) {
             throw 'Candidate does not satisfy its Bootstrap Release contract.'
         }
         $Artifacts.Add([pscustomobject][ordered]@{
@@ -59,10 +59,10 @@ function Publish-SwawHarnessBootstrapRelease {
         })
     }
 
-    $ReleaseId = Get-SwawHarnessReleaseId `
+    $ReleaseId = Get-OnzoaReleaseId `
         -PlatformTargetId $PlatformTargetId `
         -Artifacts $Artifacts.ToArray()
-    $Lock = Enter-SwawHarnessFileLock `
+    $Lock = Enter-OnzoaFileLock `
         -Path (Join-Path $Context.LockRoot (
             "publish-bootstrap-$PlatformTargetId.lock"
         )) `
@@ -70,12 +70,12 @@ function Publish-SwawHarnessBootstrapRelease {
         -TimeoutSeconds 1800
     try {
         [void][IO.Directory]::CreateDirectory($ReleasesRoot)
-        [void](Assert-SwawHarnessControlledRoot `
+        [void](Assert-OnzoaControlledRoot `
             -Root $ReleasesRoot `
             -Description 'Bootstrap Release store')
         foreach ($WorkItem in Get-ChildItem -LiteralPath $ReleasesRoot -Force) {
             if ([string]$WorkItem.Name -cmatch $StageNamePattern) {
-                Remove-SwawHarnessControlledPathWithRetry `
+                Remove-OnzoaControlledPathWithRetry `
                     -Path ([string]$WorkItem.FullName) `
                     -ControlledRoot $ReleasesRoot `
                     -Activity 'cleaning interrupted Bootstrap Release publication'
@@ -84,9 +84,9 @@ function Publish-SwawHarnessBootstrapRelease {
 
         $ReleaseRoot = Join-Path $ReleasesRoot $ReleaseId
         $Release = $null
-        if (Test-SwawHarnessPathExists -Path $ReleaseRoot) {
+        if (Test-OnzoaPathExists -Path $ReleaseRoot) {
             try {
-                $Release = Read-SwawHarnessRelease `
+                $Release = Read-OnzoaRelease `
                     -ReleaseRoot $ReleaseRoot `
                     -ReleaseId $ReleaseId `
                     -Contracts $Contracts `
@@ -104,17 +104,17 @@ function Publish-SwawHarnessBootstrapRelease {
             try {
                 $ManifestArtifacts = [Collections.Generic.List[object]]::new()
                 foreach ($Artifact in $Artifacts) {
-                    $Destination = Resolve-SwawHarnessChildPath `
+                    $Destination = Resolve-OnzoaChildPath `
                         -Root $StageRoot `
                         -RelativePath ([string]$Artifact.Name) `
                         -Description 'staged Bootstrap Release artifact'
                     [IO.File]::Copy([string]$Artifact.Path, $Destination, $false)
-                    $StagedItem = Assert-SwawHarnessRegularFile `
+                    $StagedItem = Assert-OnzoaRegularFile `
                         -Path $Destination `
                         -Description 'staged Bootstrap Release artifact' `
                         -MaximumBytes ([long]$Artifact.Length)
                     if ([long]$StagedItem.Length -ne [long]$Artifact.Length -or
-                        (Get-SwawHarnessFileSha256 -Path $Destination) -cne
+                        (Get-OnzoaFileSha256 -Path $Destination) -cne
                             [string]$Artifact.Sha256) {
                         throw "Staged Release artifact is corrupt: $Destination"
                     }
@@ -125,31 +125,31 @@ function Publish-SwawHarnessBootstrapRelease {
                     })
                 }
                 $Manifest = [ordered]@{
-                    schema = $script:SwawHarnessReleaseSchema
+                    schema = $script:OnzoaReleaseSchema
                     releaseId = $ReleaseId
                     platformTargetId = $PlatformTargetId
                     artifacts = $ManifestArtifacts.ToArray()
                 }
                 [IO.File]::WriteAllText(
                     (Join-Path $StageRoot 'manifest.json'),
-                    (ConvertTo-SwawHarnessJsonText -Value $Manifest),
+                    (ConvertTo-OnzoaJsonText -Value $Manifest),
                     [Text.UTF8Encoding]::new($false)
                 )
-                [void](Read-SwawHarnessRelease `
+                [void](Read-OnzoaRelease `
                     -ReleaseRoot $StageRoot `
                     -ReleaseId $ReleaseId `
                     -Contracts $Contracts `
                     -ReleasesRoot $ReleasesRoot)
-                if (Test-SwawHarnessPathExists -Path $ReleaseRoot) {
-                    Remove-SwawHarnessControlledPathWithRetry `
+                if (Test-OnzoaPathExists -Path $ReleaseRoot) {
+                    Remove-OnzoaControlledPathWithRetry `
                         -Path $ReleaseRoot `
                         -ControlledRoot $ReleasesRoot `
                         -Activity 'removing a corrupt Bootstrap Release'
                 }
                 [IO.Directory]::Move($StageRoot, $ReleaseRoot)
             } finally {
-                if (Test-SwawHarnessPathExists -Path $StageParent) {
-                    Remove-SwawHarnessControlledPathWithRetry `
+                if (Test-OnzoaPathExists -Path $StageParent) {
+                    Remove-OnzoaControlledPathWithRetry `
                         -Path $StageParent `
                         -ControlledRoot $ReleasesRoot `
                         -Activity 'cleaning Bootstrap Release publication work'
@@ -157,26 +157,26 @@ function Publish-SwawHarnessBootstrapRelease {
             }
         }
 
-        $Release = Read-SwawHarnessRelease `
+        $Release = Read-OnzoaRelease `
             -ReleaseRoot $ReleaseRoot `
             -ReleaseId $ReleaseId `
             -Contracts $Contracts `
             -ReleasesRoot $ReleasesRoot
-        $SelectorPath = Join-Path $ReleasesRoot "current.$PlatformTargetId"
-        $SelectorItem = Get-Item `
-            -LiteralPath $SelectorPath `
+        $ReleasePointerPath = Join-Path $ReleasesRoot "current.$PlatformTargetId"
+        $ReleasePointerItem = Get-Item `
+            -LiteralPath $ReleasePointerPath `
             -Force `
             -ErrorAction SilentlyContinue
-        if ($null -ne $SelectorItem -and
-            ($SelectorItem.PSIsContainer -or
-                ($SelectorItem.Attributes -band
+        if ($null -ne $ReleasePointerItem -and
+            ($ReleasePointerItem.PSIsContainer -or
+                ($ReleasePointerItem.Attributes -band
                     [IO.FileAttributes]::ReparsePoint) -ne 0)) {
-            Remove-SwawHarnessControlledPathWithRetry `
-                -Path $SelectorPath `
+            Remove-OnzoaControlledPathWithRetry `
+                -Path $ReleasePointerPath `
                 -ControlledRoot $ReleasesRoot `
-                -Activity 'removing an unsafe Bootstrap Release selector'
+                -Activity 'removing an unsafe Bootstrap Release pointer'
         }
-        $SelectorPath = Publish-SwawHarnessReleaseSelector `
+        $ReleasePointerPath = Publish-OnzoaReleasePointer `
             -ReleasesRoot $ReleasesRoot `
             -PlatformTargetId $PlatformTargetId `
             -ReleaseId $ReleaseId
@@ -188,7 +188,7 @@ function Publish-SwawHarnessBootstrapRelease {
             Root = $Release.Root
             ManifestPath = $Release.ManifestPath
             Artifacts = $Release.Artifacts
-            SelectorPath = $SelectorPath
+            ReleasePointerPath = $ReleasePointerPath
         }
     } finally {
         $Lock.Dispose()

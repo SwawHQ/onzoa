@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use crate::BaseResourceSpace;
 
-pub const USER_HOME_ENVIRONMENT_VARIABLE: &str = "SWAW_HARNESS_USER_HOME";
+pub const USER_HOME_ENVIRONMENT_VARIABLE: &str = "ONZOA_USER_HOME";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct InvocationContext {
@@ -51,7 +51,7 @@ mod tests {
 
     #[test]
     fn export_root_is_below_the_user_home() {
-        let user_home = std::env::temp_dir().join("swaw-harness-protocol-user-home");
+        let user_home = std::env::temp_dir().join("onzoa-protocol-user-home");
         let context = InvocationContext::from_user_home(&user_home).unwrap();
 
         assert_eq!(context.user_home(), user_home);

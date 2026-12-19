@@ -14,7 +14,7 @@ function Assert-MainTest {
 
 $WindowsRoot = Split-Path -Path $PSScriptRoot -Parent
 . (Join-Path $WindowsRoot 'builder\contract.ps1')
-. (Join-Path $WindowsRoot 'core\contract.ps1')
+. (Join-Path $WindowsRoot 'tools\contract.ps1')
 . (Join-Path $WindowsRoot 'host\contract.ps1')
 if ([string]::IsNullOrWhiteSpace($DataRepo)) {
     $DataRepo = [IO.Path]::GetFullPath((
@@ -26,28 +26,28 @@ Assert-MainTest `
     -Condition ($FirstResults.Count -eq 1) `
     -Message 'first invocation did not return exactly one Bootstrap Release'
 $First = $FirstResults[0]
-$PlatformContract = Read-SwawHarnessWindowsBootstrapContract `
+$PlatformContract = Read-OnzoaWindowsBootstrapContract `
     -Path (Join-Path $WindowsRoot 'contract.json')
-$CoreContracts = @(Read-SwawHarnessWindowsCoreContracts `
-    -Path (Join-Path $WindowsRoot 'core\contract.json') `
+$BuiltInToolContracts = @(Read-OnzoaWindowsToolContracts `
+    -Path (Join-Path $WindowsRoot 'tools\contract.json') `
     -PlatformTargetId $PlatformContract.PlatformTargetId)
-$HostContract = Read-SwawHarnessWindowsCoreHostContract `
+$HostContract = Read-OnzoaWindowsHostContract `
     -Path (Join-Path $WindowsRoot 'host\contract.json') `
     -PlatformTargetId $PlatformContract.PlatformTargetId
-$ModuleContracts = @($CoreContracts; $HostContract)
-$HarnessRoot = Split-Path -Path $DataRepo -Parent
-$ModuleManifestPaths = @($ModuleContracts | ForEach-Object {
+$ToolContracts = @($BuiltInToolContracts; $HostContract)
+$OnzoaRoot = Split-Path -Path $DataRepo -Parent
+$ToolManifestPaths = @($ToolContracts | ForEach-Object {
     Join-Path `
-        (Join-Path $HarnessRoot 'data\admin\modules') `
-        ($_.ModuleId.Replace('/', '\') + "\" + $_.PlatformTargetId +
-            "\" + $_.ModuleVersion + '\swaw-harness.module.json')
+        (Join-Path $OnzoaRoot 'data\admin\tools') `
+        ($_.ToolId.Replace('/', '\') + "\" + $_.PlatformTargetId +
+            "\" + $_.ToolVersion + '\onzoa.tool.json')
 })
-$HostVersionPointer = Join-Path $HarnessRoot (
+$HostVersionPointer = Join-Path $OnzoaRoot (
     'data\admin\host\current.' + $PlatformContract.PlatformTargetId
 )
-$AdminUserCli = Join-Path $HarnessRoot 'data\admin.exe'
+$AdminUserCli = Join-Path $OnzoaRoot 'data\admin.exe'
 $FirstCandidateMembers = @(
-    foreach ($Product in @('core', 'host', 'user')) {
+    foreach ($Product in @('tools', 'host', 'user')) {
         $CandidatesRoot = Join-Path `
             $DataRepo `
             "windows.build\$Product\candidates"
@@ -71,18 +71,18 @@ Assert-MainTest `
         [IO.File]::ReadAllText(
             $HostVersionPointer,
             [Text.Encoding]::UTF8
-        ).TrimEnd("`r", "`n") -ceq $HostContract.ModuleVersion -and
+        ).TrimEnd("`r", "`n") -ceq $HostContract.ToolVersion -and
         [IO.Directory]::Exists((Join-Path `
-            $HarnessRoot `
-            'data\admin\map\core')) -and
-        @($ModuleManifestPaths | Where-Object {
+            $OnzoaRoot `
+            'data\admin\trees\core')) -and
+        @($ToolManifestPaths | Where-Object {
             [IO.File]::Exists($_)
-        }).Count -eq $ModuleContracts.Count -and
+        }).Count -eq $ToolContracts.Count -and
         -not [IO.File]::Exists((Join-Path `
-            $HarnessRoot `
+            $OnzoaRoot `
             'data\admin\user.json')) -and
         -not [IO.Directory]::Exists((Join-Path `
-            $HarnessRoot `
+            $OnzoaRoot `
             'data\admin\runtime')) -and
         $FirstCandidateMembers.Count -eq 0
     ) `
@@ -106,7 +106,7 @@ Assert-MainTest `
     -Message 'second invocation did not return exactly one Bootstrap Release'
 $Second = $SecondResults[0]
 $SecondCandidateMembers = @(
-    foreach ($Product in @('core', 'host', 'user')) {
+    foreach ($Product in @('tools', 'host', 'user')) {
         $CandidatesRoot = Join-Path `
             $DataRepo `
             "windows.build\$Product\candidates"

@@ -75,7 +75,7 @@ mod tests {
         let error = resolve_exact_child_matches(
             parent,
             "user.json",
-            "Harness User record",
+            "Onzoa User record",
             vec![
                 ("user.json".to_owned(), parent.join("user.json")),
                 ("User.json".to_owned(), parent.join("User.json")),
@@ -84,7 +84,7 @@ mod tests {
         .unwrap_err();
 
         assert!(
-            error.contains("ambiguous case-insensitive Harness User record names"),
+            error.contains("ambiguous case-insensitive Onzoa User record names"),
             "{error}"
         );
     }

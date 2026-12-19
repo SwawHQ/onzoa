@@ -1,13 +1,13 @@
 #include "user.h"
 
-static WCHAR swaw_host_version_path[SWAW_MAX_PATH_UNITS];
-static WCHAR swaw_host_path[SWAW_MAX_PATH_UNITS];
-static WCHAR swaw_host_directory[SWAW_MAX_PATH_UNITS];
-static WCHAR swaw_host_command_line[64];
-static STARTUPINFOW swaw_host_startup;
-static PROCESS_INFORMATION swaw_host_process;
+static WCHAR onzoa_host_version_path[ONZOA_MAX_PATH_UNITS];
+static WCHAR onzoa_host_path[ONZOA_MAX_PATH_UNITS];
+static WCHAR onzoa_host_directory[ONZOA_MAX_PATH_UNITS];
+static WCHAR onzoa_host_command_line[64];
+static STARTUPINFOW onzoa_host_startup;
+static PROCESS_INFORMATION onzoa_host_process;
 
-static DWORD swaw_length(const WCHAR *value)
+static DWORD onzoa_length(const WCHAR *value)
 {
     DWORD length = 0;
     while (value[length] != L'\0') {
@@ -16,7 +16,7 @@ static DWORD swaw_length(const WCHAR *value)
     return length;
 }
 
-static BOOL swaw_copy(WCHAR *destination, DWORD capacity, const WCHAR *source)
+static BOOL onzoa_copy(WCHAR *destination, DWORD capacity, const WCHAR *source)
 {
     DWORD index = 0;
     while (source[index] != L'\0') {
@@ -30,9 +30,9 @@ static BOOL swaw_copy(WCHAR *destination, DWORD capacity, const WCHAR *source)
     return TRUE;
 }
 
-static BOOL swaw_append(WCHAR *destination, DWORD capacity, const WCHAR *suffix)
+static BOOL onzoa_append(WCHAR *destination, DWORD capacity, const WCHAR *suffix)
 {
-    DWORD position = swaw_length(destination);
+    DWORD position = onzoa_length(destination);
     DWORD index = 0;
     while (suffix[index] != L'\0') {
         if (position + 1U >= capacity) {
@@ -44,7 +44,7 @@ static BOOL swaw_append(WCHAR *destination, DWORD capacity, const WCHAR *suffix)
     return TRUE;
 }
 
-static BOOL swaw_is_exact_version(const BYTE *encoded, DWORD length)
+static BOOL onzoa_is_exact_version(const BYTE *encoded, DWORD length)
 {
     DWORD component_start = 0U;
     DWORD dots = 0U;
@@ -75,8 +75,8 @@ static BOOL swaw_is_exact_version(const BYTE *encoded, DWORD length)
     return FALSE;
 }
 
-static BOOL swaw_read_host_version(
-    const SwawUserIdentity *identity,
+static BOOL onzoa_read_host_version(
+    const OnzoaUserIdentity *identity,
     WCHAR version[128]
 )
 {
@@ -89,25 +89,25 @@ static BOOL swaw_read_host_version(
     DWORD extra_count = 0U;
     HANDLE pointer;
 
-    if (!swaw_copy(
-            swaw_host_version_path,
-            SWAW_MAX_PATH_UNITS,
+    if (!onzoa_copy(
+            onzoa_host_version_path,
+            ONZOA_MAX_PATH_UNITS,
             identity->user_home
         ) ||
-        !swaw_append(
-            swaw_host_version_path,
-            SWAW_MAX_PATH_UNITS,
+        !onzoa_append(
+            onzoa_host_version_path,
+            ONZOA_MAX_PATH_UNITS,
             L"\\host\\current.x86_64-pc-windows-msvc"
         )) {
         return FALSE;
     }
-    attributes = GetFileAttributesW(swaw_host_version_path);
+    attributes = GetFileAttributesW(onzoa_host_version_path);
     if (attributes == INVALID_FILE_ATTRIBUTES ||
         (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) != 0U) {
         return FALSE;
     }
     pointer = CreateFileW(
-        swaw_host_version_path,
+        onzoa_host_version_path,
         GENERIC_READ,
         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
         NULL,
@@ -134,7 +134,7 @@ static BOOL swaw_read_host_version(
     if (length > 0U && encoded[length - 1U] == (BYTE)'\r') {
         --length;
     }
-    if (!swaw_is_exact_version(encoded, length)) {
+    if (!onzoa_is_exact_version(encoded, length)) {
         SetLastError(ERROR_INVALID_DATA);
         return FALSE;
     }
@@ -145,75 +145,75 @@ static BOOL swaw_read_host_version(
     return TRUE;
 }
 
-static BOOL swaw_start_host(const SwawUserIdentity *identity)
+static BOOL onzoa_start_host(const OnzoaUserIdentity *identity)
 {
     WCHAR version[128];
     DWORD attributes;
 
-    if (!swaw_read_host_version(identity, version) ||
-        !swaw_copy(
-            swaw_host_directory,
-            SWAW_MAX_PATH_UNITS,
+    if (!onzoa_read_host_version(identity, version) ||
+        !onzoa_copy(
+            onzoa_host_directory,
+            ONZOA_MAX_PATH_UNITS,
             identity->data_home
         ) ||
-        !swaw_append(
-            swaw_host_directory,
-            SWAW_MAX_PATH_UNITS,
-            L"\\admin\\modules\\swaw\\core\\host\\"
+        !onzoa_append(
+            onzoa_host_directory,
+            ONZOA_MAX_PATH_UNITS,
+            L"\\admin\\tools\\onzoa\\core\\host\\"
             L"x86_64-pc-windows-msvc\\"
         ) ||
-        !swaw_append(swaw_host_directory, SWAW_MAX_PATH_UNITS, version) ||
-        !swaw_copy(swaw_host_path, SWAW_MAX_PATH_UNITS, swaw_host_directory) ||
-        !swaw_append(
-            swaw_host_path,
-            SWAW_MAX_PATH_UNITS,
-            L"\\swaw-harness-core.exe"
+        !onzoa_append(onzoa_host_directory, ONZOA_MAX_PATH_UNITS, version) ||
+        !onzoa_copy(onzoa_host_path, ONZOA_MAX_PATH_UNITS, onzoa_host_directory) ||
+        !onzoa_append(
+            onzoa_host_path,
+            ONZOA_MAX_PATH_UNITS,
+            L"\\onzoa-host.exe"
         ) ||
-        !swaw_copy(
-            swaw_host_command_line,
-            (DWORD)(sizeof(swaw_host_command_line) / sizeof(WCHAR)),
-            L"swaw-harness-core.exe "
+        !onzoa_copy(
+            onzoa_host_command_line,
+            (DWORD)(sizeof(onzoa_host_command_line) / sizeof(WCHAR)),
+            L"onzoa-host.exe "
         ) ||
-        !swaw_append(
-            swaw_host_command_line,
-            (DWORD)(sizeof(swaw_host_command_line) / sizeof(WCHAR)),
+        !onzoa_append(
+            onzoa_host_command_line,
+            (DWORD)(sizeof(onzoa_host_command_line) / sizeof(WCHAR)),
             identity->user_id
         )) {
         SetLastError(ERROR_BUFFER_OVERFLOW);
         return FALSE;
     }
-    attributes = GetFileAttributesW(swaw_host_directory);
+    attributes = GetFileAttributesW(onzoa_host_directory);
     if (attributes == INVALID_FILE_ATTRIBUTES ||
         (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0U ||
         (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0U) {
         return FALSE;
     }
-    attributes = GetFileAttributesW(swaw_host_path);
+    attributes = GetFileAttributesW(onzoa_host_path);
     if (attributes == INVALID_FILE_ATTRIBUTES ||
         (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) != 0U) {
         return FALSE;
     }
-    swaw_host_startup.cb = (DWORD)sizeof(swaw_host_startup);
+    onzoa_host_startup.cb = (DWORD)sizeof(onzoa_host_startup);
     if (!CreateProcessW(
-            swaw_host_path,
-            swaw_host_command_line,
+            onzoa_host_path,
+            onzoa_host_command_line,
             NULL,
             NULL,
             FALSE,
             CREATE_NO_WINDOW,
             NULL,
-            swaw_host_directory,
-            &swaw_host_startup,
-            &swaw_host_process
+            onzoa_host_directory,
+            &onzoa_host_startup,
+            &onzoa_host_process
         )) {
         return FALSE;
     }
-    CloseHandle(swaw_host_process.hThread);
-    CloseHandle(swaw_host_process.hProcess);
+    CloseHandle(onzoa_host_process.hThread);
+    CloseHandle(onzoa_host_process.hProcess);
     return TRUE;
 }
 
-HANDLE swaw_connect(const SwawUserIdentity *identity)
+HANDLE onzoa_connect(const OnzoaUserIdentity *identity)
 {
     ULONGLONG deadline;
     DWORD error;
@@ -231,7 +231,7 @@ HANDLE swaw_connect(const SwawUserIdentity *identity)
     }
     error = GetLastError();
     if (error == ERROR_FILE_NOT_FOUND) {
-        if (!swaw_start_host(identity)) {
+        if (!onzoa_start_host(identity)) {
             return INVALID_HANDLE_VALUE;
         }
     } else if (error != ERROR_PIPE_BUSY) {

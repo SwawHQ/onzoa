@@ -3,7 +3,7 @@
 . (Join-Path $PSScriptRoot '..\..\builder\process.ps1')
 . (Join-Path $PSScriptRoot 'definition.ps1')
 
-function Get-SwawHarnessRustProcessEnvironment {
+function Get-OnzoaRustProcessEnvironment {
     param([Parameter(Mandatory = $true)][string]$RustRoot)
 
     return [ordered]@{
@@ -13,7 +13,7 @@ function Get-SwawHarnessRustProcessEnvironment {
     }
 }
 
-function Invoke-SwawHarnessRustupInstaller {
+function Invoke-OnzoaRustupInstaller {
     param(
         [Parameter(Mandatory = $true)][object]$Contract,
         [Parameter(Mandatory = $true)][string]$InstallerPath,
@@ -31,9 +31,9 @@ function Invoke-SwawHarnessRustupInstaller {
             throw "Rust staging root is not clean: $Unexpected"
         }
     }
-    $Environment = Get-SwawHarnessRustProcessEnvironment -RustRoot $RustRoot
+    $Environment = Get-OnzoaRustProcessEnvironment -RustRoot $RustRoot
     $Environment['RUSTUP_INIT_SKIP_EXISTENCE_CHECKS'] = 'yes'
-    $Result = Invoke-SwawHarnessCapturedProcess `
+    $Result = Invoke-OnzoaCapturedProcess `
         -Executable $InstallerPath `
         -Arguments @(
             '-y',
@@ -45,7 +45,7 @@ function Invoke-SwawHarnessRustupInstaller {
         -WorkingDirectory $RustRoot `
         -EnvironmentVariables $Environment `
         -UnsetEnvironmentVariables (
-            Get-SwawHarnessRustAmbientOverrideNames
+            Get-OnzoaRustAmbientOverrideNames
         ) `
         -TimeoutSeconds 1800
     if ($Result.ExitCode -ne 0) {
@@ -56,7 +56,7 @@ function Invoke-SwawHarnessRustupInstaller {
     }
 }
 
-function Get-SwawHarnessRustProbe {
+function Get-OnzoaRustProbe {
     param(
         [Parameter(Mandatory = $true)][object]$Contract,
         [Parameter(Mandatory = $true)][string]$RustRoot
@@ -64,22 +64,22 @@ function Get-SwawHarnessRustProbe {
 
     $Rustup = Join-Path $RustRoot 'c\bin\rustup.exe'
     [void](Get-Item -LiteralPath $Rustup -Force -ErrorAction Stop)
-    $Environment = Get-SwawHarnessRustProcessEnvironment -RustRoot $RustRoot
-    $Unset = Get-SwawHarnessRustAmbientOverrideNames
-    $ToolchainName = Get-SwawHarnessRustToolchainName -Contract $Contract
-    $RustupResult = Invoke-SwawHarnessCapturedProcess `
+    $Environment = Get-OnzoaRustProcessEnvironment -RustRoot $RustRoot
+    $Unset = Get-OnzoaRustAmbientOverrideNames
+    $ToolchainName = Get-OnzoaRustToolchainName -Contract $Contract
+    $RustupResult = Invoke-OnzoaCapturedProcess `
         -Executable $Rustup `
         -Arguments @('--version') `
         -WorkingDirectory $RustRoot `
         -EnvironmentVariables $Environment `
         -UnsetEnvironmentVariables $Unset
-    $RustcResult = Invoke-SwawHarnessCapturedProcess `
+    $RustcResult = Invoke-OnzoaCapturedProcess `
         -Executable $Rustup `
         -Arguments @('run', $ToolchainName, 'rustc', '-Vv') `
         -WorkingDirectory $RustRoot `
         -EnvironmentVariables $Environment `
         -UnsetEnvironmentVariables $Unset
-    $CargoResult = Invoke-SwawHarnessCapturedProcess `
+    $CargoResult = Invoke-OnzoaCapturedProcess `
         -Executable $Rustup `
         -Arguments @('run', $ToolchainName, 'cargo', '--version') `
         -WorkingDirectory $RustRoot `

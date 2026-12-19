@@ -19,7 +19,7 @@ $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $WindowsRoot '..\..'))
 . (Join-Path $WindowsRoot 'toolchain\lifecycle.ps1')
 . (Join-Path $PSScriptRoot 'paths.ps1')
 
-$DataRepo = Resolve-SwawHarnessWindowsTestDataRepo `
+$DataRepo = Resolve-OnzoaWindowsTestDataRepo `
     -DataRepo $DataRepo `
     -RepositoryRoot $RepositoryRoot
 $SetupPath = Join-Path $WindowsRoot 'toolchain-setup.ps1'
@@ -51,10 +51,10 @@ try {
             [string]::Join(' | ', [string[]]@($Results.Output))
         )
 
-    $Context = New-SwawHarnessWindowsBootstrapContext -DataRepo $DataRepo
-    $Contract = Read-SwawHarnessWindowsBootstrapContract `
+    $Context = New-OnzoaWindowsBootstrapContext -DataRepo $DataRepo
+    $Contract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $WindowsRoot 'contract.json')
-    $ToolchainId = Get-SwawHarnessToolchainId -Contract $Contract
+    $ToolchainId = Get-OnzoaToolchainId -Contract $Contract
     $MatchingRoots = @(Get-ChildItem `
         -LiteralPath $Context.ToolchainRoot `
         -Directory `
@@ -64,7 +64,7 @@ try {
                 return $false
             }
             try {
-                $Metadata = Read-SwawHarnessJsonFile `
+                $Metadata = Read-OnzoaJsonFile `
                     -Path $MetadataPath `
                     -Description 'concurrent toolchain metadata' `
                     -MaximumBytes 32MB
@@ -76,7 +76,7 @@ try {
     Assert-ToolchainConcurrencyTest `
         -Condition (
             $MatchingRoots.Count -eq 1 -and
-            $null -ne (Get-SwawHarnessValidToolchain `
+            $null -ne (Get-OnzoaValidToolchain `
                 -Context $Context `
                 -Contract $Contract `
                 -InstallRoot $MatchingRoots[0].FullName)

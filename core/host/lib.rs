@@ -14,5 +14,5 @@ pub fn run() -> Result<(), String> {
 
 #[cfg(not(windows))]
 pub fn run() -> Result<(), String> {
-    Err("Swaw Harness Core Host v1 supports Windows only".to_owned())
+    Err("Onzoa Host v1 supports Windows only".to_owned())
 }

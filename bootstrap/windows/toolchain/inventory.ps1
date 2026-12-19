@@ -2,7 +2,7 @@
 
 . (Join-Path $PSScriptRoot '..\builder\foundation.ps1')
 
-function Get-SwawHarnessTreeFileItemsInternal {
+function Get-OnzoaTreeFileItemsInternal {
     param([Parameter(Mandatory = $true)][string]$Root)
 
     foreach ($Path in [IO.Directory]::EnumerateFileSystemEntries($Root)) {
@@ -13,21 +13,21 @@ function Get-SwawHarnessTreeFileItemsInternal {
             if ($IsReparse) {
                 throw "Inventory cannot traverse a directory reparse point: $Path"
             }
-            Get-SwawHarnessTreeFileItemsInternal -Root $Item.FullName
+            Get-OnzoaTreeFileItemsInternal -Root $Item.FullName
         } else {
             Write-Output $Item
         }
     }
 }
 
-function Get-SwawHarnessTreeFileItems {
+function Get-OnzoaTreeFileItems {
     param(
         [Parameter(Mandatory = $true)][string]$Root,
         [Parameter(Mandatory = $true)][string]$ControlledRoot,
         [Parameter(Mandatory = $true)][string]$Description
     )
 
-    $Root = Assert-SwawHarnessPathInsideRoot `
+    $Root = Assert-OnzoaPathInsideRoot `
         -Path $Root `
         -Root $ControlledRoot `
         -Activity "inventorying $Description"
@@ -36,10 +36,10 @@ function Get-SwawHarnessTreeFileItems {
         ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
         throw "$Description root must be a regular directory: $Root"
     }
-    Get-SwawHarnessTreeFileItemsInternal -Root $Root
+    Get-OnzoaTreeFileItemsInternal -Root $Root
 }
 
-function Sort-SwawHarnessPathRecords {
+function Sort-OnzoaPathRecords {
     param(
         [Parameter(Mandatory = $true)]
         [AllowEmptyCollection()]
@@ -70,13 +70,13 @@ function Sort-SwawHarnessPathRecords {
     return $Sorted
 }
 
-function Assert-SwawHarnessFileInventoryRecord {
+function Assert-OnzoaFileInventoryRecord {
     param(
         [Parameter(Mandatory = $true)][object]$Record,
         [Parameter(Mandatory = $true)][string]$Description
     )
 
-    Assert-SwawHarnessObjectFields `
+    Assert-OnzoaObjectFields `
         -Value $Record `
         -Expected @('path', 'kind', 'target', 'length', 'sha256') `
         -Description $Description
@@ -97,7 +97,7 @@ function Assert-SwawHarnessFileInventoryRecord {
     }
 }
 
-function Add-SwawHarnessInventoryDigestValue {
+function Add-OnzoaInventoryDigestValue {
     param(
         [Parameter(Mandatory = $true)][Text.StringBuilder]$Builder,
         [Parameter(Mandatory = $true)][string]$Name,
@@ -115,7 +115,7 @@ function Add-SwawHarnessInventoryDigestValue {
     [void]$Builder.Append("`n")
 }
 
-function Get-SwawHarnessFileInventorySummary {
+function Get-OnzoaFileInventorySummary {
     param(
         [Parameter(Mandatory = $true)]
         [AllowEmptyCollection()]
@@ -126,56 +126,56 @@ function Get-SwawHarnessFileInventorySummary {
     if ($Records.Count -eq 0 -or $Records.Count -gt 200000) {
         throw "$Description file count is invalid."
     }
-    $Sorted = @(Sort-SwawHarnessPathRecords -Records $Records)
+    $Sorted = @(Sort-OnzoaPathRecords -Records $Records)
     $Seen = [Collections.Generic.HashSet[string]]::new(
         [StringComparer]::OrdinalIgnoreCase
     )
     $Builder = [Text.StringBuilder]::new()
-    [void]$Builder.Append("swaw.harness.bootstrap.file-inventory/v1`n")
+    [void]$Builder.Append("onzoa.bootstrap.file-inventory/v1`n")
     [long]$TotalLength = 0
     foreach ($Record in $Sorted) {
-        Assert-SwawHarnessFileInventoryRecord `
+        Assert-OnzoaFileInventoryRecord `
             -Record $Record `
             -Description "$Description file record"
         if (-not $Seen.Add([string]$Record.path)) {
             throw "$Description contains a duplicate path: $($Record.path)"
         }
         $TotalLength += [long]$Record.length
-        Add-SwawHarnessInventoryDigestValue `
+        Add-OnzoaInventoryDigestValue `
             -Builder $Builder -Name 'path' -Value ([string]$Record.path)
-        Add-SwawHarnessInventoryDigestValue `
+        Add-OnzoaInventoryDigestValue `
             -Builder $Builder -Name 'kind' -Value ([string]$Record.kind)
-        Add-SwawHarnessInventoryDigestValue `
+        Add-OnzoaInventoryDigestValue `
             -Builder $Builder -Name 'target' -Value ([string]$Record.target)
-        Add-SwawHarnessInventoryDigestValue `
+        Add-OnzoaInventoryDigestValue `
             -Builder $Builder -Name 'length' -Value (
                 ([long]$Record.length).ToString(
                     [Globalization.CultureInfo]::InvariantCulture
                 )
             )
-        Add-SwawHarnessInventoryDigestValue `
+        Add-OnzoaInventoryDigestValue `
             -Builder $Builder -Name 'sha256' -Value ([string]$Record.sha256)
     }
     return [pscustomobject][ordered]@{
-        schema = 'swaw.harness.bootstrap.file-inventory/v1'
+        schema = 'onzoa.bootstrap.file-inventory/v1'
         fileCount = [long]$Sorted.Count
         totalLength = $TotalLength
-        sha256 = Get-SwawHarnessTextSha256 -Value $Builder.ToString()
+        sha256 = Get-OnzoaTextSha256 -Value $Builder.ToString()
     }
 }
 
-function Assert-SwawHarnessFileInventorySummary {
+function Assert-OnzoaFileInventorySummary {
     param(
         [Parameter(Mandatory = $true)][object]$Summary,
         [Parameter(Mandatory = $true)][string]$Description
     )
 
-    Assert-SwawHarnessObjectFields `
+    Assert-OnzoaObjectFields `
         -Value $Summary `
         -Expected @('schema', 'fileCount', 'totalLength', 'sha256') `
         -Description $Description
     if ([string]$Summary.schema -cne
-            'swaw.harness.bootstrap.file-inventory/v1' -or
+            'onzoa.bootstrap.file-inventory/v1' -or
         [long]$Summary.fileCount -le 0 -or
         [long]$Summary.fileCount -gt 200000 -or
         [long]$Summary.totalLength -le 0 -or
@@ -183,7 +183,7 @@ function Assert-SwawHarnessFileInventorySummary {
         throw "$Description is invalid."
     }
 }
-function Select-SwawHarnessRequiredFileRecords {
+function Select-OnzoaRequiredFileRecords {
     param(
         [Parameter(Mandatory = $true)][object[]]$Records,
         [Parameter(Mandatory = $true)][string[]]$RequiredPaths,
@@ -194,7 +194,7 @@ function Select-SwawHarnessRequiredFileRecords {
         [StringComparer]::OrdinalIgnoreCase
     )
     foreach ($Record in $Records) {
-        Assert-SwawHarnessFileInventoryRecord `
+        Assert-OnzoaFileInventoryRecord `
             -Record $Record `
             -Description "$Description file record"
         if ($ByPath.ContainsKey([string]$Record.path)) {
@@ -213,7 +213,7 @@ function Select-SwawHarnessRequiredFileRecords {
     return [object[]]$Selected.ToArray()
 }
 
-function Test-SwawHarnessFileInventoryRecordEqual {
+function Test-OnzoaFileInventoryRecordEqual {
     param(
         [Parameter(Mandatory = $true)][object]$Left,
         [Parameter(Mandatory = $true)][object]$Right

@@ -2,7 +2,7 @@
 
 . (Join-Path $PSScriptRoot 'foundation.ps1')
 
-if ($null -eq ('SwawHarnessPathNativeMethods' -as [type])) {
+if ($null -eq ('OnzoaPathNativeMethods' -as [type])) {
     Add-Type -TypeDefinition @'
 using System;
 using System.ComponentModel;
@@ -10,7 +10,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
-public static class SwawHarnessPathNativeMethods
+public static class OnzoaPathNativeMethods
 {
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode,
         SetLastError = true)]
@@ -98,7 +98,7 @@ public static class SwawHarnessPathNativeMethods
 '@
 }
 
-function ConvertFrom-SwawHarnessExtendedWindowsPath {
+function ConvertFrom-OnzoaExtendedWindowsPath {
     param([Parameter(Mandatory = $true)][string]$Path)
 
     if ($Path.StartsWith('\\?\UNC\', [StringComparison]::OrdinalIgnoreCase)) {
@@ -110,10 +110,10 @@ function ConvertFrom-SwawHarnessExtendedWindowsPath {
     return $Path
 }
 
-function Assert-SwawHarnessPhysicalRepositoryRoot {
+function Assert-OnzoaPhysicalRepositoryRoot {
     param([Parameter(Mandatory = $true)][string]$RepositoryRoot)
 
-    $RepositoryRoot = Get-SwawHarnessFullPath -Path $RepositoryRoot
+    $RepositoryRoot = Get-OnzoaFullPath -Path $RepositoryRoot
     $RootItem = Get-Item `
         -LiteralPath $RepositoryRoot `
         -Force `
@@ -125,7 +125,7 @@ function Assert-SwawHarnessPhysicalRepositoryRoot {
     $PathRoot = [IO.Path]::GetPathRoot($RepositoryRoot)
     if ($PathRoot -cmatch '^[A-Za-z]:[\\/]') {
         $DeviceName = $PathRoot.Substring(0, 2)
-        $DeviceTarget = [SwawHarnessPathNativeMethods]::GetDosDeviceTarget(
+        $DeviceTarget = [OnzoaPathNativeMethods]::GetDosDeviceTarget(
             $DeviceName
         )
         if ($DeviceTarget.StartsWith(
@@ -158,7 +158,7 @@ function Assert-SwawHarnessPhysicalRepositoryRoot {
     }
 
     try {
-        $FinalPath = [SwawHarnessPathNativeMethods]::GetFinalDirectoryPath(
+        $FinalPath = [OnzoaPathNativeMethods]::GetFinalDirectoryPath(
             $RepositoryRoot
         )
     } catch {
@@ -167,8 +167,8 @@ function Assert-SwawHarnessPhysicalRepositoryRoot {
             "physical path: $RepositoryRoot. $($_.Exception.Message)"
         )
     }
-    $FinalPath = Get-SwawHarnessFullPath -Path (
-        ConvertFrom-SwawHarnessExtendedWindowsPath -Path $FinalPath
+    $FinalPath = Get-OnzoaFullPath -Path (
+        ConvertFrom-OnzoaExtendedWindowsPath -Path $FinalPath
     )
     if (-not $FinalPath.Equals(
         $RepositoryRoot,

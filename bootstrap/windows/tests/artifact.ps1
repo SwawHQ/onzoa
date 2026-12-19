@@ -15,10 +15,10 @@ $WindowsRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 . (Join-Path $WindowsRoot 'toolchain\download-cache.ps1')
 $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $WindowsRoot '..\..'))
 . (Join-Path $PSScriptRoot 'paths.ps1')
-$DataRepo = Resolve-SwawHarnessWindowsTestDataRepo `
+$DataRepo = Resolve-OnzoaWindowsTestDataRepo `
     -DataRepo $DataRepo `
     -RepositoryRoot $RepositoryRoot
-$TestRoot = New-SwawHarnessWindowsTestRunRoot -DataRepo $DataRepo
+$TestRoot = New-OnzoaWindowsTestRunRoot -DataRepo $DataRepo
 $OwnerRoot = $TestRoot
 $CacheRoot = Join-Path $TestRoot 'windows.cache'
 $SourceRoot = Join-Path $TestRoot 'source'
@@ -39,7 +39,7 @@ try {
     $BoundedPath = Join-Path $CacheRoot 'bounded-stream.bin'
     $BoundedRejected = $false
     try {
-        [void](Copy-SwawHarnessBoundedStream `
+        [void](Copy-OnzoaBoundedStream `
             -InputStream $BoundedStream `
             -Destination $BoundedPath `
             -MaximumBytes 32)
@@ -59,7 +59,7 @@ try {
     $OversizedDestination = Join-Path $CacheRoot 'oversized.bin'
     $OversizedRejected = $false
     try {
-        Invoke-SwawHarnessDownload `
+        Invoke-OnzoaDownload `
             -Source $OversizedSource `
             -Destination $OversizedDestination `
             -ControlledRoot $CacheRoot `
@@ -79,15 +79,15 @@ try {
         [Text.UTF8Encoding]::new($false)
     )
     $Length = (Get-Item -LiteralPath $Source).Length
-    $Sha256 = Get-SwawHarnessFileSha256 -Path $Source
-    $Cached = Get-SwawHarnessVerifiedArtifact `
+    $Sha256 = Get-OnzoaFileSha256 -Path $Source
+    $Cached = Get-OnzoaVerifiedArtifact `
         -Context $Context `
         -Source $Source `
         -ExpectedLength $Length `
         -ExpectedSha256 $Sha256 `
         -Description 'test artifact'
     [IO.File]::Delete($Source)
-    $Offline = Get-SwawHarnessVerifiedArtifact `
+    $Offline = Get-OnzoaVerifiedArtifact `
         -Context $Context `
         -Source 'https://unreachable.invalid/artifact.bin' `
         -ExpectedLength $Length `
@@ -95,7 +95,7 @@ try {
         -Description 'test artifact'
     Assert-ArtifactTest `
         -Condition ($Cached -ceq $Offline -and
-            (Get-SwawHarnessFileSha256 -Path $Offline) -ceq $Sha256) `
+            (Get-OnzoaFileSha256 -Path $Offline) -ceq $Sha256) `
         -Message 'valid cache was not reused without contacting its source'
 
     [IO.File]::WriteAllText($Cached, 'corrupt')
@@ -104,16 +104,16 @@ try {
         'verified artifact bytes',
         [Text.UTF8Encoding]::new($false)
     )
-    $Repaired = Get-SwawHarnessVerifiedArtifact `
+    $Repaired = Get-OnzoaVerifiedArtifact `
         -Context $Context `
         -Source $Source `
         -ExpectedLength $Length `
         -ExpectedSha256 $Sha256 `
         -Description 'test artifact'
     Assert-ArtifactTest `
-        -Condition ((Get-SwawHarnessFileSha256 -Path $Repaired) -ceq $Sha256) `
+        -Condition ((Get-OnzoaFileSha256 -Path $Repaired) -ceq $Sha256) `
         -Message 'corrupt cache was not repaired from a verified source'
-    $HashPinned = Get-SwawHarnessVerifiedArtifact `
+    $HashPinned = Get-OnzoaVerifiedArtifact `
         -Context $Context `
         -Source $Source `
         -ExpectedLength 0 `
@@ -128,7 +128,7 @@ try {
         '.artifact.bin.11111111111111111111111111111111.tmp'
     )
     [IO.File]::WriteAllText($Orphan, 'orphan')
-    [void](Get-SwawHarnessVerifiedArtifact `
+    [void](Get-OnzoaVerifiedArtifact `
         -Context $Context `
         -Source $Source `
         -ExpectedLength $Length `
@@ -141,7 +141,7 @@ try {
     $WrongHash = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
     $WrongHashRejected = $false
     try {
-        [void](Get-SwawHarnessVerifiedArtifact `
+        [void](Get-OnzoaVerifiedArtifact `
             -Context $Context `
             -Source $Source `
             -ExpectedLength $Length `
@@ -171,7 +171,7 @@ try {
         -Target $ExternalRoot)
     $JunctionRejected = $false
     try {
-        [void](Get-SwawHarnessVerifiedArtifact `
+        [void](Get-OnzoaVerifiedArtifact `
             -Context $Context `
             -Source $Source `
             -ExpectedLength $Length `

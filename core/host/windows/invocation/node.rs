@@ -1,6 +1,6 @@
 use std::fs::File;
 
-use swaw_harness_core_protocol::SkillInvocationTarget;
+use onzoa_protocol::SkillInvocationTarget;
 
 use super::super::{identity::HostIdentity, os_string, process};
 use crate::dispatch::prepare_call;

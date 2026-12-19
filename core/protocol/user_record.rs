@@ -7,7 +7,7 @@ use crate::filesystem::find_exact_child;
 
 pub const USER_DOCUMENT_NAME: &str = "user.json";
 
-const USER_SCHEMA: &str = "swaw.harness.user/v1";
+const USER_SCHEMA: &str = "onzoa.user/v1";
 const MAXIMUM_DOCUMENT_BYTES: u64 = 16 * 1024;
 const MAXIMUM_USER_CLI_BYTES: u64 = 1024 * 1024;
 
@@ -46,11 +46,11 @@ impl UserCliIdentity {
     fn validate(&self) -> Result<(), String> {
         if self.length == 0 || self.length > MAXIMUM_USER_CLI_BYTES {
             return Err(format!(
-                "User CLI executable length must be between 1 and {MAXIMUM_USER_CLI_BYTES} bytes"
+                "User CLI length must be between 1 and {MAXIMUM_USER_CLI_BYTES} bytes"
             ));
         }
         if !is_lowercase_sha256(&self.sha256) {
-            return Err("User CLI executable SHA-256 is invalid".to_owned());
+            return Err("User CLI SHA-256 is invalid".to_owned());
         }
         Ok(())
     }
@@ -84,34 +84,34 @@ impl UserRecord {
     pub fn read(user_home: impl AsRef<Path>, expected_user_id: &str) -> Result<Self, String> {
         let user_home = user_home.as_ref();
         assert_regular_directory(user_home, "UserHome")?;
-        let path = find_exact_child(user_home, USER_DOCUMENT_NAME, "Harness User record")?;
+        let path = find_exact_child(user_home, USER_DOCUMENT_NAME, "Onzoa User record")?;
         let metadata = fs::symlink_metadata(&path).map_err(|error| {
             format!(
-                "cannot inspect Harness User record '{}': {error}",
+                "cannot inspect Onzoa User record '{}': {error}",
                 path.display()
             )
         })?;
         if metadata_is_reparse(&metadata) || !metadata.is_file() {
             return Err(format!(
-                "Harness User record is not a regular non-reparse file: {}",
+                "Onzoa User record is not a regular non-reparse file: {}",
                 path.display()
             ));
         }
         if metadata.len() == 0 || metadata.len() > MAXIMUM_DOCUMENT_BYTES {
             return Err(format!(
-                "Harness User record has an invalid size: {}",
+                "Onzoa User record has an invalid size: {}",
                 path.display()
             ));
         }
         let encoded = fs::read(&path).map_err(|error| {
             format!(
-                "cannot read Harness User record '{}': {error}",
+                "cannot read Onzoa User record '{}': {error}",
                 path.display()
             )
         })?;
         let record: Self = serde_json::from_slice(&encoded).map_err(|error| {
             format!(
-                "cannot parse Harness User record '{}': {error}",
+                "cannot parse Onzoa User record '{}': {error}",
                 path.display()
             )
         })?;
@@ -122,7 +122,7 @@ impl UserRecord {
     pub fn encode(&self) -> Result<Vec<u8>, String> {
         self.validate(&self.user_id)?;
         let mut encoded = serde_json::to_vec_pretty(self)
-            .map_err(|error| format!("cannot serialize Harness User record: {error}"))?;
+            .map_err(|error| format!("cannot serialize Onzoa User record: {error}"))?;
         encoded.push(b'\n');
         Ok(encoded)
     }
@@ -148,13 +148,13 @@ impl UserRecord {
     fn validate(&self, expected_user_id: &str) -> Result<(), String> {
         if self.schema != USER_SCHEMA {
             return Err(format!(
-                "unsupported Harness User schema '{}'; expected '{USER_SCHEMA}'",
+                "unsupported Onzoa User schema '{}'; expected '{USER_SCHEMA}'",
                 self.schema
             ));
         }
         if self.user_id != expected_user_id {
             return Err(format!(
-                "Harness User record UserId '{}' does not match expected UserId '{expected_user_id}'",
+                "Onzoa User record UserId '{}' does not match expected UserId '{expected_user_id}'",
                 self.user_id
             ));
         }
@@ -239,7 +239,7 @@ mod tests {
 
         for invalid in [
             valid.replace("\n}", ",\n  \"extra\": true\n}"),
-            valid.replace("swaw.harness.user/v1", "swaw.harness.user/v2"),
+            valid.replace("onzoa.user/v1", "onzoa.user/v2"),
             valid.replace("\"alice\"", "\"bob\""),
             valid.replace(&"a".repeat(64), "ABC"),
         ] {
@@ -262,7 +262,7 @@ mod tests {
     fn temporary_user_home(label: &str) -> std::path::PathBuf {
         let sequence = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!(
-            "swaw-harness-user-record-{label}-{}-{sequence}",
+            "onzoa-user-record-{label}-{}-{sequence}",
             std::process::id()
         ));
         fs::create_dir(&path).unwrap();

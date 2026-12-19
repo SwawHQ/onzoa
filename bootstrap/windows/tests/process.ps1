@@ -15,10 +15,10 @@ $WindowsRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 . (Join-Path $WindowsRoot 'builder\process.ps1')
 $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $WindowsRoot '..\..'))
 . (Join-Path $PSScriptRoot 'paths.ps1')
-$DataRepo = Resolve-SwawHarnessWindowsTestDataRepo `
+$DataRepo = Resolve-OnzoaWindowsTestDataRepo `
     -DataRepo $DataRepo `
     -RepositoryRoot $RepositoryRoot
-$TestRoot = New-SwawHarnessWindowsTestRunRoot -DataRepo $DataRepo
+$TestRoot = New-OnzoaWindowsTestRunRoot -DataRepo $DataRepo
 
 try {
     [void][IO.Directory]::CreateDirectory($TestRoot)
@@ -31,7 +31,7 @@ try {
         '[Console]::Write([string]::Join(''|'', [string[]]$args))',
         [Text.UTF8Encoding]::new($false)
     )
-    $ArgumentResult = Invoke-SwawHarnessCapturedProcess `
+    $ArgumentResult = Invoke-OnzoaCapturedProcess `
         -Executable $PowerShell `
         -Arguments @(
             '-NoLogo', '-NoProfile', '-File',
@@ -51,7 +51,7 @@ try {
 
     $OverlongArgumentRejected = $false
     try {
-        [void](Invoke-SwawHarnessCapturedProcess `
+        [void](Invoke-OnzoaCapturedProcess `
             -Executable $PowerShell `
             -Arguments @('/out:' + 'C:\' + ('a' * 238)) `
             -WorkingDirectory $TestRoot)
@@ -89,7 +89,7 @@ $child.WaitForExit()
     )
     $TimedOut = $false
     try {
-        [void](Invoke-SwawHarnessCapturedProcess `
+        [void](Invoke-OnzoaCapturedProcess `
             -Executable $PowerShell `
             -Arguments @(
                 '-NoLogo', '-NoProfile', '-File', $ParentScript,

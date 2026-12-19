@@ -4,7 +4,7 @@
 . (Join-Path $PSScriptRoot 'payload.ps1')
 . (Join-Path $PSScriptRoot 'recipe.ps1')
 
-function Get-SwawHarnessMsvcPackage {
+function Get-OnzoaMsvcPackage {
     param(
         [Parameter(Mandatory = $true)][object[]]$Packages,
         [Parameter(Mandatory = $true)][string]$Id,
@@ -41,7 +41,7 @@ function Get-SwawHarnessMsvcPackage {
     return $Matches[0]
 }
 
-function Get-SwawHarnessMsvcPackagePayloads {
+function Get-OnzoaMsvcPackagePayloads {
     param(
         [Parameter(Mandatory = $true)][object]$Package,
         [Parameter(Mandatory = $true)][string]$Description
@@ -57,13 +57,13 @@ function Get-SwawHarnessMsvcPackagePayloads {
         throw "Microsoft package has no payloads: $Description"
     }
     return [object[]]@($Payloads | ForEach-Object {
-        ConvertTo-SwawHarnessMsvcPayload `
+        ConvertTo-OnzoaMsvcPayload `
             -Payload $_ `
             -Description $Description
     })
 }
 
-function Resolve-SwawHarnessMsvcManifest {
+function Resolve-OnzoaMsvcManifest {
     param(
         [Parameter(Mandatory = $true)][object]$Contract,
         [Parameter(Mandatory = $true)][object]$VisualStudioManifest
@@ -78,7 +78,7 @@ function Resolve-SwawHarnessMsvcManifest {
     if ($Packages.Count -eq 0 -or $Packages.Count -gt 200000) {
         throw 'The Visual Studio manifest has an invalid package count.'
     }
-    $Config = Get-SwawHarnessMsvcRecipeConfig
+    $Config = Get-OnzoaMsvcRecipeConfig
 
     $PreviewPackages = @($Packages | Where-Object {
         [string]$_.id -ieq 'Microsoft.VC.Preview.Tools.HostX64.TargetX64'
@@ -139,11 +139,11 @@ function Resolve-SwawHarnessMsvcManifest {
         } else {
             $null
         }
-        $Package = Get-SwawHarnessMsvcPackage `
+        $Package = Get-OnzoaMsvcPackage `
             -Packages $Packages `
             -Id $Id `
             -Language $Language
-        foreach ($Payload in Get-SwawHarnessMsvcPackagePayloads `
+        foreach ($Payload in Get-OnzoaMsvcPackagePayloads `
             -Package $Package `
             -Description $Id) {
             $ToolPayloads.Add($Payload)
@@ -186,10 +186,10 @@ function Resolve-SwawHarnessMsvcManifest {
             'exactly one Windows SDK package.'
         )
     }
-    $SdkPackage = Get-SwawHarnessMsvcPackage `
+    $SdkPackage = Get-OnzoaMsvcPackage `
         -Packages $Packages `
         -Id ([string]$Dependencies[0])
-    $SdkPayloads = Get-SwawHarnessMsvcPackagePayloads `
+    $SdkPayloads = Get-OnzoaMsvcPackagePayloads `
         -Package $SdkPackage `
         -Description ([string]$SdkPackage.id)
     $MsiPayloads = [Collections.Generic.List[object]]::new()
@@ -219,23 +219,23 @@ function Resolve-SwawHarnessMsvcManifest {
     }
 }
 
-function Get-SwawHarnessMsvcInstallRecipe {
+function Get-OnzoaMsvcInstallRecipe {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
         [Parameter(Mandatory = $true)][object]$Contract
     )
 
-    $ManifestPath = Get-SwawHarnessVerifiedArtifact `
+    $ManifestPath = Get-OnzoaVerifiedArtifact `
         -Context $Context `
         -Source ([string]$Contract.MsvcManifestUrl) `
         -ExpectedLength ([long]$Contract.MsvcManifestLength) `
         -ExpectedSha256 ([string]$Contract.MsvcManifestSha256) `
         -Description 'Visual Studio package manifest'
-    $Manifest = Read-SwawHarnessJsonFile `
+    $Manifest = Read-OnzoaJsonFile `
         -Path $ManifestPath `
         -Description 'Visual Studio package manifest' `
         -MaximumBytes 64MB
-    return Resolve-SwawHarnessMsvcManifest `
+    return Resolve-OnzoaMsvcManifest `
         -Contract $Contract `
         -VisualStudioManifest $Manifest
 }

@@ -5,7 +5,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 . (Join-Path $PSScriptRoot '..\download-cache.ps1')
 . (Join-Path $PSScriptRoot '..\..\builder\process.ps1')
 
-function ConvertTo-SwawHarnessMsvcPayload {
+function ConvertTo-OnzoaMsvcPayload {
     param(
         [Parameter(Mandatory = $true)][object]$Payload,
         [Parameter(Mandatory = $true)][string]$Description
@@ -40,7 +40,7 @@ function ConvertTo-SwawHarnessMsvcPayload {
     }
 }
 
-function Get-SwawHarnessMsvcVerifiedPayload {
+function Get-OnzoaMsvcVerifiedPayload {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
         [Parameter(Mandatory = $true)][object]$Payload
@@ -52,14 +52,14 @@ function Get-SwawHarnessMsvcVerifiedPayload {
     } else {
         [Math]::Max(64MB, $DeclaredSize * 4L)
     }
-    $Path = Get-SwawHarnessVerifiedArtifact `
+    $Path = Get-OnzoaVerifiedArtifact `
         -Context $Context `
         -Source ([string]$Payload.Url) `
         -ExpectedLength 0 `
         -ExpectedSha256 ([string]$Payload.Sha256) `
         -Description "Microsoft payload $($Payload.LeafName)" `
         -MaximumBytes $MaximumBytes
-    $Item = Assert-SwawHarnessRegularFile `
+    $Item = Assert-OnzoaRegularFile `
         -Path $Path `
         -Description "Microsoft payload $($Payload.LeafName)" `
         -MaximumBytes $MaximumBytes
@@ -74,7 +74,7 @@ function Get-SwawHarnessMsvcVerifiedPayload {
     }
 }
 
-function Copy-SwawHarnessMsvcPayloadToSourceRoot {
+function Copy-OnzoaMsvcPayloadToSourceRoot {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
         [Parameter(Mandatory = $true)][object]$Payload,
@@ -82,32 +82,32 @@ function Copy-SwawHarnessMsvcPayloadToSourceRoot {
         [Parameter(Mandatory = $true)][string]$SourceRoot
     )
 
-    $SourceRoot = Assert-SwawHarnessPathInsideRoot `
+    $SourceRoot = Assert-OnzoaPathInsideRoot `
         -Path $SourceRoot `
         -Root $Context.StageRoot `
         -Activity 'staging MSVC installer sources'
     [void][IO.Directory]::CreateDirectory($SourceRoot)
-    $Destination = Resolve-SwawHarnessChildPath `
+    $Destination = Resolve-OnzoaChildPath `
         -Root $SourceRoot `
         -RelativePath ([string]$Payload.LeafName) `
         -Description 'MSVC installer source'
     if ([IO.File]::Exists($Destination)) {
-        if ((Get-SwawHarnessFileSha256 -Path $Destination) -cne
+        if ((Get-OnzoaFileSha256 -Path $Destination) -cne
             [string]$Payload.Sha256) {
             throw "Conflicting MSVC installer source: $Destination"
         }
         return $Destination
     }
-    $VerifiedItem = Assert-SwawHarnessRegularFile `
+    $VerifiedItem = Assert-OnzoaRegularFile `
         -Path $VerifiedPath `
         -Description 'verified MSVC payload' `
         -MaximumBytes 4GB
     [IO.File]::Copy($VerifiedPath, $Destination, $false)
     $Item = Get-Item -LiteralPath $Destination -Force
     if ([long]$Item.Length -ne [long]$VerifiedItem.Length -or
-        (Get-SwawHarnessFileSha256 -Path $Destination) -cne
+        (Get-OnzoaFileSha256 -Path $Destination) -cne
             [string]$Payload.Sha256) {
-        Remove-SwawHarnessControlledPath `
+        Remove-OnzoaControlledPath `
             -Path $Destination `
             -ControlledRoot $Context.StageRoot `
             -Activity 'removing an invalid MSVC source copy'
@@ -116,18 +116,18 @@ function Copy-SwawHarnessMsvcPayloadToSourceRoot {
     return $Destination
 }
 
-function Expand-SwawHarnessMsvcVsix {
+function Expand-OnzoaMsvcVsix {
     param(
         [Parameter(Mandatory = $true)][string]$ArchivePath,
         [Parameter(Mandatory = $true)][string]$Destination,
         [Parameter(Mandatory = $true)][string]$ControlledRoot
     )
 
-    [void](Assert-SwawHarnessRegularFile `
+    [void](Assert-OnzoaRegularFile `
         -Path $ArchivePath `
         -Description 'MSVC VSIX payload' `
         -MaximumBytes 4GB)
-    $Destination = Assert-SwawHarnessPathInsideRoot `
+    $Destination = Assert-OnzoaPathInsideRoot `
         -Path $Destination `
         -Root $ControlledRoot `
         -Activity 'extracting an MSVC VSIX'
@@ -164,7 +164,7 @@ function Expand-SwawHarnessMsvcVsix {
                 '/',
                 [IO.Path]::DirectorySeparatorChar
             )
-            $Target = Resolve-SwawHarnessChildPath `
+            $Target = Resolve-OnzoaChildPath `
                 -Root $Destination `
                 -RelativePath $RelativePath `
                 -Description 'MSVC VSIX entry'
@@ -203,13 +203,13 @@ function Expand-SwawHarnessMsvcVsix {
     }
 }
 
-function Get-SwawHarnessMsvcCabNames {
+function Get-OnzoaMsvcCabNames {
     param(
         [Parameter(Mandatory = $true)][string]$MsiPath,
         [Parameter(Mandatory = $true)][string[]]$CandidateNames
     )
 
-    [void](Assert-SwawHarnessRegularFile `
+    [void](Assert-OnzoaRegularFile `
         -Path $MsiPath `
         -Description 'Windows SDK MSI' `
         -MaximumBytes 512MB)
@@ -232,7 +232,7 @@ function Get-SwawHarnessMsvcCabNames {
     return [string[]]@($Names | Sort-Object -Unique)
 }
 
-function Get-SwawHarnessMsvcAdministrativeInstallArguments {
+function Get-OnzoaMsvcAdministrativeInstallArguments {
     param(
         [Parameter(Mandatory = $true)][string]$MsiPath,
         [Parameter(Mandatory = $true)][string]$Destination,
@@ -245,19 +245,19 @@ function Get-SwawHarnessMsvcAdministrativeInstallArguments {
     )
 }
 
-function Invoke-SwawHarnessMsvcAdministrativeInstall {
+function Invoke-OnzoaMsvcAdministrativeInstall {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
         [Parameter(Mandatory = $true)][string]$MsiPath,
         [Parameter(Mandatory = $true)][string]$Destination
     )
 
-    $Destination = Assert-SwawHarnessPathInsideRoot `
+    $Destination = Assert-OnzoaPathInsideRoot `
         -Path $Destination `
         -Root $Context.StageRoot `
         -Activity 'installing an MSVC payload'
     $LogName = "$([IO.Path]::GetFileName($MsiPath)).install.log"
-    $LogPath = Assert-SwawHarnessPathInsideRoot `
+    $LogPath = Assert-OnzoaPathInsideRoot `
         -Path (Join-Path $Context.LogRoot $LogName) `
         -Root $Context.LogRoot `
         -Activity 'writing an MSVC installation log'
@@ -267,12 +267,12 @@ function Invoke-SwawHarnessMsvcAdministrativeInstall {
         [IO.File]::Delete($LogPath)
     }
     $MsiExec = Join-Path $env:SystemRoot 'System32\msiexec.exe'
-    [void](Assert-SwawHarnessRegularFile `
+    [void](Assert-OnzoaRegularFile `
         -Path $MsiExec `
         -Description 'Windows Installer')
-    $Result = Invoke-SwawHarnessCapturedProcess `
+    $Result = Invoke-OnzoaCapturedProcess `
         -Executable $MsiExec `
-        -Arguments (Get-SwawHarnessMsvcAdministrativeInstallArguments `
+        -Arguments (Get-OnzoaMsvcAdministrativeInstallArguments `
             -MsiPath $MsiPath `
             -Destination $Destination `
             -LogPath $LogPath) `

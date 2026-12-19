@@ -5,7 +5,7 @@
 . (Join-Path $PSScriptRoot 'assembly.ps1')
 . (Join-Path $PSScriptRoot 'inventory.ps1')
 
-function Get-SwawHarnessMsvcSdkPayload {
+function Get-OnzoaMsvcSdkPayload {
     param(
         [Parameter(Mandatory = $true)][object]$Recipe,
         [Parameter(Mandatory = $true)][string]$LeafName
@@ -23,7 +23,7 @@ function Get-SwawHarnessMsvcSdkPayload {
     return $Matches[0]
 }
 
-function Install-SwawHarnessMsvcIntoToolchainStage {
+function Install-OnzoaMsvcIntoToolchainStage {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
         [Parameter(Mandatory = $true)][object]$Contract,
@@ -31,11 +31,11 @@ function Install-SwawHarnessMsvcIntoToolchainStage {
         [Parameter(Mandatory = $true)][string]$MsiSourceRoot
     )
 
-    $MsvcRoot = Assert-SwawHarnessPathInsideRoot `
+    $MsvcRoot = Assert-OnzoaPathInsideRoot `
         -Path (Join-Path $StagedToolchainRoot 'm') `
         -Root $Context.StageRoot `
         -Activity 'staging the MSVC toolchain'
-    if (Test-SwawHarnessPathExists -Path $MsvcRoot) {
+    if (Test-OnzoaPathExists -Path $MsvcRoot) {
         throw "MSVC stage must not already exist: $MsvcRoot"
     }
     Write-Host (
@@ -43,7 +43,7 @@ function Install-SwawHarnessMsvcIntoToolchainStage {
         'constitutes acceptance of the Microsoft Build Tools license: ' +
         [string]$Contract.MsvcLicenseUrl
     ) -ForegroundColor Cyan
-    $Recipe = Get-SwawHarnessMsvcInstallRecipe `
+    $Recipe = Get-OnzoaMsvcInstallRecipe `
         -Context $Context `
         -Contract $Contract
     Write-Host (
@@ -51,23 +51,23 @@ function Install-SwawHarnessMsvcIntoToolchainStage {
         "SDK $($Recipe.SdkPackageId)"
     ) -ForegroundColor DarkGray
 
-    $MsiSourceRoot = Assert-SwawHarnessPathInsideRoot `
+    $MsiSourceRoot = Assert-OnzoaPathInsideRoot `
         -Path $MsiSourceRoot `
         -Root $Context.StageRoot `
         -Activity 'staging Windows SDK installer sources'
-    if (Test-SwawHarnessPathExists -Path $MsiSourceRoot) {
+    if (Test-OnzoaPathExists -Path $MsiSourceRoot) {
         throw "MSVC source stage must not already exist: $MsiSourceRoot"
     }
     $UsedPayloads = [Collections.Generic.List[object]]::new()
     [void][IO.Directory]::CreateDirectory($MsvcRoot)
     try {
         foreach ($Payload in [object[]]$Recipe.ToolPayloads) {
-            $Verified = Get-SwawHarnessMsvcVerifiedPayload `
+            $Verified = Get-OnzoaMsvcVerifiedPayload `
                 -Context $Context `
                 -Payload $Payload
             $UsedPayloads.Add($Verified)
             Write-Host "[EXT] $($Payload.LeafName)" -ForegroundColor DarkGray
-            Expand-SwawHarnessMsvcVsix `
+            Expand-OnzoaMsvcVsix `
                 -ArchivePath ([string]$Verified.Path) `
                 -Destination $MsvcRoot `
                 -ControlledRoot $Context.StageRoot
@@ -86,17 +86,17 @@ function Install-SwawHarnessMsvcIntoToolchainStage {
             throw 'Windows SDK package exposes no CAB payloads.'
         }
         foreach ($Payload in [object[]]$Recipe.MsiPayloads) {
-            $Verified = Get-SwawHarnessMsvcVerifiedPayload `
+            $Verified = Get-OnzoaMsvcVerifiedPayload `
                 -Context $Context `
                 -Payload $Payload
             $UsedPayloads.Add($Verified)
-            $MsiPath = Copy-SwawHarnessMsvcPayloadToSourceRoot `
+            $MsiPath = Copy-OnzoaMsvcPayloadToSourceRoot `
                 -Context $Context `
                 -Payload $Payload `
                 -VerifiedPath ([string]$Verified.Path) `
                 -SourceRoot $MsiSourceRoot
             $MsiPaths.Add($MsiPath)
-            foreach ($CabName in Get-SwawHarnessMsvcCabNames `
+            foreach ($CabName in Get-OnzoaMsvcCabNames `
                 -MsiPath $MsiPath `
                 -CandidateNames $CabCandidates) {
                 [void]$CabNames.Add($CabName)
@@ -106,14 +106,14 @@ function Install-SwawHarnessMsvcIntoToolchainStage {
             throw 'Selected Windows SDK MSIs reference no known CAB payloads.'
         }
         foreach ($CabName in $CabNames) {
-            $Payload = Get-SwawHarnessMsvcSdkPayload `
+            $Payload = Get-OnzoaMsvcSdkPayload `
                 -Recipe $Recipe `
                 -LeafName $CabName
-            $Verified = Get-SwawHarnessMsvcVerifiedPayload `
+            $Verified = Get-OnzoaMsvcVerifiedPayload `
                 -Context $Context `
                 -Payload $Payload
             $UsedPayloads.Add($Verified)
-            [void](Copy-SwawHarnessMsvcPayloadToSourceRoot `
+            [void](Copy-OnzoaMsvcPayloadToSourceRoot `
                 -Context $Context `
                 -Payload $Payload `
                 -VerifiedPath ([string]$Verified.Path) `
@@ -124,23 +124,23 @@ function Install-SwawHarnessMsvcIntoToolchainStage {
             Write-Host (
                 "[MSI] $([IO.Path]::GetFileName($MsiPath))"
             ) -ForegroundColor DarkGray
-            Invoke-SwawHarnessMsvcAdministrativeInstall `
+            Invoke-OnzoaMsvcAdministrativeInstall `
                 -Context $Context `
                 -MsiPath $MsiPath `
                 -Destination $MsvcRoot
         }
 
-        $Versions = Complete-SwawHarnessMsvcAssembly `
+        $Versions = Complete-OnzoaMsvcAssembly `
             -Context $Context `
             -InstallRoot $MsvcRoot
-        $Record = New-SwawHarnessMsvcInstallRecord `
+        $Record = New-OnzoaMsvcInstallRecord `
             -Contract $Contract `
             -Recipe $Recipe `
             -Versions $Versions `
             -UsedPayloads ([object[]]$UsedPayloads.ToArray()) `
             -MsvcRoot $MsvcRoot `
             -ControlledRoot $Context.StageRoot
-        if (-not (Test-SwawHarnessMsvcInstallRecord `
+        if (-not (Test-OnzoaMsvcInstallRecord `
             -Record $Record `
             -Contract $Contract `
             -MsvcRoot $MsvcRoot `
@@ -151,7 +151,7 @@ function Install-SwawHarnessMsvcIntoToolchainStage {
         }
         return $Record
     } finally {
-        Remove-SwawHarnessControlledResidues `
+        Remove-OnzoaControlledResidues `
             -ControlledRoot $Context.StageRoot `
             -Paths @($MsiSourceRoot) `
             -Activity 'cleaning MSVC installation work data'

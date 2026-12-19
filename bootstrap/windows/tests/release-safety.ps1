@@ -34,7 +34,7 @@ function New-ReleaseSafetyFixture {
             Name = $Name
             ArtifactPath = $Path
             Length = [long]$Item.Length
-            Sha256 = Get-SwawHarnessFileSha256 -Path $Path
+            Sha256 = Get-OnzoaFileSha256 -Path $Path
         }
     }
 }
@@ -45,12 +45,12 @@ $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $WindowsRoot '..\..'))
 . (Join-Path $WindowsRoot 'builder\release\publication.ps1')
 
 . (Join-Path $PSScriptRoot 'paths.ps1')
-$DataRepo = Resolve-SwawHarnessWindowsTestDataRepo `
+$DataRepo = Resolve-OnzoaWindowsTestDataRepo `
     -DataRepo $DataRepo `
     -RepositoryRoot $RepositoryRoot
-$TestRoot = New-SwawHarnessWindowsTestRunRoot -DataRepo $DataRepo
+$TestRoot = New-OnzoaWindowsTestRunRoot -DataRepo $DataRepo
 try {
-    $Context = New-SwawHarnessWindowsBootstrapContext -DataRepo $TestRoot
+    $Context = New-OnzoaWindowsBootstrapContext -DataRepo $TestRoot
     $FixtureRoot = Join-Path $Context.BuildRoot 'fixtures'
     [void][IO.Directory]::CreateDirectory($FixtureRoot)
     $PlatformTargetId = 'x86_64-pc-windows-msvc'
@@ -68,12 +68,12 @@ try {
     $Contracts = @($Fixtures | ForEach-Object { $_.Contract })
     $Candidates = @($Fixtures | ForEach-Object { $_.Candidate })
 
-    $First = Publish-SwawHarnessBootstrapRelease `
+    $First = Publish-OnzoaBootstrapRelease `
         -Context $Context `
         -Contracts $Contracts `
         -Candidates $Candidates
     $FirstCreated = (Get-Item -LiteralPath $First.Root).CreationTimeUtc
-    $Second = Publish-SwawHarnessBootstrapRelease `
+    $Second = Publish-OnzoaBootstrapRelease `
         -Context $Context `
         -Contracts $Contracts `
         -Candidates $Candidates
@@ -86,7 +86,7 @@ try {
         ) `
         -Message 'identical content did not reuse one complete Release'
 
-    $PreviousSelector = [IO.File]::ReadAllText($First.SelectorPath)
+    $PreviousReleasePointer = [IO.File]::ReadAllText($First.ReleasePointerPath)
     $InvalidCandidates = @($Candidates)
     $InvalidCandidates[2] = [pscustomobject][ordered]@{
         PlatformTargetId = $PlatformTargetId
@@ -97,7 +97,7 @@ try {
     }
     $Rejected = $false
     try {
-        [void](Publish-SwawHarnessBootstrapRelease `
+        [void](Publish-OnzoaBootstrapRelease `
             -Context $Context `
             -Contracts $Contracts `
             -Candidates $InvalidCandidates)
@@ -107,7 +107,7 @@ try {
     Assert-ReleaseSafetyTest `
         -Condition (
             $Rejected -and
-            [IO.File]::ReadAllText($First.SelectorPath) -ceq $PreviousSelector
+            [IO.File]::ReadAllText($First.ReleasePointerPath) -ceq $PreviousReleasePointer
         ) `
         -Message 'incomplete input changed the selected Release'
 
@@ -115,7 +115,7 @@ try {
     [IO.File]::WriteAllText($UnexpectedPath, 'unexpected')
     $Rejected = $false
     try {
-        [void](Read-SwawHarnessSelectedRelease `
+        [void](Read-OnzoaSelectedRelease `
             -ReleasesRoot $Context.BootstrapReleaseRoot `
             -Contracts $Contracts)
     } catch {
@@ -130,32 +130,32 @@ try {
         $_.Name -ceq 'user.exe'
     })[0]
     [IO.File]::WriteAllText($CorruptArtifact.Path, 'corrupt')
-    $Repaired = Publish-SwawHarnessBootstrapRelease `
+    $Repaired = Publish-OnzoaBootstrapRelease `
         -Context $Context `
         -Contracts $Contracts `
         -Candidates $Candidates
     Assert-ReleaseSafetyTest `
         -Condition (
             $Repaired.ReleaseId -ceq $First.ReleaseId -and
-            (Get-SwawHarnessFileSha256 -Path $CorruptArtifact.Path) -ceq
+            (Get-OnzoaFileSha256 -Path $CorruptArtifact.Path) -ceq
                 $Candidates[1].Sha256
         ) `
         -Message 'a corrupt content-addressed Release was not rebuilt'
 
-    [IO.File]::Delete($Repaired.SelectorPath)
-    [void][IO.Directory]::CreateDirectory($Repaired.SelectorPath)
-    $AfterUnsafeSelector = Publish-SwawHarnessBootstrapRelease `
+    [IO.File]::Delete($Repaired.ReleasePointerPath)
+    [void][IO.Directory]::CreateDirectory($Repaired.ReleasePointerPath)
+    $AfterUnsafeReleasePointer = Publish-OnzoaBootstrapRelease `
         -Context $Context `
         -Contracts $Contracts `
         -Candidates $Candidates
     Assert-ReleaseSafetyTest `
         -Condition (
-            [IO.File]::Exists($AfterUnsafeSelector.SelectorPath) -and
-            -not [IO.Directory]::Exists($AfterUnsafeSelector.SelectorPath) -and
-            [IO.File]::ReadAllText($AfterUnsafeSelector.SelectorPath).Trim() -ceq
+            [IO.File]::Exists($AfterUnsafeReleasePointer.ReleasePointerPath) -and
+            -not [IO.Directory]::Exists($AfterUnsafeReleasePointer.ReleasePointerPath) -and
+            [IO.File]::ReadAllText($AfterUnsafeReleasePointer.ReleasePointerPath).Trim() -ceq
                 $First.ReleaseId
         ) `
-        -Message 'an unsafe selector was not replaced with a regular file'
+        -Message 'an unsafe release pointer was not replaced with a regular file'
 
     $OtherPlatformTargetId = 'aarch64-pc-windows-msvc'
     $InterruptedRoot = Join-Path $Context.BootstrapReleaseRoot (
@@ -168,7 +168,7 @@ try {
         [void][IO.Directory]::CreateDirectory($Path)
         [IO.File]::WriteAllText((Join-Path $Path 'partial'), 'partial')
     }
-    [void](Publish-SwawHarnessBootstrapRelease `
+    [void](Publish-OnzoaBootstrapRelease `
         -Context $Context `
         -Contracts $Contracts `
         -Candidates $Candidates)
@@ -197,16 +197,16 @@ try {
     )
     $OtherContracts = @($OtherFixtures | ForEach-Object { $_.Contract })
     $OtherCandidates = @($OtherFixtures | ForEach-Object { $_.Candidate })
-    $OtherRelease = Publish-SwawHarnessBootstrapRelease `
+    $OtherRelease = Publish-OnzoaBootstrapRelease `
         -Context $Context `
         -Contracts $OtherContracts `
         -Candidates $OtherCandidates
     Assert-ReleaseSafetyTest `
         -Condition (
             -not [IO.Directory]::Exists($OtherInterruptedRoot) -and
-            [IO.File]::ReadAllText($First.SelectorPath).Trim() -ceq
+            [IO.File]::ReadAllText($First.ReleasePointerPath).Trim() -ceq
                 $First.ReleaseId -and
-            [IO.File]::ReadAllText($OtherRelease.SelectorPath).Trim() -ceq
+            [IO.File]::ReadAllText($OtherRelease.ReleasePointerPath).Trim() -ceq
                 $OtherRelease.ReleaseId
         ) `
         -Message 'platform-target publication cleanup or selection was not isolated'

@@ -5,15 +5,15 @@ use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
-use swaw_harness_core_protocol::{
-    InstalledModules, ModuleId, UserLifecycle, UserRecord, Version, VersionSelector,
+use onzoa_protocol::{
+    InstalledTools, ToolId, UserLifecycle, UserRecord, Version, VersionSelector,
 };
 
 use crate::wire::VERSION;
 
 const REPARSE_POINT: u32 = 0x400;
-const HOST_MODULE_ID: &str = "swaw/core/host";
-const HOST_EXECUTABLE: &str = "swaw-harness-core.exe";
+const HOST_TOOL_ID: &str = "onzoa/core/host";
+const HOST_EXECUTABLE: &str = "onzoa-host.exe";
 const PLATFORM_TARGET_ID: &str = "x86_64-pc-windows-msvc";
 
 #[derive(Clone, Debug)]
@@ -29,43 +29,43 @@ impl HostIdentity {
     pub(super) fn discover() -> Result<Self, String> {
         let user_id = discover_user_id()?;
         let executable = std::env::current_exe()
-            .map_err(|error| format!("cannot locate Core Host executable: {error}"))?;
+            .map_err(|error| format!("cannot locate Onzoa Host: {error}"))?;
         if executable.file_name().and_then(|name| name.to_str()) != Some(HOST_EXECUTABLE) {
             return Err(format!(
-                "Core Host executable has an unexpected name: {}",
+                "Onzoa Host has an unexpected name: {}",
                 executable.display()
             ));
         }
-        assert_regular_file(&executable, "Core Host executable")?;
-        let release_root = parent(&executable, "Core Host Module Release")?;
-        assert_regular_directory(release_root, "Core Host Module Release")?;
+        assert_regular_file(&executable, "Onzoa Host")?;
+        let release_root = parent(&executable, "Host Tool Release")?;
+        assert_regular_directory(release_root, "Host Tool Release")?;
         let version_text = release_root
             .file_name()
             .and_then(|name| name.to_str())
-            .ok_or_else(|| "Core Host Module Release Version is not Unicode".to_owned())?;
+            .ok_or_else(|| "Host Tool Release Version is not Unicode".to_owned())?;
         let version = Version::parse(version_text)?;
 
         let platform_root = named_parent(release_root, PLATFORM_TARGET_ID, "platform directory")?;
-        let module_root = named_parent(platform_root, "host", "Core Host module directory")?;
-        let group_root = named_parent(module_root, "core", "Core Host group directory")?;
-        let publisher_root = named_parent(group_root, "swaw", "Core Host publisher directory")?;
-        let modules_root = named_parent(publisher_root, "modules", "shared modules root")?;
-        let admin_root = named_parent(modules_root, "admin", "Admin UserHome")?;
+        let tool_root = named_parent(platform_root, "host", "Host tool directory")?;
+        let group_root = named_parent(tool_root, "core", "Host group directory")?;
+        let publisher_root = named_parent(group_root, "onzoa", "Host publisher directory")?;
+        let tools_root = named_parent(publisher_root, "tools", "shared tools root")?;
+        let admin_root = named_parent(tools_root, "admin", "Admin UserHome")?;
         let data_home = named_parent(admin_root, "data", "DataHome")?.to_owned();
-        let harness_root = parent(&data_home, "HarnessRoot")?.to_owned();
-        assert_regular_directory(&harness_root, "HarnessRoot")?;
+        let onzoa_root = parent(&data_home, "OnzoaRoot")?.to_owned();
+        assert_regular_directory(&onzoa_root, "OnzoaRoot")?;
 
-        let modules = InstalledModules::open(&data_home)?;
-        let module = ModuleId::parse(HOST_MODULE_ID)?;
-        let selected = modules.select(
-            &module,
+        let tools = InstalledTools::open(&data_home)?;
+        let tool = ToolId::parse(HOST_TOOL_ID)?;
+        let selected = tools.select(
+            &tool,
             VersionSelector::Exact(version),
             PLATFORM_TARGET_ID,
             HOST_EXECUTABLE,
         )?;
         if normalized_path_units(selected.executable_path()) != normalized_path_units(&executable) {
             return Err(format!(
-                "Core Host executable is not the selected Module Release executable: {}",
+                "Onzoa Host is not the selected Tool Release executable: {}",
                 executable.display()
             ));
         }
@@ -73,14 +73,14 @@ impl HostIdentity {
         let user_home = find_exact_data_entry(&data_home, &user_id, "UserHome")?;
         assert_regular_directory(&user_home, "UserHome")?;
         validate_user_lifecycle(&data_home, &user_home, &user_id)?;
-        let suffix = endpoint_suffix(&harness_root, &user_id);
+        let suffix = endpoint_suffix(&onzoa_root, &user_id);
 
         Ok(Self {
             user_id,
             user_home,
             data_home,
-            pipe_name: wide_null(&format!(r"\\.\pipe\swaw-harness-v{VERSION}-{suffix}")),
-            mutex_name: wide_null(&format!(r"Local\swaw-harness-core-v{VERSION}-{suffix}")),
+            pipe_name: wide_null(&format!(r"\\.\pipe\onzoa-v{VERSION}-{suffix}")),
+            mutex_name: wide_null(&format!(r"Local\onzoa-host-v{VERSION}-{suffix}")),
         })
     }
 
@@ -120,18 +120,18 @@ fn validate_user_lifecycle(
     let record = UserRecord::read(user_home, user_id)?;
     if record.lifecycle() != UserLifecycle::Active {
         return Err(format!(
-            "Harness User is not active: {}",
+            "Onzoa User is not active: {}",
             user_home.display()
         ));
     }
     let cli_name = format!("{user_id}.exe");
-    let user_cli = find_exact_data_entry(data_home, &cli_name, "User CLI executable")?;
-    let metadata = assert_regular_file(&user_cli, "User CLI executable")?;
+    let user_cli = find_exact_data_entry(data_home, &cli_name, "User CLI")?;
+    let metadata = assert_regular_file(&user_cli, "User CLI")?;
     if metadata.len() != record.user_cli().length()
         || sha256_file(&user_cli)? != record.user_cli().sha256()
     {
         return Err(format!(
-            "Harness User CLI executable does not match user.json: {}",
+            "Onzoa User CLI does not match user.json: {}",
             user_cli.display()
         ));
     }
@@ -143,11 +143,11 @@ fn discover_user_id() -> Result<String, String> {
     let _ = arguments.next();
     let user_id = arguments
         .next()
-        .ok_or_else(|| "Core Host requires exactly one UserId argument".to_owned())?
+        .ok_or_else(|| "Host requires exactly one UserId argument".to_owned())?
         .into_string()
-        .map_err(|_| "Core Host UserId is not Unicode".to_owned())?;
+        .map_err(|_| "Host UserId is not Unicode".to_owned())?;
     if arguments.next().is_some() {
-        return Err("Core Host requires exactly one UserId argument".to_owned());
+        return Err("Host requires exactly one UserId argument".to_owned());
     }
     validate_user_id(&user_id)?;
     Ok(user_id)
@@ -202,7 +202,7 @@ fn find_exact_data_entry(
 fn sha256_file(path: &Path) -> Result<String, String> {
     let mut file = File::open(path).map_err(|error| {
         format!(
-            "cannot open User CLI executable '{}': {error}",
+            "cannot open User CLI '{}': {error}",
             path.display()
         )
     })?;
@@ -211,7 +211,7 @@ fn sha256_file(path: &Path) -> Result<String, String> {
     loop {
         let count = file.read(&mut buffer).map_err(|error| {
             format!(
-                "cannot hash User CLI executable '{}': {error}",
+                "cannot hash User CLI '{}': {error}",
                 path.display()
             )
         })?;
@@ -270,15 +270,15 @@ fn validate_user_id(value: &str) -> Result<(), String> {
         || matches!(bytes, [b'c', b'o', b'm', b'1'..=b'9'])
         || matches!(bytes, [b'l', b'p', b't', b'1'..=b'9']);
     if !valid || reserved {
-        Err(format!("Core Host UserId is invalid: {value}"))
+        Err(format!("Host UserId is invalid: {value}"))
     } else {
         Ok(())
     }
 }
 
-fn endpoint_suffix(harness_root: &Path, user_id: &str) -> String {
+fn endpoint_suffix(onzoa_root: &Path, user_id: &str) -> String {
     let mut hash = 0xcbf29ce484222325_u64;
-    for unit in normalized_path_units(harness_root)
+    for unit in normalized_path_units(onzoa_root)
         .into_iter()
         .chain([0])
         .chain(user_id.encode_utf16())
@@ -320,7 +320,7 @@ mod tests {
     use std::path::Path;
     use std::sync::atomic::{AtomicU64, Ordering};
 
-    use swaw_harness_core_protocol::{UserCliIdentity, UserLifecycle, UserRecord};
+    use onzoa_protocol::{UserCliIdentity, UserLifecycle, UserRecord};
 
     use super::{
         endpoint_suffix, normalized_path_units, validate_user_id, validate_user_lifecycle,
@@ -331,16 +331,16 @@ mod tests {
     #[test]
     fn endpoint_is_stable_across_ascii_path_case_and_separators() {
         assert_eq!(
-            endpoint_suffix(Path::new(r"D:\Harness"), "admin"),
-            endpoint_suffix(Path::new("d:/harness/"), "admin")
+            endpoint_suffix(Path::new(r"D:\Onzoa"), "admin"),
+            endpoint_suffix(Path::new("d:/onzoa/"), "admin")
         );
     }
 
     #[test]
     fn verbatim_prefix_does_not_change_path_identity() {
         assert_eq!(
-            normalized_path_units(Path::new(r"\\?\D:\Harness")),
-            normalized_path_units(Path::new(r"D:\Harness"))
+            normalized_path_units(Path::new(r"\\?\D:\Onzoa")),
+            normalized_path_units(Path::new(r"D:\Onzoa"))
         );
     }
 
@@ -356,7 +356,7 @@ mod tests {
 
     #[test]
     fn admin_does_not_require_a_managed_user_record() {
-        let missing = std::env::temp_dir().join("swaw-harness-missing-admin-home");
+        let missing = std::env::temp_dir().join("onzoa-missing-admin-home");
         assert!(validate_user_lifecycle(&missing, &missing, "admin").is_ok());
     }
 
@@ -394,7 +394,7 @@ mod tests {
     fn temporary_user_home(label: &str) -> std::path::PathBuf {
         let sequence = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
         let root = std::env::temp_dir().join(format!(
-            "swaw-harness-host-{label}-{}-{sequence}",
+            "onzoa-host-{label}-{}-{sequence}",
             std::process::id()
         ));
         let path = root.join("alice");

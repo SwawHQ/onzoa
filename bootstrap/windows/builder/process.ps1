@@ -2,7 +2,7 @@
 
 . (Join-Path $PSScriptRoot 'path-budget.ps1')
 
-function ConvertTo-SwawHarnessWindowsArgument {
+function ConvertTo-OnzoaWindowsArgument {
     param(
         [Parameter(Mandatory = $true)]
         [AllowEmptyString()]
@@ -39,7 +39,7 @@ function ConvertTo-SwawHarnessWindowsArgument {
     return $Builder.ToString()
 }
 
-function ConvertTo-SwawHarnessWindowsArguments {
+function ConvertTo-OnzoaWindowsArguments {
     param(
         [Parameter(Mandatory = $true)]
         [AllowEmptyCollection()]
@@ -48,12 +48,12 @@ function ConvertTo-SwawHarnessWindowsArguments {
     )
 
     $Encoded = foreach ($Argument in $Arguments) {
-        ConvertTo-SwawHarnessWindowsArgument -Value ([string]$Argument)
+        ConvertTo-OnzoaWindowsArgument -Value ([string]$Argument)
     }
     return [string]::Join(' ', [string[]]@($Encoded))
 }
 
-function Stop-SwawHarnessProcessTree {
+function Stop-OnzoaProcessTree {
     param([Parameter(Mandatory = $true)][Diagnostics.Process]$Process)
 
     if ($Process.HasExited) {
@@ -83,7 +83,7 @@ function Stop-SwawHarnessProcessTree {
     try { [void]$Process.WaitForExit(5000) } catch {}
 }
 
-function Invoke-SwawHarnessCapturedProcess {
+function Invoke-OnzoaCapturedProcess {
     param(
         [Parameter(Mandatory = $true)][string]$Executable,
         [Parameter(Mandatory = $true)]
@@ -99,14 +99,14 @@ function Invoke-SwawHarnessCapturedProcess {
     if ($TimeoutSeconds -le 0) {
         throw 'Process timeout must be positive.'
     }
-    Assert-SwawHarnessExternalProcessPathBudget `
+    Assert-OnzoaExternalProcessPathBudget `
         -Executable $Executable `
         -Arguments $Arguments `
         -WorkingDirectory $WorkingDirectory `
         -EnvironmentVariables $EnvironmentVariables
     $Info = [Diagnostics.ProcessStartInfo]::new()
     $Info.FileName = $Executable
-    $Info.Arguments = ConvertTo-SwawHarnessWindowsArguments `
+    $Info.Arguments = ConvertTo-OnzoaWindowsArguments `
         -Arguments $Arguments
     $Info.WorkingDirectory = $WorkingDirectory
     $Info.UseShellExecute = $false
@@ -132,7 +132,7 @@ function Invoke-SwawHarnessCapturedProcess {
         $OutputTask = $Process.StandardOutput.ReadToEndAsync()
         $ErrorTask = $Process.StandardError.ReadToEndAsync()
         if (-not $Process.WaitForExit($TimeoutSeconds * 1000)) {
-            Stop-SwawHarnessProcessTree -Process $Process
+            Stop-OnzoaProcessTree -Process $Process
             throw "Process timed out after $TimeoutSeconds seconds: $Executable"
         }
         $Process.WaitForExit()
@@ -146,7 +146,7 @@ function Invoke-SwawHarnessCapturedProcess {
     }
 }
 
-function Invoke-SwawHarnessInheritedProcess {
+function Invoke-OnzoaInheritedProcess {
     param(
         [Parameter(Mandatory = $true)][string]$Executable,
         [Parameter(Mandatory = $true)]
@@ -162,14 +162,14 @@ function Invoke-SwawHarnessInheritedProcess {
     if ($TimeoutSeconds -le 0) {
         throw 'Process timeout must be positive.'
     }
-    Assert-SwawHarnessExternalProcessPathBudget `
+    Assert-OnzoaExternalProcessPathBudget `
         -Executable $Executable `
         -Arguments $Arguments `
         -WorkingDirectory $WorkingDirectory `
         -EnvironmentVariables $EnvironmentVariables
     $Info = [Diagnostics.ProcessStartInfo]::new()
     $Info.FileName = $Executable
-    $Info.Arguments = ConvertTo-SwawHarnessWindowsArguments `
+    $Info.Arguments = ConvertTo-OnzoaWindowsArguments `
         -Arguments $Arguments
     $Info.WorkingDirectory = $WorkingDirectory
     $Info.UseShellExecute = $false
@@ -191,7 +191,7 @@ function Invoke-SwawHarnessInheritedProcess {
     }
     try {
         if (-not $Process.WaitForExit($TimeoutSeconds * 1000)) {
-            Stop-SwawHarnessProcessTree -Process $Process
+            Stop-OnzoaProcessTree -Process $Process
             throw "Process timed out after $TimeoutSeconds seconds: $Executable"
         }
         return [int]$Process.ExitCode
