@@ -8,15 +8,17 @@ Filesystem-based tool fabric for humans and AI.
 
 ## The tool library
 
-Once you’ve written or downloaded a tool, its release goes here.
+All users share one tool library. Each installed release has its own directory.
 
-`data/admin/modules/<Publisher>/<Group>/<Module>/<PlatformTargetId>/<Version>/`
+`data/admin/tools/<Publisher>/<Group>/<Tool>/<PlatformTargetId>/<Version>/`
+
+Each release currently contains one executable and its manifest, `onzoa.tool.json`. The Windows build installs the built-in tools. Support for installing your own tools is planned.
 
 Onzoa expects tools to run from the command line without prompting for input. We also plan to standardize a few environment variables and arguments so you can specify, for instance, how to format logs and where to save them.
 
 ## A home for each user
 
-Let’s create a user called `user1`.
+On Windows, run [`build.cmd`](build.cmd) from the repository root to build Onzoa and set up the admin user. Then create a user called `user1`.
 
 ```powershell
 data/admin.exe core/admin/user/create user1
@@ -26,16 +28,18 @@ Here’s what you get.
 
 - `data/user1.exe` — the user’s own command-line entry point
 - `data/user1/` — a home for the user’s data
-- `data/user1/map/core/` — a copy of the admin’s built-in skill map. From here on, the two copies can change independently.
+- `data/user1/trees/core/` — a copy of the admin’s built-in skill tree. From here on, the two copies can change independently.
 
-## Skill maps
+One Windows account can have several Onzoa users. Onzoa doesn’t yet restrict access to administrative skills by user.
 
-Name a way to use a tool, and you have a skill. Arrange skills in a directory tree, and you have a skill map.
+## Skill trees
 
-Here’s where two skills live in the built-in [`core`](data/admin/map/core/) map.
+Name a way to use a tool, and you have a skill. Arrange skills in a directory tree, and you have a skill tree.
+
+Here’s where two skills live in the built-in [`core`](data/admin/trees/core/) tree.
 
 ```text
-map/
+trees/
 └── core/
     ├── admin/
     │   └── user/
@@ -45,11 +49,11 @@ map/
         └── skill.toml
 ```
 
-Each skill has a `skill.toml` file that says which tool to run and which arguments to pass every time. Here’s the one for [`core/helloworld`](data/admin/map/core/helloworld/skill.toml).
+Each skill has a `skill.toml` file that says which tool to run and which arguments to pass every time. Here’s the one for [`core/helloworld`](data/admin/trees/core/helloworld/skill.toml).
 
 ```toml
-schema = "swaw.harness.skill/v2"
-module = "swaw/templates/helloworld"
+schema = "onzoa.skill/v2"
+tool = "onzoa/templates/helloworld"
 version = "1.*"
 executable = "helloworld.exe"
 arguments = []
@@ -58,14 +62,16 @@ arguments = []
 ## Run a skill
 
 ```powershell
-# Browse the built-in skill map
+# Browse the built-in skill tree
 data/user1.exe core/.help 4 --language en
 
 # Say hello. Prints Hello, Onzoa!
 data/user1.exe core/helloworld Onzoa
 ```
 
-## Run a branch of a skill map (planned)
+Browsing with `/.help` doesn’t create a run. When you run a skill, the CLI prints `[RUN] <RunId>` to standard error. You can inspect the run record in `data/user1/runs/<RunId>/run.json`.
+
+## Run a branch of a skill tree (planned)
 
 ```powershell
 # Follow the declared execution order
@@ -80,7 +86,7 @@ data/user1.exe office/invoice/.tree.no-structure
 
 ## Run skills from the web (planned)
 
-Onzoa will turn the directory tree into a web interface with Miller columns. You’ll be able to browse the map one column at a time and run a single skill or a whole branch.
+Onzoa will turn the directory tree into a web interface with Miller columns. You’ll be able to browse the tree one column at a time and run a single skill or a whole branch.
 
 ## From solving a problem once to knowing how to solve it again
 
@@ -126,6 +132,6 @@ The future is not agents that work. It’s digital beings that continue.
 
 ## Where things stand
 
-On Windows, you can already create users, browse the built-in skill map, run individual skills and inspect run records.
+On Windows, you can already create users, browse the built-in skill tree, run individual skills and inspect run records.
 
-We’re planning support for custom skill maps, workflows and a web interface. One question we’d like to explore is how people and AI can learn from each run and keep improving their skills.
+We’re planning support for custom skill trees, workflows and a web interface. One question we’d like to explore is how people and AI can learn from each run and keep improving their skills.
