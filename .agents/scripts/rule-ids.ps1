@@ -43,6 +43,7 @@ foreach ($RelativePath in $Files) {
     $Section = ''
     $Heading = ''
     $DeclaredPrefix = $null
+    $Sections = @{}
     $FenceCharacter = ''
     $FenceLength = 0
 
@@ -67,6 +68,12 @@ foreach ($RelativePath in $Files) {
 
         if ($Line -cmatch '^## (.+)$') {
             $Heading = $Matches[1]
+            if ($IsAgentFile -and $Heading -cin @('Scope', 'Accepted', 'Open', 'Maintainer Notes')) {
+                if ($Sections.ContainsKey($Heading)) {
+                    throw "Duplicate $Heading section: $RelativePath"
+                }
+                $Sections[$Heading] = 0
+            }
             if ($IsAgentFile -and $Heading -ceq 'Proposed') {
                 throw "Use Open for unresolved rules: $RelativePath"
             }
@@ -96,6 +103,19 @@ foreach ($RelativePath in $Files) {
             $DeclaredPrefix = $CandidatePrefix
         }
 
+        # Retired IDs keep their file owner and number without becoming active rules.
+        if ($IsAgentFile -and $Line -cmatch '^- 已停用 `([A-Z][A-Z0-9-]*-[0-9]{3})`') {
+            if ($Heading -cne 'Maintainer Notes') {
+                throw "Retired IDs belong in Maintainer Notes: $RelativePath"
+            }
+            $Rules.Add([pscustomobject]@{
+                    Id = $Matches[1]
+                    Section = 'Retired'
+                    File = $NormalizedPath
+                })
+            continue
+        }
+
         if ($Line -cmatch
             '^- \*\*([A-Za-z][A-Za-z0-9-]*-[0-9]{3}) \p{Pd} ') {
             $RuleId = $Matches[1]
@@ -109,6 +129,7 @@ foreach ($RelativePath in $Files) {
             if (-not $IsActiveSection) {
                 throw "Rule declarations are only valid under Accepted or Open: $RelativePath"
             }
+            if ($IsAgentFile) { $Sections[$Section]++ }
             $Rules.Add([pscustomobject]@{
                     Id = $RuleId
                     Section = $Section
@@ -117,6 +138,17 @@ foreach ($RelativePath in $Files) {
         }
     }
 
+    if ($IsAgentFile) {
+        foreach ($Required in @('Scope', 'Accepted', 'Open')) {
+            if (-not $Sections.ContainsKey($Required)) {
+                throw "Missing $Required section: $RelativePath"
+            }
+        }
+        if ($NormalizedPath -cnotin @('AGENTS.md', 'admin/author/onzoa/core/AGENTS.md') -and
+            ($Sections.Accepted -gt 5 -or $Sections.Open -gt 3)) {
+            throw "Domain rule limit exceeded (5 Accepted, 3 Open): $RelativePath"
+        }
+    }
     if ($null -ne $DeclaredPrefix) {
         $Owners.Add([pscustomobject]@{
                 Prefix = $DeclaredPrefix
@@ -182,9 +214,11 @@ foreach ($Owner in $Owners) {
             $_.Section -in @('Accepted', 'Open')
         }
     )
-    $ForeignActive = @($ActiveRules | Where-Object { $_.Id -cnotmatch $OwnedPattern })
-    if ($ForeignActive.Count -gt 0) {
-        throw "$($Owner.File) has active IDs outside prefix $($Owner.Prefix): $($ForeignActive.Id -join ', ')"
+    $ForeignIds = @($Rules | Where-Object {
+        $_.File -ceq $Owner.File -and $_.Id -cnotmatch $OwnedPattern
+    })
+    if ($ForeignIds.Count -gt 0) {
+        throw "$($Owner.File) has IDs outside prefix $($Owner.Prefix): $($ForeignIds.Id -join ', ')"
     }
 
     $ForeignOwned = @(
@@ -199,9 +233,6 @@ foreach ($Owner in $Owners) {
     if ($ActiveRules.Count -eq 0) {
         throw "$($Owner.File) declares prefix $($Owner.Prefix) without an active rule."
     }
-    if (@($ActiveRules | Where-Object Id -ceq "$($Owner.Prefix)-001").Count -ne 1) {
-        throw "$($Owner.File) must have exactly one active $($Owner.Prefix)-001 rule."
-    }
 
     $Maximum = 0
     $OwnedNumbers = [System.Collections.Generic.HashSet[int]]::new()
@@ -210,6 +241,7 @@ foreach ($Owner in $Owners) {
             throw "Cannot parse the suffix of $($Rule.Id)."
         }
         $Number = [int]$Matches[1]
+        if ($Number -eq 0) { throw "Rule numbers start at 001: $($Rule.Id)" }
         [void]$OwnedNumbers.Add($Number)
         if ($Number -gt $Maximum) {
             $Maximum = $Number
@@ -224,7 +256,7 @@ foreach ($Owner in $Owners) {
                 '{0}-{1:000}' -f $Owner.Prefix, $_
             }
         )
-        throw "Prefix $($Owner.Prefix) has missing current IDs: $($MissingIds -join ', ')"
+        throw "Prefix $($Owner.Prefix) has unaccounted IDs: $($MissingIds -join ', ')"
     }
     if ($Maximum -ge 999) {
         throw "Prefix $($Owner.Prefix) has exhausted its three-digit sequence."
@@ -242,12 +274,12 @@ $OrderedResults = @($Results | Sort-Object Prefix)
 if ([string]::IsNullOrWhiteSpace($Prefix)) {
     $OrderedResults | Format-Table Prefix, Maximum, NextId, File -AutoSize
     Write-Host (
-        '[PASS] {0} current Rule IDs are unique; {1} current prefixes each have one file owner; {2} AGENTS.md owners declare a contiguous 001-based local prefix.' -f
-        $Rules.Count,
-        $CurrentPrefixGroups.Count,
+        '[PASS] {0} active and {1} retired Rule IDs, {2} unique owners, no gaps.' -f
+        @($Rules | Where-Object Section -cne 'Retired').Count,
+        @($Rules | Where-Object Section -ceq 'Retired').Count,
         $Owners.Count
     )
-    exit 0
+    return
 }
 
 $Requested = $Prefix.Trim().ToUpperInvariant()

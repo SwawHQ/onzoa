@@ -10,7 +10,7 @@ Filesystem-based tool fabric for humans and AI.
 
 All users share one tool library. Each installed release has its own directory.
 
-`data/admin/tools/<Publisher>/<Group>/<Tool>/<PlatformTargetId>/<Version>/`
+`admin/tools/<Publisher>/<Group>/<Tool>/<PlatformTargetId>/<Version>/`
 
 Each release currently contains one executable and its manifest, `onzoa.tool.json`. The Windows build installs the built-in tools. Support for installing your own tools is planned.
 
@@ -21,14 +21,14 @@ Onzoa expects tools to run from the command line without prompting for input. We
 On Windows, run [`build.cmd`](build.cmd) from the repository root to build Onzoa and set up the admin user. Then create a user called `user1`.
 
 ```powershell
-data/admin.exe core/admin/user/create user1
+.\admin.exe core/admin/user/create user1
 ```
 
 Here’s what you get.
 
-- `data/user1.exe` — the user’s own command-line entry point
-- `data/user1/` — a home for the user’s data
-- `data/user1/trees/core/` — a copy of the admin’s built-in skill tree. From here on, the two copies can change independently.
+- `user1.exe` — the user’s own command-line entry point
+- `user1/` — a home for the user’s data
+- `user1/trees/core/` — a copy of the admin’s built-in skill tree. From here on, the two copies can change independently.
 
 One Windows account can have several Onzoa users. Onzoa doesn’t yet restrict access to administrative skills by user.
 
@@ -36,7 +36,7 @@ One Windows account can have several Onzoa users. Onzoa doesn’t yet restrict a
 
 Name a way to use a tool, and you have a skill. Arrange skills in a directory tree, and you have a skill tree.
 
-Here’s where two skills live in the built-in [`core`](data/admin/trees/core/) tree.
+Here’s where two skills live in the built-in [`core`](admin/trees/core/) tree.
 
 ```text
 trees/
@@ -49,7 +49,7 @@ trees/
         └── skill.toml
 ```
 
-Each skill has a `skill.toml` file that says which tool to run and which arguments to pass every time. Here’s the one for [`core/helloworld`](data/admin/trees/core/helloworld/skill.toml).
+Each skill has a `skill.toml` file that says which tool to run and which arguments to pass every time. Here’s the one for [`core/helloworld`](admin/trees/core/helloworld/skill.toml).
 
 ```toml
 schema = "onzoa.skill/v2"
@@ -63,25 +63,25 @@ arguments = []
 
 ```powershell
 # Browse the built-in skill tree
-data/user1.exe core/.help 4 --language en
+.\user1.exe core/.help 4 --language en
 
 # Say hello. Prints Hello, Onzoa!
-data/user1.exe core/helloworld Onzoa
+.\user1.exe core/helloworld Onzoa
 ```
 
-Browsing with `/.help` doesn’t create a run. When you run a skill, the CLI prints `[RUN] <RunId>` to standard error. You can inspect the run record in `data/user1/runs/<RunId>/run.json`.
+Browsing with `/.help` doesn’t create a run. When you run a skill, the CLI prints `[RUN] <RunId>` to standard error. You can inspect the run record in `user1/runs/<RunId>/run.json`.
 
 ## Run a branch of a skill tree (planned)
 
 ```powershell
 # Follow the declared execution order
-data/user1.exe office/invoice/.tree
+.\user1.exe office/invoice/.tree
 
 # Run descendants only after their parent skill succeeds
-data/user1.exe office/invoice/.tree.parent-success
+.\user1.exe office/invoice/.tree.parent-success
 
 # Ignore ordering imposed by the directory tree
-data/user1.exe office/invoice/.tree.no-structure
+.\user1.exe office/invoice/.tree.no-structure
 ```
 
 ## Run skills from the web (planned)
@@ -116,7 +116,7 @@ That gives agents another way to work, and people more tools they can use direct
 
 ## Building up digital experience (planned)
 
-Each run gets a directory of its own, such as `data/user1/runs/<RunId>/`. We’d like to keep a full record there, from the arguments, prompts and package versions to the conversations with the model and the results.
+Each run gets a directory of its own, such as `user1/runs/<RunId>/`. We’d like to keep a full record there, from the arguments, prompts and package versions to the conversations with the model and the results.
 
 People and agents could then trace a problem, replay a run, or walk through it visually. Over time, those runs could add up to experience both can draw on.
 

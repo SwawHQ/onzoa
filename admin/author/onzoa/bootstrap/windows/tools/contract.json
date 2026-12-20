@@ -1,0 +1,30 @@
+{
+  "schema": "onzoa.tools-build/v5",
+  "staticCrt": true,
+  "artifacts": [
+    {
+      "package": "onzoa-helloworld",
+      "tool": "onzoa/templates/helloworld",
+      "version": "1.0.0",
+      "buildArtifact": "onzoa-helloworld.exe",
+      "artifact": "helloworld.exe",
+      "maximumBytes": 16777216
+    },
+    {
+      "package": "onzoa-dev",
+      "tool": "onzoa/core/dev",
+      "version": "1.0.9",
+      "buildArtifact": "onzoa-dev.exe",
+      "artifact": "onzoa-dev.exe",
+      "maximumBytes": 16777216
+    },
+    {
+      "package": "onzoa-admin",
+      "tool": "onzoa/core/admin",
+      "version": "1.0.14",
+      "buildArtifact": "onzoa-admin.exe",
+      "artifact": "onzoa-admin.exe",
+      "maximumBytes": 16777216
+    }
+  ]
+}

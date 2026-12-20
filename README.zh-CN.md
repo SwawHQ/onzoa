@@ -6,7 +6,7 @@
 
 所有用户共享一个工具库。每个已安装的工具版本都有独立的发布目录。
 
-`data/admin/tools/<Publisher>/<Group>/<Tool>/<PlatformTargetId>/<Version>/`
+`admin/tools/<Publisher>/<Group>/<Tool>/<PlatformTargetId>/<Version>/`
 
 目前每个发布目录包含一个可执行文件和一份清单 `onzoa.tool.json`。Windows 构建流程会安装内置工具。安装自定义工具的功能仍在规划中。
 
@@ -17,14 +17,14 @@ Onzoa 要求工具能通过命令行无交互地运行。我们还计划约定�
 在 Windows 上，从仓库根目录运行 [`build.cmd`](build.cmd)，完成构建并初始化 Admin 用户。然后创建一个名为 `user1` 的用户。
 
 ```powershell
-data/admin.exe core/admin/user/create user1
+.\admin.exe core/admin/user/create user1
 ```
 
 创建后，会得到：
 
-- `data/user1.exe` 专用命令入口
-- `data/user1/` 用户主目录
-- `data/user1/trees/core/` 从 Admin 用户复制的内置技能树。复制后，两棵树可以各自修改。
+- `user1.exe` 专用命令入口
+- `user1/` 用户主目录
+- `user1/trees/core/` 从 Admin 用户复制的内置技能树。复制后，两棵树可以各自修改。
 
 同一个 Windows 账户可以拥有多个 Onzoa 用户。目前 Onzoa 还没有按用户限制管理技能的调用权限。
 
@@ -32,7 +32,7 @@ data/admin.exe core/admin/user/create user1
 
 给工具的一种用法取个名字，就有了一项技能。把技能按目录树组织起来，就得到了一棵技能树。
 
-内置技能树 [`core`](data/admin/trees/core/) 中的两项技能就放在下面这些目录里。
+内置技能树 [`core`](admin/trees/core/) 中的两项技能就放在下面这些目录里。
 
 ```text
 trees/
@@ -45,7 +45,7 @@ trees/
         └── skill.toml
 ```
 
-每项技能都用一份 `skill.toml` 声明要调用的工具及其固定参数。以 [`core/helloworld`](data/admin/trees/core/helloworld/skill.toml) 为例。
+每项技能都用一份 `skill.toml` 声明要调用的工具及其固定参数。以 [`core/helloworld`](admin/trees/core/helloworld/skill.toml) 为例。
 
 ```toml
 schema = "onzoa.skill/v2"
@@ -59,25 +59,25 @@ arguments = []
 
 ```powershell
 # 浏览内置技能树
-data/user1.exe core/.help 4 --language zh-CN
+.\user1.exe core/.help 4 --language zh-CN
 
 # 调用问候技能，输出 Hello, Onzoa!
-data/user1.exe core/helloworld Onzoa
+.\user1.exe core/helloworld Onzoa
 ```
 
-用 `/.help` 浏览技能树不会创建运行记录。执行技能时，命令行会将 `[RUN] <RunId>` 输出到标准错误。你可以在 `data/user1/runs/<RunId>/run.json` 中查看运行记录。
+用 `/.help` 浏览技能树不会创建运行记录。执行技能时，命令行会将 `[RUN] <RunId>` 输出到标准错误。你可以在 `user1/runs/<RunId>/run.json` 中查看运行记录。
 
 ## 执行技能子树（规划中）
 
 ```powershell
 # 普通执行，遵循声明的执行顺序
-data/user1.exe office/invoice/.tree
+.\user1.exe office/invoice/.tree
 
 # 父节点执行成功后，才执行其后代
-data/user1.exe office/invoice/.tree.parent-success
+.\user1.exe office/invoice/.tree.parent-success
 
 # 忽略目录层级产生的执行顺序
-data/user1.exe office/invoice/.tree.no-structure
+.\user1.exe office/invoice/.tree.no-structure
 ```
 
 ## 在 Web UI 中调用（规划中）
@@ -108,7 +108,7 @@ data/user1.exe office/invoice/.tree.no-structure
 
 ## 积累数字化经验（规划中）
 
-每次运行都有自己的目录，例如 `data/user1/runs/<RunId>/`。我们希望在已有的参数、工具版本和执行结果之外，进一步保存提示词、模型对话等信息，方便追踪问题、重播和可视化审查，让人和 AI 都能从中积累经验。
+每次运行都有自己的目录，例如 `user1/runs/<RunId>/`。我们希望在已有的参数、工具版本和执行结果之外，进一步保存提示词、模型对话等信息，方便追踪问题、重播和可视化审查，让人和 AI 都能从中积累经验。
 
 ## 循环
 
