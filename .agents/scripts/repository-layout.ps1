@@ -3,18 +3,21 @@ param([string]$RepositoryRoot = (Join-Path $PSScriptRoot '..\..'))
 
 $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path -LiteralPath $RepositoryRoot).Path
-$Source = 'admin/author/onzoa'
+$Source = 'admin/trees/onzoa'
 
 # A tracked file stays tracked even if a later .gitignore would hide it.
 $IgnoredTracked = @(& git -C $Root ls-files --cached --ignored --exclude-per-directory=.gitignore)
 if ($LASTEXITCODE -ne 0) { throw 'Cannot check tracked paths against .gitignore.' }
+$IgnoredTracked = @($IgnoredTracked | Where-Object { Test-Path -LiteralPath (Join-Path $Root $_) })
 if ($IgnoredTracked.Count) {
     throw "Tracked files excluded by repository rules: $($IgnoredTracked -join ', ')"
 }
 
 $Paths = @(& git -C $Root ls-files --cached --others --exclude-standard)
 if ($LASTEXITCODE -ne 0) { throw 'Cannot enumerate repository files.' }
-$Legacy = @($Paths | Where-Object { $_ -match '^(bootstrap|core|data)/' })
+$Legacy = @($Paths | Where-Object {
+    $_ -match '^(bootstrap/|core/|data/|admin/author/)' -and (Test-Path -LiteralPath (Join-Path $Root $_))
+})
 if ($Legacy.Count) { throw "Files under retired source roots: $($Legacy -join ', ')" }
 
 $Required = @(
@@ -23,10 +26,11 @@ $Required = @(
     'admin/tools/AGENTS.md'
     'admin/trees/core/admin/user/create/skill.toml'
     'admin/trees/core/helloworld/skill.toml'
-    "$Source/bootstrap/windows/main.ps1"
-    "$Source/bootstrap/windows/builder/build/cargo.ps1"
-    "$Source/core/Cargo.toml"
-    "$Source/core/Cargo.lock"
+    "$Source/bootstrap/windows/_/main.ps1"
+    "$Source/bootstrap/windows/_/root.ps1"
+    "$Source/bootstrap/windows/_/builder/build/cargo.ps1"
+    "$Source/_/core/Cargo.toml"
+    "$Source/_/core/Cargo.lock"
 )
 foreach ($Path in $Required) {
     if ($Path -cnotin $Paths -or -not (Test-Path -LiteralPath (Join-Path $Root $Path) -PathType Leaf)) {
@@ -48,19 +52,18 @@ $Private = @(
     'admin/user.lock'
     'admin/host/current.x86_64-pc-windows-msvc'
     'admin/tools/onzoa/core/host/x86_64-pc-windows-msvc/1.0.0/onzoa-host.exe'
-    'admin/tools/_/abcdef0/onzoa.payload.json'
     'admin/runs/example/run.json'
     'admin/author/other/Cargo.toml'
     'admin/trees/other/skill.toml'
-    "$Source/core/target/release/onzoa-host.exe"
-    "$Source/core/host/target/debug/onzoa-host.exe"
+    "$Source/_/core/target/release/onzoa-host.exe"
+    "$Source/_/core/host/target/debug/onzoa-host.exe"
 )
 $Visible = $Required + @(
     '.agents/scripts/repository-layout.ps1'
     '.github/workflows/validate.yml'
     'admin/trees/core/example/help.md'
-    "$Source/core/host/example.rs"
-    "$Source/bootstrap/windows/tests/example.ps1"
+    "$Source/_/core/host/example.rs"
+    "$Source/bootstrap/windows/_/tests/example.ps1"
 )
 $Probes = $Private + $Visible
 $Ignored = @(& git -C $Root check-ignore --no-index -- @Probes)

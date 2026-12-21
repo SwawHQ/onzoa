@@ -5,5 +5,5 @@ setlocal
   -NoLogo ^
   -NoProfile ^
   -ExecutionPolicy Bypass ^
-  -File "%~dp0admin\author\onzoa\bootstrap\windows\main.ps1"
+  -File "%~dp0admin\trees\onzoa\bootstrap\windows\_\main.ps1"
 exit /b %errorlevel%

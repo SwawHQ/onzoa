@@ -1,0 +1,23 @@
+# Host
+
+## Scope
+
+本文件适用于 `admin/trees/onzoa/_/core/host/`，Rule ID 前缀为 `CORE-HOST`。
+
+Host 只组合技能调用解析、帮助读取、Run 建立、进程监督和响应转发。独立 Tool Release 拥有各自的领域行为。
+
+## Accepted
+
+- **CORE-HOST-002 — 当前 Windows 实现只支持批处理调用。** Host 仅接受同一 Windows 登录会话的本机命名管道调用，一次连接只承载一次命令，工具 stdin 固定关闭。工具 stdout、UTF-8 文本 stdout、工具 stderr、退出码和已建立 Run 的 RunId 元数据使用独立响应帧。用户 CLI 和 Host 使用 `ONZO` 标识的 v3 消息帧。直接在 OnzoaRoot 下定位 UserHome 的用户 CLI 和 Host 使用 v4 命名管道，Host 同时使用 v4 互斥体，避免与旧 `data/` 布局下驻留的 v3 Host 冲突。
+- **CORE-HOST-003 — 调用只来自受信技能声明。** 调用方只提交技能调用目标与动态参数。Host 通过 `admin/trees/onzoa/_/core/protocol` 分离 SkillTreeId、可选 SkillPath 和 InvocationMethod，`node` 必须在验证非空 SkillPath、目标 `skill.toml` 和已安装 Tool Release 后才建立 Run 与进程。`/.help` 遵循 [CORE-010](../AGENTS.md#accepted)。未知点号选择器必须拒绝，`/.tree`、`/.tree.parent-success`、`/.tree.no-structure` 与 `/.plan` 须明确报告尚未实现，禁止把它们作为真实 SkillPath 处理。
+- **CORE-HOST-004 — 工具进程树受 Host 监督。** Windows Host 必须在恢复工具主线程前把进程加入启用 `KILL_ON_JOB_CLOSE` 的独立 Job Object；调用方断开或 Host 退出时不得遗留该调用的工具进程树。
+- **CORE-HOST-006 — 普通用户启动受生命周期约束。** 固定 Admin 用户不使用 `user.json`；其他 UserId 的 Host 冷启动前必须读取该 UserHome 根下的严格 `onzoa.user/v1` 记录，并验证 `<OnzoaRoot>/<UserId>.exe` 是名称规范、非 reparse 且长度和 SHA-256 与记录一致，只有身份匹配且生命周期为 `active` 时才可建立命名管道。该检查只确认创建已提交，不构成 SkillPath、工具或管理操作授权。
+- **CORE-HOST-007 — Host 拥有单节点 Run 生命周期。** 通过 `CORE-HOST-003` 验证后，Host 生成新的 RunId，按需创建 `runs/`，排他建立 Run 根，并在工具启动前建立节点工作目录、写入 `onzoa.run/v1` 的 `run.json`。初始记录为 `running`，固化 RunId、开始时间、技能调用目标、`node` 方法、解析后的 ToolId、精确版本、PlatformTargetId、executable 名称、长度和 SHA-256，以及按 Windows UTF-16 code unit 无损编码的固定与动态参数。记录建立后须先通过独立响应帧返回同一个 RunId，随后以节点工作目录启动工具。工具退出后以同目录暂存文件原子替换完整记录，写入 `completed` 和退出码，监督失败则写入 `failed` 和错误。工具 stdout 与 stderr 保持各自的通道，结构化日志协议留待定义。实现见 [Run 记录](run.rs)。
+
+## Open
+
+- **CORE-HOST-005 — 后台任务与历史运行操作。** 当前只为前台单节点执行保存 `run.json` 和节点工作目录。后台任务查询、跨 Host 重连、历史 Run 选择、重播、重试和保留清理尚未实现，首次真实长任务或历史运行操作出现前不得扩展当前单次连接协议。重播和重试须创建新 RunId 并另行引用来源 Run。
+
+## Maintainer Notes
+
+- 已停用 `CORE-HOST-001`，Host 的职责见本文件 Scope，进程与用户的关系见[根目录核心术语](../../../../../../AGENTS.md#核心术语)。

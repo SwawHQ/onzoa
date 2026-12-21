@@ -17,15 +17,13 @@
 !/admin/AGENTS.md
 !/admin/trees/
 !/admin/tools/
-!/admin/author/
 
 /admin/trees/*
 !/admin/trees/AGENTS.md
 !/admin/trees/core/
+!/admin/trees/onzoa/
 
 /admin/tools/*
 !/admin/tools/AGENTS.md
 
-/admin/author/*
-!/admin/author/onzoa/
-/admin/author/onzoa/core/**/target/
+/admin/trees/onzoa/_/core/**/target/

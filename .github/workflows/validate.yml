@@ -58,45 +58,45 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $dataRepo = Join-Path $PWD 'data.repo'
-          & .\admin\author\onzoa\bootstrap\windows\tests\root-build.ps1
-          & .\admin\author\onzoa\bootstrap\windows\tests\main.ps1 `
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\root-build.ps1
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\main.ps1 `
             -DataRepo $dataRepo
 
       - name: Verify downloads, installation and toolchain records
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
-          & .\admin\author\onzoa\bootstrap\windows\tests\artifact.ps1
-          & .\admin\author\onzoa\bootstrap\windows\tests\install-publish.ps1
-          & .\admin\author\onzoa\bootstrap\windows\tests\msvc-assembly.ps1
-          & .\admin\author\onzoa\bootstrap\windows\tests\msvc-inventory.ps1
-          & .\admin\author\onzoa\bootstrap\windows\tests\msvc-manifest.ps1
-          & .\admin\author\onzoa\bootstrap\windows\tests\msvc-payload.ps1
-          & .\admin\author\onzoa\bootstrap\windows\tests\rust-inventory.ps1
-          & .\admin\author\onzoa\bootstrap\windows\tests\toolchain.ps1
-          & .\admin\author\onzoa\bootstrap\windows\tests\toolchain-command.ps1
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\artifact.ps1
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\install-publish.ps1
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\msvc-assembly.ps1
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\msvc-inventory.ps1
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\msvc-manifest.ps1
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\msvc-payload.ps1
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\rust-inventory.ps1
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\toolchain.ps1
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\toolchain-command.ps1
 
       - name: Verify inventory compatibility with Windows PowerShell
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          & .\admin\author\onzoa\bootstrap\windows\tests\inventory-cross-runtime.ps1
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\inventory-cross-runtime.ps1
 
       - name: Verify bounded native paths and toolchain locators
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
           $dataRepo = Join-Path $PWD 'data.repo'
-          & .\admin\author\onzoa\bootstrap\windows\tests\path-budget.ps1
-          & .\admin\author\onzoa\bootstrap\windows\tests\process.ps1 `
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\path-budget.ps1
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\process.ps1 `
             -DataRepo $dataRepo
-          & .\admin\author\onzoa\bootstrap\windows\tests\toolchain-locator.ps1 `
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\toolchain-locator.ps1 `
             -DataRepo $dataRepo
-          & .\admin\author\onzoa\bootstrap\windows\tests\toolchain-concurrency.ps1 `
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\toolchain-concurrency.ps1 `
             -DataRepo $dataRepo
-          $contract = Get-Content -Raw .\admin\author\onzoa\bootstrap\windows\contract.json | ConvertFrom-Json
+          $contract = Get-Content -Raw .\admin\trees\onzoa\bootstrap\windows\_\contract.json | ConvertFrom-Json
           $pointer = Join-Path $dataRepo "windows.release\current.$($contract.platformTargetId)"
-          & .\admin\author\onzoa\bootstrap\windows\tests\deep-path.ps1 `
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\deep-path.ps1 `
             -DataRepo $dataRepo `
             -ExpectedReleaseId ([IO.File]::ReadAllText($pointer).Trim())
 
@@ -105,28 +105,28 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $dataRepo = Join-Path $PWD 'data.repo'
-          & .\admin\author\onzoa\bootstrap\windows\tests\core-rust.ps1 `
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\core-rust.ps1 `
             -DataRepo $dataRepo
-          & .\admin\author\onzoa\bootstrap\windows\tests\skill-invocation.ps1 `
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\skill-invocation.ps1 `
             -DataRepo $dataRepo
 
       - name: Verify publication safety, concurrency and artifact limits
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
-          & .\admin\author\onzoa\bootstrap\windows\tests\pe-import-pattern.ps1
-          & .\admin\author\onzoa\bootstrap\windows\tests\product-artifact-bounds.ps1
-          & .\admin\author\onzoa\bootstrap\windows\tests\release-safety.ps1
-          & .\admin\author\onzoa\bootstrap\windows\tests\publication-concurrency.ps1
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\pe-import-pattern.ps1
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\product-artifact-bounds.ps1
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\release-safety.ps1
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\publication-concurrency.ps1
 
       - name: Verify Bootstrap release and product builds
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
           $dataRepo = Join-Path $PWD 'data.repo'
-          & .\admin\author\onzoa\bootstrap\windows\tests\bootstrap-release.ps1 `
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\bootstrap-release.ps1 `
             -DataRepo $dataRepo
-          & .\admin\author\onzoa\bootstrap\windows\tests\build-determinism.ps1 `
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\build-determinism.ps1 `
             -DataRepo $dataRepo
-          & .\admin\author\onzoa\bootstrap\windows\tests\user.ps1 `
+          & .\admin\trees\onzoa\bootstrap\windows\_\tests\user.ps1 `
             -DataRepo $dataRepo
