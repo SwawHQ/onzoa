@@ -51,7 +51,6 @@ function Publish-OnzoaInstallDirectory {
     [void][IO.Directory]::CreateDirectory(
         (Split-Path -Path $TargetPath -Parent)
     )
-    $Published = $false
 
     try {
         if (Test-OnzoaPathExists -Path $TargetPath) {
@@ -62,7 +61,6 @@ function Publish-OnzoaInstallDirectory {
             -Destination $TargetPath `
             -ControlledRoot $ControlledRoot `
             -Activity 'publishing the staged installation'
-        $Published = $true
         if (-not (Invoke-OnzoaInstallValidation `
             -Validate $Validate `
             -InstallRoot $TargetPath `
@@ -70,25 +68,6 @@ function Publish-OnzoaInstallDirectory {
         )) {
             throw "Published $Name installation failed validation."
         }
-    } catch {
-        $PublishError = $_
-        if ($Published -and
-            (Test-OnzoaPathExists -Path $TargetPath)) {
-            try {
-                Remove-OnzoaControlledPathWithRetry `
-                    -Path $TargetPath `
-                    -ControlledRoot $ControlledRoot `
-                    -Activity 'removing a failed content-addressed installation'
-            } catch {
-                throw (
-                    "Publishing $Name failed and the invalid target could " +
-                    "not be removed: '$TargetPath'. Original error: " +
-                    "$($PublishError.Exception.Message). Cleanup error: " +
-                    $_.Exception.Message
-                )
-            }
-        }
-        throw $PublishError
     } finally {
         if (Test-OnzoaPathExists -Path $StagedPath) {
             Remove-OnzoaControlledResidues `

@@ -414,6 +414,9 @@ try {
     foreach ($Entry in $Plan.EnvironmentVariables.GetEnumerator()) {
         $TestEnvironment[$Entry.Key] = $Entry.Value
     }
+    $TestEnvironment['ONZOA_TEST_TOOLCHAIN_ROOT'] = $SharedContext.OnzoaRoot
+    $TestEnvironment['ONZOA_TEST_RUST_VERSION'] = $PlatformContract.RustReleaseVersion
+    $TestEnvironment['ONZOA_TEST_MSVC_VERSION'] = $PlatformContract.MsvcReleaseVersion
     $TestEnvironment['ONZOA_TEST_ONZOA_ROOT'] = `
         $TestRoot
     $TestEnvironment['ONZOA_TEST_HELLOWORLD_VERSION'] = `
@@ -439,7 +442,7 @@ try {
             '--lib',
             '--target', $PlatformContract.PlatformTargetId,
             '--target-dir', $CargoTargetRoot,
-            'tool_release::tests::isolated_installed_',
+            'tool_release::tests::installed_tests::isolated_installed_',
             '--',
             '--ignored'
         ) `
@@ -447,7 +450,7 @@ try {
         -EnvironmentVariables $TestEnvironment `
         -UnsetEnvironmentVariables $Plan.UnsetEnvironmentVariables `
         -TimeoutSeconds 1800
-    if ($Result.ExitCode -ne 0) {
+    if ($Result.ExitCode -ne 0 -or $Result.Output -notmatch '3 passed') {
         throw (
             "Installed Skill invocation failed with exit code $($Result.ExitCode). " +
             "$($Result.Error) $($Result.Output)"

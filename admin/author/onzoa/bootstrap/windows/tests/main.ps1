@@ -14,6 +14,8 @@ function Assert-MainTest {
 
 $WindowsRoot = Split-Path -Path $PSScriptRoot -Parent
 . (Join-Path $WindowsRoot 'builder\contract.ps1')
+. (Join-Path $WindowsRoot 'builder\context.ps1')
+. (Join-Path $WindowsRoot 'toolchain\lifecycle.ps1')
 . (Join-Path $WindowsRoot 'tools\contract.ps1')
 . (Join-Path $WindowsRoot 'host\contract.ps1')
 if ([string]::IsNullOrWhiteSpace($DataRepo)) {
@@ -92,9 +94,24 @@ $FirstAdminUserCliWriteTime = (Get-Item `
 $FirstHostVersionPointerWriteTime = (Get-Item `
     -LiteralPath $HostVersionPointer).LastWriteTimeUtc
 
+$Context = New-OnzoaWindowsBootstrapContext -DataRepo $DataRepo
+$Installed = Get-OnzoaBootstrapToolchain $Context $PlatformContract -ReadOnly
+$WriteTimes = @{}
+foreach ($Release in @($Installed.Rust, $Installed.Msvc)) {
+    foreach ($Path in @(
+        (Join-Path $Release.Root 'onzoa.tool.json'),
+        (Join-Path $Release.PayloadRoot 'onzoa.payload.json')
+    )) {
+        $WriteTimes[$Path] = [IO.File]::GetLastWriteTimeUtc($Path)
+    }
+}
 $SecondInvocation = @(
     & (Join-Path $WindowsRoot 'main.ps1') 6>&1
 )
+foreach ($Path in $WriteTimes.Keys) {
+    Assert-MainTest ([IO.File]::GetLastWriteTimeUtc($Path) -eq $WriteTimes[$Path]) `
+        "repeated build rewrote $Path"
+}
 $SecondResults = @($SecondInvocation | Where-Object {
     $_ -isnot [Management.Automation.InformationRecord]
 })

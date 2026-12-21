@@ -128,6 +128,12 @@ function Install-OnzoaMsvcIntoToolchainStage {
                 -Context $Context `
                 -MsiPath $MsiPath `
                 -Destination $MsvcRoot
+            # Administrative installs emit a mutable MSI database beside the SDK.
+            # Only the extracted files belong to the portable payload.
+            $Database = Join-Path $MsvcRoot ([IO.Path]::GetFileName($MsiPath))
+            [void](Assert-OnzoaRegularFile -Path $Database -Description 'staged SDK database')
+            Remove-OnzoaControlledPathWithRetry -Path $Database `
+                -ControlledRoot $MsvcRoot -Activity 'discarding the staged SDK database'
         }
 
         $Versions = Complete-OnzoaMsvcAssembly `

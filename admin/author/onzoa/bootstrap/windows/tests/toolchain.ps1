@@ -41,7 +41,8 @@ $DataRepo = Resolve-OnzoaWindowsTestDataRepo `
 $TestRoot = New-OnzoaWindowsTestRunRoot -DataRepo $DataRepo
 $PreviousRustFlags = [Environment]::GetEnvironmentVariable('RUSTFLAGS', 'Process')
 try {
-    $Context = New-OnzoaWindowsBootstrapContext -DataRepo $TestRoot
+    $FixtureData = Join-Path $TestRoot 'data.repo'
+    $Context = New-OnzoaWindowsBootstrapContext -DataRepo $FixtureData
     Assert-ToolchainTest `
         -Condition (
             (Split-Path -Path $TestRoot -Parent) -ceq
@@ -51,27 +52,27 @@ try {
     Assert-ToolchainTest `
         -Condition (
             [string]$Context.DataRepo -ceq
-                [IO.Path]::GetFullPath($TestRoot) -and
+                [IO.Path]::GetFullPath($FixtureData) -and
             [string]$Context.BootstrapReleaseRoot -ceq
-                (Join-Path $TestRoot 'windows.release') -and
+                (Join-Path $FixtureData 'windows.release') -and
             [string]$Context.BuildRoot -ceq
-                (Join-Path $TestRoot 'windows.build') -and
-            [string]$Context.ToolchainRoot -ceq
-                (Join-Path $TestRoot 'windows.tool') -and
+                (Join-Path $FixtureData 'windows.build') -and
+            [string]$Context.PayloadRoot -ceq
+                (Join-Path $TestRoot 'admin\tools\_') -and
             [string]$Context.StageRoot -ceq
-                (Join-Path $TestRoot 'windows.stage') -and
+                (Join-Path $FixtureData 'windows.stage') -and
             [string]$Context.CacheRoot -ceq
-                (Join-Path $TestRoot 'windows.cache') -and
+                (Join-Path $FixtureData 'windows.cache') -and
             [string]$Context.LockRoot -ceq
-                (Join-Path $TestRoot 'windows.locks') -and
+                (Join-Path $FixtureData 'windows.locks') -and
             [string]$Context.LogRoot -ceq
-                (Join-Path $TestRoot 'windows.logs') -and
+                (Join-Path $FixtureData 'windows.logs') -and
             [string]$Context.RustupStageRoot -ceq
-                (Join-Path $TestRoot 'windows.stage\rustup') -and
+                (Join-Path $FixtureData 'windows.stage\rustup') -and
             [string]$Context.DownloadRoot -ceq
-                (Join-Path $TestRoot 'windows.cache\downloads') -and
+                (Join-Path $FixtureData 'windows.cache\downloads') -and
             [string]$Context.CargoHome -ceq
-                (Join-Path $TestRoot 'windows.cache\cargo') -and
+                (Join-Path $FixtureData 'windows.cache\cargo') -and
             -not (Test-Path -LiteralPath (Join-Path $TestRoot 'data')) -and
             -not (Test-Path -LiteralPath (
                 Join-Path $TestRoot 'bootstrap.windows'
@@ -80,38 +81,18 @@ try {
         -Message 'flat DataRepo layout is invalid'
     $Contract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $WindowsRoot 'contract.json')
+    Assert-ToolchainTest (
+        (Get-OnzoaPayloadId $Contract.PlatformTargetId ('a' * 64)) -ceq
+        '4856f575307902a48ac4d07e004f16310a5040e72bfa59d91eb2029d1e4b1ce2'
+    ) 'payload identity does not match the protocol vector'
     $RustupContent = 'rustup fixture'
     $Contract.RustupInitLength = [Text.Encoding]::UTF8.GetByteCount(
         $RustupContent
     )
     $Contract.RustupInitSha256 = Get-OnzoaTextSha256 `
         -Value $RustupContent
-    $ToolchainId = Get-OnzoaToolchainId -Contract $Contract
-    $CollisionId = $ToolchainId.Substring(0, 7) +
-        $(if ($ToolchainId[7] -ceq 'f') { 'e' } else { 'f' }) +
-        $ToolchainId.Substring(8)
-    $CollisionRoot = Join-Path $Context.ToolchainRoot (
-        $ToolchainId.Substring(0, 7)
-    )
-    [void][IO.Directory]::CreateDirectory($CollisionRoot)
-    [IO.File]::WriteAllText(
-        (Join-Path $CollisionRoot 'toolchain.json'),
-        (ConvertTo-OnzoaJsonText -Value ([ordered]@{
-            toolchainId = $CollisionId
-        })),
-        [Text.UTF8Encoding]::new($false)
-    )
-    $InstallRoot = Get-OnzoaToolchainTargetPath `
-        -Context $Context `
-        -Contract $Contract
-    Assert-ToolchainTest `
-        -Condition (
-            [IO.Path]::GetFileName($InstallRoot) -ceq
-                $ToolchainId.Substring(0, 8)
-        ) `
-        -Message 'toolchain locator did not grow after a 7-character collision'
-    $RustRoot = Join-Path $InstallRoot 'r'
-    $MsvcRoot = Join-Path $InstallRoot 'm'
+    $RustRoot = Join-Path $Context.StageRoot 'r'
+    $MsvcRoot = Join-Path $Context.StageRoot 'm'
     [void][IO.Directory]::CreateDirectory($RustRoot)
     [void][IO.Directory]::CreateDirectory($MsvcRoot)
 
@@ -178,32 +159,22 @@ try {
         -UsedPayloads @($MsvcPayload) `
         -MsvcRoot $MsvcRoot `
         -ControlledRoot $Context.DataRepo
-    $Metadata = [ordered]@{
-        schema = 'onzoa.bootstrap.toolchain/v4'
-        toolchainId = $ToolchainId
-        platformTargetId = [string]$Contract.PlatformTargetId
-        rust = $RustRecord
-        msvc = $MsvcRecord
-    }
-    [IO.File]::WriteAllText(
-        (Join-Path $InstallRoot 'toolchain.json'),
-        (ConvertTo-OnzoaJsonText -Value $Metadata),
-        [Text.UTF8Encoding]::new($false)
-    )
-
+    $Rust = Publish-OnzoaToolchainComponent $Context $Contract rust $RustRecord $RustRoot
+    $Msvc = Publish-OnzoaToolchainComponent $Context $Contract msvc $MsvcRecord $MsvcRoot
+    $RustRoot = $Rust.PayloadRoot
+    $MsvcRoot = $Msvc.PayloadRoot
+    Assert-ToolchainTest ($RustRoot -cne $MsvcRoot) 'payload roots must be independent'
     $Toolchain = Get-OnzoaValidToolchain `
         -Context $Context `
-        -Contract $Contract `
-        -InstallRoot $InstallRoot
+        -Contract $Contract
     Assert-ToolchainTest `
         -Condition ($null -ne $Toolchain) `
-        -Message 'complete combined toolchain was not trusted'
+        -Message 'complete split toolchain was not trusted'
     Assert-ToolchainTest `
         -Condition (Test-OnzoaToolchainFullInventory `
             -Context $Context `
-            -Contract $Contract `
-            -InstallRoot $InstallRoot) `
-        -Message 'combined toolchain failed its explicit full audit'
+            -Contract $Contract) `
+        -Message 'split toolchain failed its explicit full audit'
     [Environment]::SetEnvironmentVariable('RUSTFLAGS', 'ambient', 'Process')
     $EnvironmentBefore = [Environment]::GetEnvironmentVariables('Process')
     $Plan = Get-OnzoaToolchainEnvironment `
@@ -235,15 +206,54 @@ try {
         ) `
         -Message 'environment plan mutated its parent or omitted isolation facts'
 
-    $Unexpected = Join-Path $InstallRoot 'unexpected.txt'
+    $Unexpected = Join-Path $Rust.Root 'unexpected.txt'
     [IO.File]::WriteAllText($Unexpected, 'unexpected')
     Assert-ToolchainTest `
         -Condition ($null -eq (Get-OnzoaValidToolchain `
             -Context $Context `
-            -Contract $Contract `
-            -InstallRoot $InstallRoot)) `
-        -Message 'combined toolchain accepted an unexpected top-level member'
+            -Contract $Contract)) `
+        -Message 'split toolchain accepted an unexpected top-level member'
     [IO.File]::Delete($Unexpected)
+
+    foreach ($Case in @(
+        @{ Root = $RustRoot; File = 'onzoa.payload.json'; Field = 'platformTargetId'; Value = 'wrong' }
+        @{ Root = $RustRoot; File = 'onzoa.payload.json'; Field = 'payloadId'; Value = ('f' * 64) }
+        @{ Root = $Rust.Root; File = 'onzoa.tool.json'; Field = 'version'; Value = '2.3.4' }
+        @{ Root = $Rust.Root; File = 'onzoa.tool.json'; Field = 'executables'; Value = @{ 'cargo.exe' = '../cargo.exe' } }
+    )) {
+        $Path = Join-Path $Case.Root $Case.File
+        $Original = [IO.File]::ReadAllBytes($Path)
+        $Invalid = Read-OnzoaJsonFile $Path 'test manifest'
+        $Invalid.($Case.Field) = $Case.Value
+        [IO.File]::WriteAllText($Path, (ConvertTo-OnzoaJsonText $Invalid))
+        Assert-ToolchainTest ($null -eq (Get-OnzoaValidToolchain $Context $Contract)) `
+            "accepted invalid $($Case.File) field $($Case.Field)"
+        [IO.File]::WriteAllBytes($Path, $Original)
+    }
+
+    $Extra = Join-Path $RustRoot 'extra.txt'
+    [IO.File]::WriteAllText($Extra, 'unexpected')
+    Assert-ToolchainTest ($null -ne (Get-OnzoaValidToolchain $Context $Contract)) 'fast check scanned all files'
+    Assert-ToolchainTest (-not (Test-OnzoaToolchainFullInventory $Context $Contract)) 'audit missed an extra file'
+    $Contract.RustReleaseVersion = '2.0.0'
+    $Next = Join-Path $Context.StageRoot 'next'
+    foreach ($RelativePath in Get-OnzoaRustRequiredPaths $Contract) {
+        Write-ToolchainFixtureFile $Next $RelativePath "fixture:$RelativePath"
+    }
+    $Rejected = $false
+    try {
+        [void](Publish-OnzoaToolchainComponent $Context $Contract rust $RustRecord $Next)
+    } catch {
+        $Rejected = $_.Exception.Message -like '*full inventory*'
+    }
+    $NextTarget = Get-OnzoaToolchainReleasePath $Context $Contract rust
+    Assert-ToolchainTest ($Rejected -and -not [IO.Directory]::Exists($NextTarget)) `
+        'published a new version against a damaged payload'
+    [IO.File]::Delete($Extra)
+    [IO.File]::Delete((Join-Path $Next 'onzoa.payload.json'))
+    $NextRelease = Publish-OnzoaToolchainComponent $Context $Contract rust $RustRecord $Next
+    Assert-ToolchainTest ($NextRelease.PayloadRoot -ceq $RustRoot) 'unchanged payload was duplicated'
+    Assert-ToolchainTest ((Get-OnzoaValidToolchain $Context $Contract).MsvcRoot -ceq $MsvcRoot) 'MSVC moved'
 
     [IO.File]::AppendAllText(
         (Join-Path $MsvcRoot (
@@ -254,11 +264,13 @@ try {
     Assert-ToolchainTest `
         -Condition ($null -eq (Get-OnzoaValidToolchain `
             -Context $Context `
-            -Contract $Contract `
-            -InstallRoot $InstallRoot)) `
-        -Message 'combined toolchain accepted component corruption'
+            -Contract $Contract)) `
+        -Message 'split toolchain accepted component corruption'
 
-    Write-Host '[PASS] Windows Bootstrap combined toolchain' -ForegroundColor Green
+    $Rejected = $false
+    try { [void](Get-OnzoaBootstrapToolchain $Context $Contract) } catch { $Rejected = $true }
+    Assert-ToolchainTest ($Rejected -and [IO.Directory]::Exists($MsvcRoot)) 'corrupt release was replaced'
+    Write-Host '[PASS] Windows Bootstrap split toolchain' -ForegroundColor Green
 } finally {
     [Environment]::SetEnvironmentVariable(
         'RUSTFLAGS',

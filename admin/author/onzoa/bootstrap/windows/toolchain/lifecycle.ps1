@@ -6,59 +6,16 @@
 . (Join-Path $PSScriptRoot 'rust\install.ps1')
 . (Join-Path $PSScriptRoot 'msvc\install.ps1')
 
-$script:OnzoaToolchainRecipeVersion = '3'
-
-function Get-OnzoaToolchainId {
-    param([Parameter(Mandatory = $true)][object]$Contract)
-
-    return Get-OnzoaTextSha256 -Value ([string]::Join("`n", @(
-        'onzoa.bootstrap.toolchain/v4'
-        "recipe=$script:OnzoaToolchainRecipeVersion"
-        "target=$($Contract.PlatformTargetId)"
-        "rust=$(Get-OnzoaRustDefinitionId -Contract $Contract)"
-        "msvc=$(Get-OnzoaMsvcDefinitionId -Contract $Contract)"
-    )))
-}
-
-function Get-OnzoaToolchainTargetPath {
-    param(
-        [Parameter(Mandatory = $true)][object]$Context,
-        [Parameter(Mandatory = $true)][object]$Contract
-    )
-
-    $ToolchainId = Get-OnzoaToolchainId -Contract $Contract
-    Assert-OnzoaToolchainInstallPathBudget `
-        -Context $Context `
-        -Contract $Contract `
-        -ToolchainId $ToolchainId
-    $Selection = Get-OnzoaToolchainTargetSelection `
-        -Context $Context `
-        -ToolchainId $ToolchainId
-    return [string]$Selection.Path
-}
-
-function Get-OnzoaToolchainLayout {
-    param(
-        [Parameter(Mandatory = $true)][string]$Root,
-        [Parameter(Mandatory = $true)][object]$Metadata
-    )
-
-    return [pscustomobject][ordered]@{
-        Root = Get-OnzoaFullPath -Path $Root
-        Metadata = $Metadata
-        RustRoot = Join-Path $Root 'r'
-        MsvcRoot = Join-Path $Root 'm'
-    }
-}
+. (Join-Path $PSScriptRoot 'manifest.ps1')
 
 function Initialize-OnzoaToolchainWorkRoot {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
-        [Parameter(Mandatory = $true)][string]$Locator
+        [Parameter(Mandatory = $true)][string]$Name
     )
 
     $WorkRoot = Assert-OnzoaPathInsideRoot `
-        -Path (Join-Path $Context.StageRoot $Locator) `
+        -Path (Join-Path $Context.StageRoot $Name) `
         -Root $Context.StageRoot `
         -Activity 'using Bootstrap toolchain work data'
     [void][IO.Directory]::CreateDirectory($WorkRoot)
@@ -77,255 +34,149 @@ function Initialize-OnzoaToolchainWorkRoot {
     return $WorkRoot
 }
 
+function Publish-OnzoaToolchainComponent {
+    param($Context, $Contract, [ValidateSet('rust','msvc')][string]$Name, $Record, $Stage)
+
+    $Stage = Assert-OnzoaPathInsideRoot $Stage $Context.StageRoot 'publishing a payload'
+    $Target = Get-OnzoaToolchainReleasePath $Context $Contract $Name
+    $Platform = $Contract.PlatformTargetId
+    $Id = Get-OnzoaPayloadId $Platform $Record.inventory.sha256
+    $Physical = [ordered]@{
+        schema = 'onzoa.tool-payload/v1'
+        payloadId = $Id
+        platformTargetId = $Platform
+        inventory = $Record.inventory
+    }
+    $Path = Join-Path $Stage 'onzoa.payload.json'
+    if (Test-OnzoaPathExists $Path) { throw "Reserved payload member: $Path" }
+    Write-OnzoaTextAtomic -Path $Path -Content (ConvertTo-OnzoaJsonText $Physical) `
+        -ControlledRoot $Context.StageRoot
+    Assert-OnzoaToolchainRecord $Name $Record $Contract $Stage $Context.StageRoot -Full
+    [void](Assert-OnzoaNativeTreePathBudget -Root $Stage -Description 'Staged payload')
+    [void](Assert-OnzoaPathInsideRoot $Context.PayloadRoot $Context.OnzoaRoot 'opening payload pool')
+    [void][IO.Directory]::CreateDirectory($Context.PayloadRoot)
+    $Lock = Enter-OnzoaFileLock -Path (Join-Path $Context.PayloadRoot '.payload.lock') `
+        -ControlledRoot $Context.ToolsRoot -TimeoutSeconds 1800
+    try {
+        $Slot = Get-OnzoaPayloadSelection $Context $Id
+        if (Test-OnzoaPathExists $Slot.Path) {
+            $Existing = Read-OnzoaPayloadManifest $Slot.Path $Platform $Id
+            if ($Existing.inventory.fileCount -ne $Record.inventory.fileCount -or
+                $Existing.inventory.totalLength -ne $Record.inventory.totalLength) {
+                throw "Inconsistent payload summary: $($Slot.Path)"
+            }
+            Assert-OnzoaToolchainRecord $Name $Record $Contract $Slot.Path $Context.PayloadRoot -Full
+        } else {
+            $ValidatePayload = {
+                param($Candidate)
+                [void](Read-OnzoaPayloadManifest $Candidate $Platform $Id)
+                return $true
+            }
+            Publish-OnzoaInstallDirectory -StagedPath $Stage -TargetPath $Slot.Path `
+                -ControlledRoot $Context.OnzoaRoot -Name 'tool payload' -Validate $ValidatePayload
+        }
+
+        $Logical = New-OnzoaToolchainManifest $Contract $Name $Record $Slot.Locator $Id
+        if (Test-OnzoaPathExists $Target) {
+            $Existing = Read-OnzoaToolchainRelease $Context $Contract $Name $Target
+            if ((ConvertTo-Json $Existing.Manifest -Depth 12 -Compress) -cne
+                (ConvertTo-Json $Logical -Depth 12 -Compress)) {
+                throw "Immutable toolchain release conflict: $Target"
+            }
+            return $Existing
+        }
+        $Temp = Join-Path $Context.ToolsRoot ".publish-$([guid]::NewGuid().ToString('N')).tmp"
+        [void][IO.Directory]::CreateDirectory($Temp)
+        try {
+            Write-OnzoaTextAtomic -Path (Join-Path $Temp 'onzoa.tool.json') `
+                -Content (ConvertTo-OnzoaJsonText $Logical) -ControlledRoot $Context.ToolsRoot
+            $ComponentName = $Name
+            $ValidateRelease = {
+                param($Candidate)
+                [void](Read-OnzoaToolchainRelease $Context $Contract $ComponentName $Candidate)
+                return $true
+            }
+            Publish-OnzoaInstallDirectory -StagedPath $Temp -TargetPath $Target `
+                -ControlledRoot $Context.ToolsRoot -Name 'toolchain release' -Validate $ValidateRelease
+        } finally {
+            if (Test-OnzoaPathExists $Temp) {
+                Remove-OnzoaControlledPathWithRetry $Temp $Context.ToolsRoot 'cleaning release staging'
+            }
+        }
+        return Read-OnzoaToolchainRelease $Context $Contract $Name $Target
+    } finally {
+        $Lock.Dispose()
+    }
+}
+
+function Get-OnzoaToolchainComponent {
+    param($Context, $Contract, [ValidateSet('rust','msvc')][string]$Name,
+        [switch]$Install, [switch]$Full)
+
+    $Target = Get-OnzoaToolchainReleasePath $Context $Contract $Name
+    if (-not $Install -or (Test-OnzoaPathExists $Target)) {
+        return Read-OnzoaToolchainRelease $Context $Contract $Name $Target -Full:$Full
+    }
+    # Serialize assembly of this component only. The pool lock is taken after downloads.
+    $Lock = Enter-OnzoaFileLock -Path (Join-Path $Context.LockRoot "toolchain-$Name.lock") `
+        -ControlledRoot $Context.DataRepo -TimeoutSeconds 1800
+    try {
+        if (Test-OnzoaPathExists $Target) {
+            return Read-OnzoaToolchainRelease $Context $Contract $Name $Target -Full:$Full
+        }
+        $Work = Initialize-OnzoaToolchainWorkRoot $Context $Name
+        try {
+            $Publish = Join-Path $Work 'publish'
+            [void][IO.Directory]::CreateDirectory($Publish)
+            if ($Name -ceq 'rust') {
+                $Record = Install-OnzoaRustIntoToolchainStage $Context $Contract $Publish $Context.RustupStageRoot
+                $Stage = Join-Path $Publish 'r'
+            } else {
+                $Record = Install-OnzoaMsvcIntoToolchainStage $Context $Contract $Publish (Join-Path $Work 'msi')
+                $Stage = Join-Path $Publish 'm'
+            }
+            return Publish-OnzoaToolchainComponent $Context $Contract $Name $Record $Stage
+        } finally {
+            Remove-OnzoaControlledResidues -ControlledRoot $Context.StageRoot `
+                -Paths @($Work) -Activity 'cleaning staged toolchain data'
+        }
+    } finally {
+        $Lock.Dispose()
+    }
+}
+
+function Get-OnzoaBootstrapToolchain {
+    param($Context, $Contract, [switch]$ReadOnly, [switch]$Full)
+
+    Assert-OnzoaToolchainInstallPathBudget -Context $Context -Contract $Contract
+    $Msvc = Get-OnzoaToolchainComponent $Context $Contract msvc -Install:(-not $ReadOnly) -Full:$Full
+    $Rust = Get-OnzoaToolchainComponent $Context $Contract rust -Install:(-not $ReadOnly) -Full:$Full
+    return [pscustomobject]@{
+        Rust = $Rust
+        Msvc = $Msvc
+        RustRoot = $Rust.PayloadRoot
+        MsvcRoot = $Msvc.PayloadRoot
+    }
+}
+
 function Get-OnzoaValidToolchain {
-    param(
-        [Parameter(Mandatory = $true)][object]$Context,
-        [Parameter(Mandatory = $true)][object]$Contract,
-        [Parameter(Mandatory = $true)][string]$InstallRoot,
-        [string]$ControlledRoot = ''
-    )
+    param($Context, $Contract)
 
     try {
-        if ([string]::IsNullOrWhiteSpace($ControlledRoot)) {
-            $ControlledRoot = [string]$Context.ToolchainRoot
-        }
-        $InstallRoot = Assert-OnzoaPathInsideRoot `
-            -Path $InstallRoot `
-            -Root $ControlledRoot `
-            -Activity 'validating a Bootstrap toolchain'
-        $RootItem = Get-Item `
-            -LiteralPath $InstallRoot `
-            -Force `
-            -ErrorAction SilentlyContinue
-        if ($null -eq $RootItem -or -not $RootItem.PSIsContainer -or
-            ($RootItem.Attributes -band
-                [IO.FileAttributes]::ReparsePoint) -ne 0) {
-            return $null
-        }
-        $ExpectedMembers = [ordered]@{
-            'r' = 'directory'
-            'm' = 'directory'
-            'toolchain.json' = 'file'
-        }
-        $Members = @(Get-ChildItem -LiteralPath $InstallRoot -Force)
-        if ($Members.Count -ne $ExpectedMembers.Count) {
-            return $null
-        }
-        foreach ($Member in $Members) {
-            $Name = [string]$Member.Name
-            if ($ExpectedMembers.Keys -cnotcontains $Name -or
-                ($Member.Attributes -band
-                    [IO.FileAttributes]::ReparsePoint) -ne 0) {
-                return $null
-            }
-            $ExpectedKind = [string]$ExpectedMembers[$Name]
-            if (($ExpectedKind -ceq 'directory') -ne
-                [bool]$Member.PSIsContainer) {
-                return $null
-            }
-        }
-
-        $Metadata = Read-OnzoaJsonFile `
-            -Path (Join-Path $InstallRoot 'toolchain.json') `
-            -Description 'Bootstrap toolchain metadata' `
-            -MaximumBytes 32MB
-        Assert-OnzoaObjectFields `
-            -Value $Metadata `
-            -Expected @('schema', 'toolchainId', 'platformTargetId', 'rust', 'msvc') `
-            -Description 'Bootstrap toolchain metadata'
-        if ([string]$Metadata.schema -cne
-                'onzoa.bootstrap.toolchain/v4' -or
-            [string]$Metadata.toolchainId -cne
-                (Get-OnzoaToolchainId -Contract $Contract) -or
-            [string]$Metadata.platformTargetId -cne [string]$Contract.PlatformTargetId) {
-            return $null
-        }
-        $RustRoot = Join-Path $InstallRoot 'r'
-        $MsvcRoot = Join-Path $InstallRoot 'm'
-        if (-not (Test-OnzoaRustInstallRecord `
-            -Record $Metadata.rust `
-            -Contract $Contract `
-            -RustRoot $RustRoot `
-            -ControlledRoot $ControlledRoot
-        ) -or -not (Test-OnzoaMsvcInstallRecord `
-            -Record $Metadata.msvc `
-            -Contract $Contract `
-            -MsvcRoot $MsvcRoot `
-            -ControlledRoot $ControlledRoot
-        )) {
-            return $null
-        }
-        return Get-OnzoaToolchainLayout `
-            -Root $InstallRoot `
-            -Metadata $Metadata
+        return Get-OnzoaBootstrapToolchain $Context $Contract -ReadOnly
     } catch {
         return $null
     }
 }
 
 function Test-OnzoaToolchainFullInventory {
-    param(
-        [Parameter(Mandatory = $true)][object]$Context,
-        [Parameter(Mandatory = $true)][object]$Contract,
-        [Parameter(Mandatory = $true)][string]$InstallRoot,
-        [switch]$Detailed
-    )
+    param($Context, $Contract, [switch]$Detailed)
 
     try {
-        $Toolchain = Get-OnzoaValidToolchain `
-            -Context $Context `
-            -Contract $Contract `
-            -InstallRoot $InstallRoot
-        if ($null -eq $Toolchain) {
-            throw 'Toolchain failed its fast receipt check.'
-        }
-        [void](Test-OnzoaRustInstallRecord `
-            -Record $Toolchain.Metadata.rust `
-            -Contract $Contract `
-            -RustRoot $Toolchain.RustRoot `
-            -ControlledRoot $Context.ToolchainRoot `
-            -Full `
-            -Detailed)
-        [void](Test-OnzoaMsvcInstallRecord `
-            -Record $Toolchain.Metadata.msvc `
-            -Contract $Contract `
-            -MsvcRoot $Toolchain.MsvcRoot `
-            -ControlledRoot $Context.ToolchainRoot `
-            -Full `
-            -Detailed)
+        [void](Get-OnzoaBootstrapToolchain $Context $Contract -ReadOnly -Full)
         return $true
     } catch {
-        if ($Detailed) {
-            throw
-        }
+        if ($Detailed) { throw }
         return $false
-    }
-}
-
-function Get-OnzoaBootstrapToolchain {
-    param(
-        [Parameter(Mandatory = $true)][object]$Context,
-        [Parameter(Mandatory = $true)][object]$Contract
-    )
-
-    $ToolchainId = Get-OnzoaToolchainId -Contract $Contract
-    Assert-OnzoaToolchainInstallPathBudget `
-        -Context $Context `
-        -Contract $Contract `
-        -ToolchainId $ToolchainId
-    while ($true) {
-        $Selection = Get-OnzoaToolchainTargetSelection `
-            -Context $Context `
-            -ToolchainId $ToolchainId
-        $TargetPath = [string]$Selection.Path
-        $Locator = [string]$Selection.Locator
-        $Lock = Enter-OnzoaFileLock `
-            -Path (Join-Path $Context.LockRoot "toolchain-$Locator.lock") `
-            -ControlledRoot $Context.DataRepo `
-            -TimeoutSeconds 1800
-        try {
-            $ExistingId = Get-OnzoaToolchainLocatorIdentity `
-                -Path $TargetPath `
-                -Context $Context
-            if ($null -ne $ExistingId -and $ExistingId -cne $ToolchainId) {
-                continue
-            }
-            $Ready = Get-OnzoaValidToolchain `
-                -Context $Context `
-                -Contract $Contract `
-                -InstallRoot $TargetPath
-            if ($null -ne $Ready) {
-                [void](Assert-OnzoaNativeTreePathBudget `
-                    -Root $Ready.Root `
-                    -Description 'Installed portable toolchain path')
-                return $Ready
-            }
-            $WorkRoot = Initialize-OnzoaToolchainWorkRoot `
-                -Context $Context `
-                -Locator $Locator
-            if ($null -ne $ExistingId) {
-                Remove-OnzoaControlledPathWithRetry `
-                    -Path $TargetPath `
-                    -ControlledRoot $Context.ToolchainRoot `
-                    -Activity 'removing an invalid same-identity toolchain'
-            }
-            $StagedRoot = Join-Path $WorkRoot 'publish'
-            $MsiSourceRoot = Join-Path $WorkRoot 'msi'
-            $Validation = [pscustomobject]@{ Value = $null }
-            $Validate = {
-                param($CandidateRoot)
-
-                $CandidateRoot = [IO.Path]::GetFullPath($CandidateRoot)
-                if ($CandidateRoot.Equals(
-                        [IO.Path]::GetFullPath($StagedRoot),
-                        [StringComparison]::OrdinalIgnoreCase
-                    )) {
-                    $CandidateControlledRoot = $Context.StageRoot
-                } elseif ($CandidateRoot.Equals(
-                        [IO.Path]::GetFullPath($TargetPath),
-                        [StringComparison]::OrdinalIgnoreCase
-                    )) {
-                    $CandidateControlledRoot = $Context.ToolchainRoot
-                } else {
-                    return $false
-                }
-                $Candidate = Get-OnzoaValidToolchain `
-                    -Context $Context `
-                    -Contract $Contract `
-                    -InstallRoot $CandidateRoot `
-                    -ControlledRoot $CandidateControlledRoot
-                $Validation.Value = $Candidate
-                return ($null -ne $Candidate)
-            }
-            [void][IO.Directory]::CreateDirectory($StagedRoot)
-            try {
-                Write-Host '[STEP] Installing portable MSVC...' -ForegroundColor Cyan
-                $MsvcRecord = Install-OnzoaMsvcIntoToolchainStage `
-                    -Context $Context `
-                    -Contract $Contract `
-                    -StagedToolchainRoot $StagedRoot `
-                    -MsiSourceRoot $MsiSourceRoot
-                $RustRecord = Install-OnzoaRustIntoToolchainStage `
-                    -Context $Context `
-                    -Contract $Contract `
-                    -StagedToolchainRoot $StagedRoot `
-                    -RustInstallRoot $Context.RustupStageRoot
-                $Metadata = [ordered]@{
-                    schema = 'onzoa.bootstrap.toolchain/v4'
-                    toolchainId = $ToolchainId
-                    platformTargetId = [string]$Contract.PlatformTargetId
-                    rust = $RustRecord
-                    msvc = $MsvcRecord
-                }
-                Write-OnzoaTextAtomic `
-                    -Path (Join-Path $StagedRoot 'toolchain.json') `
-                    -Content (ConvertTo-OnzoaJsonText -Value $Metadata) `
-                    -ControlledRoot $Context.StageRoot
-                Publish-OnzoaInstallDirectory `
-                    -StagedPath $StagedRoot `
-                    -TargetPath $TargetPath `
-                    -ControlledRoot $Context.DataRepo `
-                    -Name 'Bootstrap toolchain' `
-                    -Validate $Validate
-                if ($null -eq $Validation.Value -or
-                    -not ([string]$Validation.Value.Root).Equals(
-                        $TargetPath,
-                        [StringComparison]::OrdinalIgnoreCase
-                    )) {
-                    throw 'Published toolchain validation did not return its target.'
-                }
-                [void](Assert-OnzoaNativeTreePathBudget `
-                    -Root $Validation.Value.Root `
-                    -Description 'Installed portable toolchain path')
-                return $Validation.Value
-            } finally {
-                Remove-OnzoaControlledResidues `
-                    -ControlledRoot $Context.StageRoot `
-                    -Paths @($WorkRoot) `
-                    -Activity 'cleaning staged Bootstrap toolchain data'
-            }
-        } finally {
-            $Lock.Dispose()
-        }
     }
 }

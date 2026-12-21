@@ -15,14 +15,14 @@ function Assert-ToolchainLocatorTest {
 function Write-ToolchainLocatorIdentity {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
-        [Parameter(Mandatory = $true)][string]$ToolchainId
+        [Parameter(Mandatory = $true)][string]$PayloadId
     )
 
     [void][IO.Directory]::CreateDirectory($Path)
     [IO.File]::WriteAllText(
-        (Join-Path $Path 'toolchain.json'),
+        (Join-Path $Path 'onzoa.payload.json'),
         (ConvertTo-OnzoaJsonText -Value ([ordered]@{
-            toolchainId = $ToolchainId
+            payloadId = $PayloadId
         })),
         [Text.UTF8Encoding]::new($false)
     )
@@ -39,54 +39,54 @@ $DataRepo = Resolve-OnzoaWindowsTestDataRepo `
     -RepositoryRoot $RepositoryRoot
 $TestRoot = New-OnzoaWindowsTestRunRoot -DataRepo $DataRepo
 try {
-    $Context = New-OnzoaWindowsBootstrapContext -DataRepo $TestRoot
+    $Context = New-OnzoaWindowsBootstrapContext -DataRepo (Join-Path $TestRoot 'data.repo')
 
-    $ToolchainId = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
-    $Selection = Get-OnzoaToolchainTargetSelection `
+    $PayloadId = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+    $Selection = Get-OnzoaPayloadSelection `
         -Context $Context `
-        -ToolchainId $ToolchainId
+        -PayloadId $PayloadId
     Assert-ToolchainLocatorTest `
         -Condition ([string]$Selection.Locator -ceq 'aaaaaaa') `
         -Message 'an empty store did not choose seven hexadecimal characters'
 
     $CollidingId = 'aaaaaaab00000000000000000000000000000000000000000000000000000000'
     Write-ToolchainLocatorIdentity `
-        -Path (Join-Path $Context.ToolchainRoot 'aaaaaaa') `
-        -ToolchainId $CollidingId
-    $Selection = Get-OnzoaToolchainTargetSelection `
+        -Path (Join-Path $Context.PayloadRoot 'aaaaaaa') `
+        -PayloadId $CollidingId
+    $Selection = Get-OnzoaPayloadSelection `
         -Context $Context `
-        -ToolchainId $ToolchainId
+        -PayloadId $PayloadId
     Assert-ToolchainLocatorTest `
         -Condition ([string]$Selection.Locator -ceq 'aaaaaaaa') `
         -Message 'a complete-ID collision did not grow the locator'
 
     Write-ToolchainLocatorIdentity `
         -Path ([string]$Selection.Path) `
-        -ToolchainId $ToolchainId
+        -PayloadId $PayloadId
     Remove-OnzoaControlledPathWithRetry `
-        -Path (Join-Path $Context.ToolchainRoot 'aaaaaaa') `
-        -ControlledRoot $Context.DataRepo `
+        -Path (Join-Path $Context.PayloadRoot 'aaaaaaa') `
+        -ControlledRoot $Context.OnzoaRoot `
         -Activity 'preparing locator reuse coverage'
-    $Reused = Get-OnzoaToolchainTargetSelection `
+    $Reused = Get-OnzoaPayloadSelection `
         -Context $Context `
-        -ToolchainId $ToolchainId
+        -PayloadId $PayloadId
     Assert-ToolchainLocatorTest `
         -Condition ([string]$Reused.Locator -ceq 'aaaaaaaa') `
         -Message 'an existing complete identity was not reused'
 
     $MalformedId = 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'
-    $MalformedRoot = Join-Path $Context.ToolchainRoot 'ccccccc'
+    $MalformedRoot = Join-Path $Context.PayloadRoot 'ccccccc'
     [void][IO.Directory]::CreateDirectory($MalformedRoot)
     [IO.File]::WriteAllText(
-        (Join-Path $MalformedRoot 'toolchain.json'),
+        (Join-Path $MalformedRoot 'onzoa.payload.json'),
         '{}',
         [Text.UTF8Encoding]::new($false)
     )
     $MalformedRejected = $false
     try {
-        [void](Get-OnzoaToolchainTargetSelection `
+        [void](Get-OnzoaPayloadSelection `
             -Context $Context `
-            -ToolchainId $MalformedId)
+            -PayloadId $MalformedId)
     } catch {
         $MalformedRejected = $_.Exception.Message -like (
             'Bootstrap toolchain locator has no valid complete identity*'
@@ -101,14 +101,14 @@ try {
         $Locator = $ExhaustedId.Substring(0, $Length)
         $OtherId = $Locator + 'e' + ('0' * (63 - $Length))
         Write-ToolchainLocatorIdentity `
-            -Path (Join-Path $Context.ToolchainRoot $Locator) `
-            -ToolchainId $OtherId
+            -Path (Join-Path $Context.PayloadRoot $Locator) `
+            -PayloadId $OtherId
     }
     $ExhaustionRejected = $false
     try {
-        [void](Get-OnzoaToolchainTargetSelection `
+        [void](Get-OnzoaPayloadSelection `
             -Context $Context `
-            -ToolchainId $ExhaustedId)
+            -PayloadId $ExhaustedId)
     } catch {
         $ExhaustionRejected = $_.Exception.Message -like (
             'Bootstrap toolchain locator collision exhausted prefixes 7 through 12*'

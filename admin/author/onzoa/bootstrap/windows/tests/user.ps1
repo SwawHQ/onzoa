@@ -34,13 +34,9 @@ try {
         -DataRepo $DataRepo
     $PlatformContract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $WindowsRoot 'contract.json')
-    $InstallRoot = Get-OnzoaToolchainTargetPath `
-        -Context $SharedContext `
-        -Contract $PlatformContract
     $Toolchain = Get-OnzoaValidToolchain `
         -Context $SharedContext `
-        -Contract $PlatformContract `
-        -InstallRoot $InstallRoot
+        -Contract $PlatformContract
     if ($null -eq $Toolchain) {
         throw 'User CLI test requires the Contract toolchain to be installed.'
     }

@@ -44,13 +44,9 @@ try {
     $Contracts = @(Get-OnzoaWindowsProductContracts `
         -WindowsRoot $WindowsRoot `
         -PlatformTargetId $PlatformContract.PlatformTargetId)
-    $InstallRoot = Get-OnzoaToolchainTargetPath `
-        -Context $SharedContext `
-        -Contract $PlatformContract
     $Toolchain = Get-OnzoaValidToolchain `
         -Context $SharedContext `
-        -Contract $PlatformContract `
-        -InstallRoot $InstallRoot
+        -Contract $PlatformContract
     if ($null -eq $Toolchain) {
         throw 'Bootstrap Release test requires the Contract toolchain.'
     }

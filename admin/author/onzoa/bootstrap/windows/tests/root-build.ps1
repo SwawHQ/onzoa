@@ -15,6 +15,8 @@ function Assert-RootBuildTest {
 $WindowsRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $WindowsRoot '..\..\..\..\..'))
 . (Join-Path $WindowsRoot 'builder\contract.ps1')
+. (Join-Path $WindowsRoot 'builder\context.ps1')
+. (Join-Path $WindowsRoot 'toolchain\lifecycle.ps1')
 . (Join-Path $WindowsRoot 'builder\release\pointer.ps1')
 . (Join-Path $WindowsRoot 'publication.ps1')
 
@@ -61,6 +63,12 @@ $After = @(Get-RootProductCliSnapshot -Root $RepositoryRoot -Products $Contracts
 Assert-RootBuildTest `
     -Condition (($Before -join '|') -ceq ($After -join '|')) `
     -Message 'build.cmd created, removed or modified a root user CLI'
+
+$Context = New-OnzoaWindowsBootstrapContext -DataRepo (Join-Path $RepositoryRoot 'data.repo')
+$Installed = Get-OnzoaBootstrapToolchain $Context $PlatformContract -ReadOnly
+Assert-RootBuildTest ($Installed.RustRoot -cne $Installed.MsvcRoot) 'toolchains share a slot'
+Assert-RootBuildTest (-not (Get-ChildItem -LiteralPath $Installed.MsvcRoot -Filter '*.msi')) `
+    'administrative MSI databases leaked into the payload'
 
 $ReleasesRoot = Join-Path $RepositoryRoot 'data.repo\windows.release'
 $Release = Read-OnzoaSelectedRelease `

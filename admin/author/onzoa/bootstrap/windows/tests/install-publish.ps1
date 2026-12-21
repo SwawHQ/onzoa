@@ -104,10 +104,10 @@ try {
     Assert-InstallPublishTest `
         -Condition (
             $PostValidationRejected -and
-            -not (Test-OnzoaPathExists -Path $FailedTarget) -and
+            (Test-OnzoaPathExists -Path $FailedTarget) -and
             -not (Test-OnzoaPathExists -Path $FailedStage)
         ) `
-        -Message 'failed publication left a target or stage behind'
+        -Message 'post-validation failure removed an immutable target or leaked staging'
 } finally {
     if ([IO.Directory]::Exists($TestRoot)) {
         [IO.Directory]::Delete($TestRoot, $true)

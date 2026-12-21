@@ -2,7 +2,7 @@
 
 . (Join-Path $PSScriptRoot '..\..\builder\foundation.ps1')
 
-$script:OnzoaMsvcRecipeVersion = 'portable-x64-v2'
+$script:OnzoaMsvcRecipeVersion = 'portable-x64-v3'
 
 function Get-OnzoaMsvcRecipeConfig {
     return [pscustomobject][ordered]@{

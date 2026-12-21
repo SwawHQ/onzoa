@@ -84,13 +84,9 @@ try {
     $ProductContracts = @(Get-OnzoaWindowsProductContracts `
         -WindowsRoot $WindowsRoot `
         -PlatformTargetId $PlatformContract.PlatformTargetId)
-    $InstallRoot = Get-OnzoaToolchainTargetPath `
-        -Context $SharedContext `
-        -Contract $PlatformContract
     $Toolchain = Get-OnzoaValidToolchain `
         -Context $SharedContext `
-        -Contract $PlatformContract `
-        -InstallRoot $InstallRoot
+        -Contract $PlatformContract
     if ($null -eq $Toolchain) {
         throw 'Build determinism test requires the Contract toolchain.'
     }

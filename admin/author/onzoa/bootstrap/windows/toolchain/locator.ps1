@@ -5,7 +5,7 @@
 $script:OnzoaToolchainLocatorMinimumLength = 7
 $script:OnzoaToolchainLocatorMaximumLength = 12
 
-function Get-OnzoaToolchainLocatorIdentity {
+function Get-OnzoaPayloadLocatorIdentity {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
         [Parameter(Mandatory = $true)][object]$Context
@@ -13,7 +13,7 @@ function Get-OnzoaToolchainLocatorIdentity {
 
     $Path = Assert-OnzoaPathInsideRoot `
         -Path $Path `
-        -Root $Context.ToolchainRoot `
+        -Root $Context.PayloadRoot `
         -Activity 'inspecting a Bootstrap toolchain locator'
     $Item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
     if ($null -eq $Item) {
@@ -23,43 +23,44 @@ function Get-OnzoaToolchainLocatorIdentity {
         ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
         throw "Bootstrap toolchain locator is not a regular directory: $Path"
     }
-    $MetadataPath = Join-Path $Path 'toolchain.json'
+    $MetadataPath = Join-Path $Path 'onzoa.payload.json'
     try {
         $Metadata = Read-OnzoaJsonFile `
             -Path $MetadataPath `
             -Description 'Bootstrap toolchain locator metadata' `
-            -MaximumBytes 32MB
+            -MaximumBytes 16KB
     } catch {
         throw (
             "Bootstrap toolchain locator metadata is missing or corrupt at " +
-            "'$Path'. Remove that directory after verifying it is not in use. " +
+            "'$Path'. " +
             $_.Exception.Message
         )
     }
-    $IdProperty = $Metadata.PSObject.Properties['toolchainId']
+    $IdProperty = $Metadata.PSObject.Properties['payloadId']
     if ($null -eq $IdProperty -or
-        [string]$IdProperty.Value -cnotmatch '^[a-f0-9]{64}$') {
+        [string]$IdProperty.Value -cnotmatch '\A[a-f0-9]{64}\z' -or
+        -not ([string]$IdProperty.Value).StartsWith([IO.Path]::GetFileName($Path), [StringComparison]::Ordinal)) {
         throw "Bootstrap toolchain locator has no valid complete identity: $Path"
     }
     return [string]$IdProperty.Value
 }
 
-function Get-OnzoaToolchainTargetSelection {
+function Get-OnzoaPayloadSelection {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
-        [Parameter(Mandatory = $true)][string]$ToolchainId
+        [Parameter(Mandatory = $true)][string]$PayloadId
     )
 
-    if ($ToolchainId -cnotmatch '^[a-f0-9]{64}$') {
-        throw "Invalid complete ToolchainId '$ToolchainId'."
+    if ($PayloadId -cnotmatch '\A[a-f0-9]{64}\z') {
+        throw "Invalid complete PayloadId '$PayloadId'."
     }
-    $ToolchainRoot = Assert-OnzoaPathInsideRoot `
-        -Path $Context.ToolchainRoot `
-        -Root $Context.DataRepo `
+    $PayloadRoot = Assert-OnzoaPathInsideRoot `
+        -Path $Context.PayloadRoot `
+        -Root $Context.OnzoaRoot `
         -Activity 'using the Bootstrap toolchain store'
-    [void][IO.Directory]::CreateDirectory($ToolchainRoot)
+    [void][IO.Directory]::CreateDirectory($PayloadRoot)
     [void](Assert-OnzoaControlledRoot `
-        -Root $ToolchainRoot `
+        -Root $PayloadRoot `
         -Description 'Bootstrap toolchain store')
     $FirstAvailable = $null
     for (
@@ -67,15 +68,15 @@ function Get-OnzoaToolchainTargetSelection {
         $Length -le $script:OnzoaToolchainLocatorMaximumLength
         $Length++
     ) {
-        $Locator = $ToolchainId.Substring(0, $Length)
+        $Locator = $PayloadId.Substring(0, $Length)
         [void](Get-OnzoaSafeSegment `
             -Value $Locator `
             -Description 'toolchain locator')
         $Path = Assert-OnzoaPathInsideRoot `
-            -Path (Join-Path $ToolchainRoot $Locator) `
-            -Root $ToolchainRoot `
+            -Path (Join-Path $PayloadRoot $Locator) `
+            -Root $PayloadRoot `
             -Activity 'selecting a Bootstrap toolchain locator'
-        $ExistingId = Get-OnzoaToolchainLocatorIdentity `
+        $ExistingId = Get-OnzoaPayloadLocatorIdentity `
             -Path $Path `
             -Context $Context
         if ($null -eq $ExistingId) {
@@ -87,7 +88,7 @@ function Get-OnzoaToolchainTargetSelection {
             }
             continue
         }
-        if ($ExistingId -ceq $ToolchainId) {
+        if ($ExistingId -ceq $PayloadId) {
             return [pscustomobject][ordered]@{
                 Locator = $Locator
                 Path = $Path
@@ -101,7 +102,6 @@ function Get-OnzoaToolchainTargetSelection {
         'Bootstrap toolchain locator collision exhausted prefixes ' +
         "$($script:OnzoaToolchainLocatorMinimumLength) through " +
         "$($script:OnzoaToolchainLocatorMaximumLength) for " +
-        "$ToolchainId. Remove an unused colliding toolchain or change its " +
-        'content identity.'
+        "$PayloadId."
     )
 }

@@ -21,7 +21,6 @@ function New-OnzoaWindowsBootstrapContext {
     $Roots = [ordered]@{
         BootstrapReleaseRoot = 'windows.release'
         BuildRoot = 'windows.build'
-        ToolchainRoot = 'windows.tool'
         StageRoot = 'windows.stage'
         CacheRoot = 'windows.cache'
         LockRoot = 'windows.locks'
@@ -41,12 +40,17 @@ function New-OnzoaWindowsBootstrapContext {
         }
     }
 
+    $OnzoaRoot = Split-Path -Path $DataRepo -Parent
+    $ToolsRoot = Assert-OnzoaPathInsideRoot `
+        -Path (Join-Path $OnzoaRoot 'admin\tools') `
+        -Root $OnzoaRoot -Activity 'locating the Tool Library'
     return [pscustomobject][ordered]@{
-        OnzoaRoot = Split-Path -Path $DataRepo -Parent
+        OnzoaRoot = $OnzoaRoot
         DataRepo = $DataRepo
         BootstrapReleaseRoot = $Roots.BootstrapReleaseRoot
         BuildRoot = $Roots.BuildRoot
-        ToolchainRoot = $Roots.ToolchainRoot
+        ToolsRoot = $ToolsRoot
+        PayloadRoot = Join-Path $ToolsRoot '_'
         StageRoot = $Roots.StageRoot
         CacheRoot = $Roots.CacheRoot
         LockRoot = $Roots.LockRoot

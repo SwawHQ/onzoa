@@ -54,34 +54,16 @@ try {
     $Context = New-OnzoaWindowsBootstrapContext -DataRepo $DataRepo
     $Contract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $WindowsRoot 'contract.json')
-    $ToolchainId = Get-OnzoaToolchainId -Contract $Contract
-    $MatchingRoots = @(Get-ChildItem `
-        -LiteralPath $Context.ToolchainRoot `
-        -Directory `
-        -Force | Where-Object {
-            $MetadataPath = Join-Path $_.FullName 'toolchain.json'
-            if (-not [IO.File]::Exists($MetadataPath)) {
-                return $false
-            }
-            try {
-                $Metadata = Read-OnzoaJsonFile `
-                    -Path $MetadataPath `
-                    -Description 'concurrent toolchain metadata' `
-                    -MaximumBytes 32MB
-                return [string]$Metadata.toolchainId -ceq $ToolchainId
-            } catch {
-                return $false
-            }
-        })
-    Assert-ToolchainConcurrencyTest `
-        -Condition (
-            $MatchingRoots.Count -eq 1 -and
-            $null -ne (Get-OnzoaValidToolchain `
-                -Context $Context `
-                -Contract $Contract `
-                -InstallRoot $MatchingRoots[0].FullName)
-        ) `
-        -Message 'concurrent setup did not converge on one valid complete ID'
+    $Installed = Get-OnzoaBootstrapToolchain $Context $Contract -ReadOnly
+    foreach ($Release in @($Installed.Rust, $Installed.Msvc)) {
+        $MatchingRoots = @(Get-ChildItem -LiteralPath $Context.PayloadRoot -Directory -Force |
+            Where-Object {
+                $Path = Join-Path $_.FullName 'onzoa.payload.json'
+                [IO.File]::Exists($Path) -and
+                    (Read-OnzoaJsonFile $Path 'payload').payloadId -ceq $Release.Manifest.payload.payloadId
+            })
+        Assert-ToolchainConcurrencyTest ($MatchingRoots.Count -eq 1) 'duplicate payload'
+    }
 
     Write-Host '[PASS] Windows Bootstrap concurrent toolchain setup' `
         -ForegroundColor Green

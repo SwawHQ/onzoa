@@ -24,13 +24,9 @@ $RepositoryRoot = Assert-OnzoaRepositoryRootPathBudget `
     -RepositoryRoot (Join-Path $PSScriptRoot '..\..\..\..\..')
 $Context = New-OnzoaWindowsBootstrapContext `
     -DataRepo (Join-Path $RepositoryRoot 'data.repo')
-$InstallRoot = Get-OnzoaToolchainTargetPath `
-    -Context $Context `
-    -Contract $Contract
 $Toolchain = Get-OnzoaValidToolchain `
     -Context $Context `
-    -Contract $Contract `
-    -InstallRoot $InstallRoot
+    -Contract $Contract
 if ($null -eq $Toolchain) {
     throw (
         'The Contract toolchain is not installed or is invalid. Run ' +

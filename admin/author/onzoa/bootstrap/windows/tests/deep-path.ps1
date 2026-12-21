@@ -130,13 +130,9 @@ if ($DevContracts.Count -ne 1) {
     throw 'Deep-path test requires exactly one Dev Tool contract.'
 }
 $DevContract = $DevContracts[0]
-$SourceToolchainRoot = Get-OnzoaToolchainTargetPath `
-    -Context $SourceContext `
-    -Contract $Contract
 $SourceToolchain = Get-OnzoaValidToolchain `
     -Context $SourceContext `
-    -Contract $Contract `
-    -InstallRoot $SourceToolchainRoot
+    -Contract $Contract
 if ($null -eq $SourceToolchain) {
     throw 'Deep-path test requires the Contract toolchain to be installed.'
 }
@@ -168,12 +164,13 @@ try {
     $DeepDataRepo = Join-Path $DeepRoot 'data.repo'
     $DeepContext = New-OnzoaWindowsBootstrapContext `
         -DataRepo $DeepDataRepo
-    $DeepToolchainRoot = Join-Path $DeepContext.ToolchainRoot (
-        [IO.Path]::GetFileName($SourceToolchain.Root)
-    )
-    Copy-DeepPathToolchainFixture `
-        -SourceRoot $SourceToolchain.Root `
-        -DestinationRoot $DeepToolchainRoot
+    foreach ($Component in @($SourceToolchain.Rust, $SourceToolchain.Msvc)) {
+        foreach ($Root in @($Component.Root, $Component.PayloadRoot)) {
+            $Relative = $Root.Substring($SourceContext.ToolsRoot.Length + 1)
+            Copy-DeepPathToolchainFixture -SourceRoot $Root `
+                -DestinationRoot (Join-Path $DeepContext.ToolsRoot $Relative)
+        }
+    }
 
     $Results = @(& (Join-Path $DeepRoot 'admin\author\onzoa\bootstrap\windows\main.ps1'))
     Assert-DeepPathTest `
@@ -189,6 +186,11 @@ try {
     $LongestNativePath = Assert-OnzoaNativeTreePathBudget `
         -Root $DeepContext.DataRepo `
         -Description 'Deep-path native tree'
+    $LongestToolPath = Assert-OnzoaNativeTreePathBudget `
+        -Root $DeepContext.ToolsRoot -Description 'Deep-path installed tools'
+    if ($LongestToolPath.Length -gt $LongestNativePath.Length) {
+        $LongestNativePath = $LongestToolPath
+    }
     Assert-DeepPathTest `
         -Condition (
             $DeepRoot.Length -eq 60 -and
@@ -241,16 +243,33 @@ try {
 
     foreach ($MutableRoot in @(
         $DeepContext.BuildRoot,
-        $DeepContext.ToolchainRoot,
+        $DeepContext.PayloadRoot,
+        (Join-Path $DeepContext.ToolsRoot 'onzoa\toolchain'),
         $DeepContext.StageRoot,
         $DeepContext.CacheRoot
     )) {
         if (Test-OnzoaPathExists -Path $MutableRoot) {
             Remove-OnzoaControlledPathWithRetry `
                 -Path $MutableRoot `
-                -ControlledRoot $DeepDataRepo `
+                -ControlledRoot $DeepRoot `
                 -Activity 'making deep native build data unavailable at runtime'
         }
+    }
+
+    try {
+        $Invocation = Invoke-OnzoaCapturedProcess `
+            -Executable (Join-Path $DeepRoot 'admin.exe') `
+            -Arguments @('core/helloworld', 'Deep') -WorkingDirectory $DeepRoot
+        Assert-DeepPathTest ($Invocation.ExitCode -eq 0 -and $Invocation.Output -ceq 'Hello, Deep!') `
+            "installed tools required the removed build data: $($Invocation.Error)"
+    } finally {
+        Get-Process onzoa-host -ErrorAction SilentlyContinue |
+            Where-Object {
+                $_.Path -and $_.Path.StartsWith($HostPrefix, [StringComparison]::OrdinalIgnoreCase)
+            } | ForEach-Object {
+                $_.Kill()
+                [void]$_.WaitForExit(10000)
+            }
     }
 
     $Artifacts = @{}

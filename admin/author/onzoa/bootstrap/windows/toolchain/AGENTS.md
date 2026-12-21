@@ -7,8 +7,8 @@
 ## Accepted
 
 - **WIN-TOOLCHAIN-001 — 外部下载必须校验。** `admin/author/onzoa/bootstrap/windows/contract.json` 直接声明的下载必须校验其中记录的长度与 SHA-256；Microsoft 清单引用的子载荷必须受清单声明的大小约束，并以清单记录的 SHA-256 校验内容。
-- **WIN-TOOLCHAIN-002 — 已安装工具链分层校验。** `<OnzoaRoot>/data.repo/windows.tool/<toolchain-locator>/toolchain.json` 必须保存完整 64 字符 ToolchainId、Rust 与 MSVC 安装的完整文件树摘要和关键文件记录；`<toolchain-locator>` 默认使用 ToolchainId 前 7 个十六进制字符，发生完整身份碰撞时逐字符增长且不得超过 12 个字符。普通复用校验关键文件，完整文件树扫描只由显式维护或测试入口触发。
-- **WIN-TOOLCHAIN-003 — 工具链数据不得成为脚本来源。** `toolchain-setup.ps1` 与 `toolchain.ps1` 只能从源码目录 `admin/author/onzoa/bootstrap/windows` 加载脚本；`<OnzoaRoot>/data.repo/windows.tool`、`windows.stage`、`windows.cache`、`windows.build`、`windows.locks` 与 `windows.logs` 只保存下载物、已安装工具和构建数据，不得保存供用户或 Bootstrap 加载执行的脚本。
+- **WIN-TOOLCHAIN-002 — 已安装工具链分层校验。** `contract.json` 的两个 `releaseVersion` 分别选择 `onzoa/toolchain/rust` 与 `onzoa/toolchain/msvc`，Windows SDK 随 MSVC 发布。Bootstrap 独立组装和验证两套 v2 Tool Release，使用各自 `metadata.definitionId` 核对配方，普通复用检查全部关键文件，发布、复用已有槽位建立新版本及显式巡检核对完整文件树。旧 `data.repo/windows.tool` 不参与选择、安装或自动清理。
+- **WIN-TOOLCHAIN-003 — 工具链数据不得成为脚本来源。** `toolchain-setup.ps1` 与 `toolchain.ps1` 只能从源码目录 `admin/author/onzoa/bootstrap/windows/_` 加载脚本；`admin/tools/_/` 内的工具载荷及 `data.repo` 下的 `windows.stage`、`windows.cache`、`windows.build`、`windows.locks` 与 `windows.logs` 只保存下载物、已安装工具和构建数据，Bootstrap 不得从这些目录加载脚本或执行 `setup_x64.bat`。
 - **WIN-TOOLCHAIN-004 — Microsoft 许可非交互接受。** Windows Bootstrap 的 `contract.json` 必须固定 Microsoft Build Tools 许可地址与 `by-bootstrap-invocation` 接受方式；首次获取该工具链载荷前必须输出许可地址，调用 Bootstrap 即表示接受，不得弹出交互确认，MSI 必须显式禁止自动重启。
 
 ## Open

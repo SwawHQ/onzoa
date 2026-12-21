@@ -48,6 +48,7 @@ $Private = @(
     'admin/user.lock'
     'admin/host/current.x86_64-pc-windows-msvc'
     'admin/tools/onzoa/core/host/x86_64-pc-windows-msvc/1.0.0/onzoa-host.exe'
+    'admin/tools/_/abcdef0/onzoa.payload.json'
     'admin/runs/example/run.json'
     'admin/author/other/Cargo.toml'
     'admin/trees/other/skill.toml'

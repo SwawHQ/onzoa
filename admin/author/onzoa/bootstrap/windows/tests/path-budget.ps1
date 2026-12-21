@@ -62,25 +62,24 @@ try {
     $Context = [pscustomobject][ordered]@{
         DataRepo = $DataRepo
         RustupStageRoot = Join-Path $DataRepo 'windows.stage\rustup'
-        ToolchainRoot = Join-Path $DataRepo 'windows.tool'
+        ToolsRoot = Join-Path $BoundaryRoot 'admin\tools'
+        PayloadRoot = Join-Path $BoundaryRoot 'admin\tools\_'
         StageRoot = Join-Path $DataRepo 'windows.stage'
     }
-    $ToolchainId = Get-OnzoaToolchainId -Contract $Contract
     Assert-OnzoaToolchainInstallPathBudget `
         -Context $Context `
-        -Contract $Contract `
-        -ToolchainId $ToolchainId
+        -Contract $Contract
 
     # Only the MSVC install path exceeds the budget for this synthetic root.
-    $MsvcSuffix = "\$('a' * 12)\m\" +
+    $MsvcSuffix = "\$('a' * 12)\" +
         'Windows Kits\10\Include\10.0.28000.0\cppwinrt\winrt\impl\' +
         'windows.applicationmodel.appointments.appointmentsprovider.0.h'
     $LongContext = $Context.PSObject.Copy()
-    $LongContext.ToolchainRoot = 'C:\' + ('x' * (241 - 3 - $MsvcSuffix.Length))
+    $LongContext.PayloadRoot = 'C:\' + ('x' * (241 - 3 - $MsvcSuffix.Length))
     $InstallRejected = $false
     try {
         Assert-OnzoaToolchainInstallPathBudget `
-            -Context $LongContext -Contract $Contract -ToolchainId $ToolchainId
+            -Context $LongContext -Contract $Contract
     } catch {
         $InstallRejected = $_.Exception.Message -match 'measured 241' -and
             $_.Exception.Message.Contains('Windows Kits\')

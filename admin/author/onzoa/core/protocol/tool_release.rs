@@ -8,6 +8,11 @@ use sha2::{Digest, Sha256};
 
 use crate::{ToolId, Version, VersionSelector, filesystem::find_exact_child};
 
+mod files;
+mod payload;
+
+use files::*;
+
 pub const TOOL_MANIFEST_NAME: &str = "onzoa.tool.json";
 
 const TOOL_SCHEMA: &str = "onzoa.tool/v1";
@@ -63,6 +68,7 @@ impl InstalledTools {
 
         let (version, release_root) = select_version(&platform_root, version_selector)?;
         validate_release(
+            &self.root,
             tool,
             version,
             platform_target_id,
@@ -78,6 +84,8 @@ pub struct ResolvedToolRelease {
     version: Version,
     platform_target_id: String,
     root: PathBuf,
+    payload_root: PathBuf,
+    metadata: Option<serde_json::Map<String, serde_json::Value>>,
     manifest_path: PathBuf,
     executable_path: PathBuf,
     executable_length: u64,
@@ -99,6 +107,15 @@ impl ResolvedToolRelease {
 
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    /// Physical file tree. For v1 this equals the logical version directory.
+    pub fn payload_root(&self) -> &Path {
+        &self.payload_root
+    }
+
+    pub fn metadata(&self) -> Option<&serde_json::Map<String, serde_json::Value>> {
+        self.metadata.as_ref()
     }
 
     pub fn manifest_path(&self) -> &Path {
@@ -189,6 +206,7 @@ fn select_version(
 }
 
 fn validate_release(
+    tools_root: &Path,
     expected_tool: &ToolId,
     expected_version: Version,
     expected_platform_target_id: &str,
@@ -197,7 +215,27 @@ fn validate_release(
 ) -> Result<ResolvedToolRelease, String> {
     assert_regular_directory(&release_root, "Tool Release root")?;
     let manifest_path = release_root.join(TOOL_MANIFEST_NAME);
-    let manifest: ToolManifest = parse_manifest(&manifest_path)?;
+    let encoded = read_manifest(&manifest_path, payload::MAXIMUM_RELEASE_BYTES)?;
+    #[derive(Deserialize)]
+    struct Header {
+        schema: String,
+    }
+    let header: Header = serde_json::from_slice(&encoded).map_err(|e| e.to_string())?;
+    if header.schema == "onzoa.tool/v2" {
+        return payload::resolve(
+            tools_root,
+            expected_tool,
+            expected_version,
+            expected_platform_target_id,
+            expected_executable_name,
+            release_root,
+            &encoded,
+        );
+    }
+    if encoded.len() as u64 > MAXIMUM_MANIFEST_BYTES {
+        return Err("v1 Tool Release manifest is oversized".into());
+    }
+    let manifest: ToolManifest = serde_json::from_slice(&encoded).map_err(|e| e.to_string())?;
 
     if manifest.schema != TOOL_SCHEMA {
         return Err(format!(
@@ -270,6 +308,8 @@ fn validate_release(
         tool: manifest_tool,
         version: manifest_version,
         platform_target_id: manifest.platform_target_id,
+        payload_root: release_root.clone(),
+        metadata: None,
         root: release_root,
         manifest_path,
         executable_path,
@@ -303,9 +343,9 @@ fn validate_release_members(release_root: &Path, executable_name: &str) -> Resul
     Ok(())
 }
 
-fn parse_manifest(path: &Path) -> Result<ToolManifest, String> {
+fn read_manifest(path: &Path, limit: u64) -> Result<Vec<u8>, String> {
     let metadata = assert_regular_file(path, "Tool Release manifest")?;
-    if metadata.len() == 0 || metadata.len() > MAXIMUM_MANIFEST_BYTES {
+    if metadata.len() == 0 || metadata.len() > limit {
         return Err(format!(
             "Tool Release manifest has an invalid size: {}",
             path.display()
@@ -317,110 +357,7 @@ fn parse_manifest(path: &Path) -> Result<ToolManifest, String> {
             path.display()
         )
     })?;
-    serde_json::from_slice(&encoded).map_err(|error| {
-        format!(
-            "cannot parse Tool Release manifest '{}': {error}",
-            path.display()
-        )
-    })
-}
-
-fn sha256_file(path: &Path) -> Result<String, String> {
-    let mut file = File::open(path).map_err(|error| {
-        format!(
-            "cannot open Tool Release executable '{}': {error}",
-            path.display()
-        )
-    })?;
-    let mut digest = Sha256::new();
-    let mut buffer = [0_u8; 64 * 1024];
-    loop {
-        let count = file.read(&mut buffer).map_err(|error| {
-            format!(
-                "cannot hash Tool Release executable '{}': {error}",
-                path.display()
-            )
-        })?;
-        if count == 0 {
-            break;
-        }
-        digest.update(&buffer[..count]);
-    }
-    Ok(format!("{:x}", digest.finalize()))
-}
-
-fn assert_regular_directory(path: &Path, description: &str) -> Result<(), String> {
-    let metadata = fs::symlink_metadata(path)
-        .map_err(|error| format!("cannot inspect {description} '{}': {error}", path.display()))?;
-    if metadata_is_reparse(&metadata) || !metadata.is_dir() {
-        Err(format!(
-            "{description} is not a regular non-reparse directory: {}",
-            path.display()
-        ))
-    } else {
-        Ok(())
-    }
-}
-
-fn assert_regular_file(path: &Path, description: &str) -> Result<fs::Metadata, String> {
-    let metadata = fs::symlink_metadata(path)
-        .map_err(|error| format!("cannot inspect {description} '{}': {error}", path.display()))?;
-    if metadata_is_reparse(&metadata) || !metadata.is_file() {
-        Err(format!(
-            "{description} is not a regular non-reparse file: {}",
-            path.display()
-        ))
-    } else {
-        Ok(metadata)
-    }
-}
-
-fn assert_safe_segment(value: &str, description: &str) -> Result<(), String> {
-    let bytes = value.as_bytes();
-    let valid = bytes
-        .first()
-        .is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
-        && bytes.iter().skip(1).all(|byte| {
-            byte.is_ascii_lowercase()
-                || byte.is_ascii_digit()
-                || matches!(byte, b'.' | b'_' | b'+' | b'-')
-        });
-    let base = value
-        .split('.')
-        .next()
-        .unwrap_or(value)
-        .to_ascii_lowercase();
-    let reserved = matches!(base.as_str(), "con" | "prn" | "aux" | "nul")
-        || matches!(base.as_bytes(), [b'c', b'o', b'm', b'1'..=b'9'])
-        || matches!(base.as_bytes(), [b'l', b'p', b't', b'1'..=b'9']);
-    if valid && !value.ends_with('.') && !reserved {
-        Ok(())
-    } else {
-        Err(format!("invalid {description} '{value}'"))
-    }
-}
-
-fn is_lowercase_sha256(value: &str) -> bool {
-    value.len() == 64
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-}
-
-fn metadata_is_reparse(metadata: &fs::Metadata) -> bool {
-    if metadata.file_type().is_symlink() {
-        return true;
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-        metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
-    }
-    #[cfg(not(windows))]
-    {
-        false
-    }
+    Ok(encoded)
 }
 
 #[cfg(test)]

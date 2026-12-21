@@ -42,7 +42,7 @@ function Read-OnzoaWindowsBootstrapContract {
         -Description 'Windows Bootstrap contract'
     Assert-OnzoaObjectFields `
         -Value $Contract.rust `
-        -Expected @('toolchain', 'profile', 'rustupInit') `
+        -Expected @('releaseVersion', 'toolchain', 'profile', 'rustupInit') `
         -Description 'Windows Bootstrap rust contract'
     Assert-OnzoaObjectFields `
         -Value $Contract.rust.rustupInit `
@@ -50,7 +50,7 @@ function Read-OnzoaWindowsBootstrapContract {
         -Description 'Windows Bootstrap rustup-init contract'
     Assert-OnzoaObjectFields `
         -Value $Contract.msvc `
-        -Expected @('productLine', 'license', 'manifest') `
+        -Expected @('releaseVersion', 'productLine', 'license', 'manifest') `
         -Description 'Windows Bootstrap MSVC contract'
     Assert-OnzoaObjectFields `
         -Value $Contract.msvc.license `
@@ -60,6 +60,15 @@ function Read-OnzoaWindowsBootstrapContract {
         -Value $Contract.msvc.manifest `
         -Expected @('url', 'length', 'sha256') `
         -Description 'Windows Bootstrap MSVC manifest contract'
+    foreach ($Component in @($Contract.rust, $Contract.msvc)) {
+        if ($Component.releaseVersion -isnot [string] -or
+            $Component.releaseVersion -cnotmatch '\A(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}\z') {
+            throw 'Toolchain releaseVersion must be an exact stable version.'
+        }
+        foreach ($Number in $Component.releaseVersion.Split('.')) {
+            [void][uint64]::Parse($Number, [Globalization.CultureInfo]::InvariantCulture)
+        }
+    }
     $PlatformTargetId = ([string]$Contract.platformTargetId).Trim().ToLowerInvariant()
     $Toolchain = ([string]$Contract.rust.toolchain).Trim().ToLowerInvariant()
     $Profile = ([string]$Contract.rust.profile).Trim().ToLowerInvariant()
@@ -69,14 +78,14 @@ function Read-OnzoaWindowsBootstrapContract {
         Trim().ToLowerInvariant()
     $MsvcLicenseAcceptance = ([string]$Contract.msvc.license.acceptance).
         Trim().ToLowerInvariant()
-    if ([string]$Contract.schema -cne 'onzoa.bootstrap.windows/v4') {
+    if ([string]$Contract.schema -cne 'onzoa.bootstrap.windows/v5') {
         throw 'Unsupported Windows Bootstrap contract schema.'
     }
     if ($PlatformTargetId -cnotmatch '^[a-z0-9][a-z0-9._-]{0,127}$') {
         throw 'Windows Bootstrap platformTargetId is invalid.'
     }
     if ($PlatformTargetId -cne 'x86_64-pc-windows-msvc') {
-        throw 'Windows Bootstrap v4 supports x86_64-pc-windows-msvc only.'
+        throw 'Windows Bootstrap v5 supports x86_64-pc-windows-msvc only.'
     }
     if ($Toolchain -cnotmatch '^\d+\.\d+\.\d+$') {
         throw 'Windows Bootstrap rust.toolchain must be an exact version.'
@@ -85,10 +94,10 @@ function Read-OnzoaWindowsBootstrapContract {
         throw 'Windows Bootstrap rustup-init version must be exact.'
     }
     if ($Profile -cne 'minimal') {
-        throw 'Windows Bootstrap v4 requires the minimal Rust profile.'
+        throw 'Windows Bootstrap v5 requires the minimal Rust profile.'
     }
     if ($MsvcProductLine -cne 'vs2026') {
-        throw 'Windows Bootstrap v4 requires the VS 2026 product line.'
+        throw 'Windows Bootstrap v5 requires the VS 2026 product line.'
     }
     if ($MsvcLicenseAcceptance -cne 'by-bootstrap-invocation') {
         throw 'Windows Bootstrap MSVC license acceptance is invalid.'
@@ -132,6 +141,8 @@ function Read-OnzoaWindowsBootstrapContract {
     return [pscustomobject][ordered]@{
         Schema = [string]$Contract.schema
         PlatformTargetId = $PlatformTargetId
+        RustReleaseVersion = $Contract.rust.releaseVersion
+        MsvcReleaseVersion = $Contract.msvc.releaseVersion
         RustToolchain = $Toolchain
         RustProfile = $Profile
         RustupInitVersion = $RustupVersion

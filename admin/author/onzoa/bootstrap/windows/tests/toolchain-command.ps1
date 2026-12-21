@@ -25,7 +25,8 @@ try {
     $Setup = @(& (Join-Path $WindowsRoot 'toolchain-setup.ps1'))
     Assert-ToolchainCommandTest `
         -Condition ($Setup.Count -eq 1 -and
-            [IO.Directory]::Exists([string]$Setup[0].Root)) `
+            ([IO.Directory]::Exists([string]$Setup[0].RustRoot) -and
+            [IO.Directory]::Exists([string]$Setup[0].MsvcRoot))) `
         -Message 'setup command did not return one valid toolchain'
     $Success = Invoke-OnzoaCapturedProcess `
         -Executable ([Diagnostics.Process]::GetCurrentProcess().MainModule.FileName) `

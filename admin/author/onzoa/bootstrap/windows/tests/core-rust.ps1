@@ -19,7 +19,8 @@ $PlatformContract = Read-OnzoaWindowsBootstrapContract `
 $Context = New-OnzoaWindowsBootstrapContext -DataRepo $DataRepo
 $SetupResults = @(& (Join-Path $WindowsRoot 'toolchain-setup.ps1'))
 if ($SetupResults.Count -ne 1 -or
-    -not [IO.Directory]::Exists([string]$SetupResults[0].Root)) {
+    -not ([IO.Directory]::Exists([string]$SetupResults[0].RustRoot) -and
+            [IO.Directory]::Exists([string]$SetupResults[0].MsvcRoot))) {
     throw 'Core Rust tests require one valid controlled toolchain.'
 }
 

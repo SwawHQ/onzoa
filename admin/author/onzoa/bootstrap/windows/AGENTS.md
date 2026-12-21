@@ -10,7 +10,7 @@
 - **WIN-BOOT-003 — Windows executable 运行时自包含。** Windows Bootstrap 发布的 Onzoa Host、内置工具的可执行文件与用户 CLI 均不得依赖用户另行安装的 C/C++ runtime；Windows 系统组件不属于该限制。
 - **WIN-BOOT-004 — Windows 便携工具链与 native 路径预算。** Windows Bootstrap 必须自动下载并设置便携 Rust 与 MSVC 编译环境，无需用户预装、配置或交互干预，即可编译出 Onzoa 核心；绝对 OnzoaRoot 或源码仓库根不得超过 60 字符，UserId 最多 16 字符，交给 native 构建工具的路径不得超过 240 字符，不得通过盘符映射、reparse point、8.3 名称、环境变量替换或修改操作系统长路径设置来满足预算。
 - **WIN-BOOT-005 — 构建环境只进入工具子进程。** `admin/author/onzoa/bootstrap/windows/toolchain/environment.ps1` 只生成环境计划，`admin/author/onzoa/bootstrap/windows/builder/process.ps1` 只把该计划注入实际工具子进程；不得修改后再恢复父 PowerShell 进程，也不得生成要求调用者 dot-source 的环境脚本，工具入口必须使用明确支持的 executable 路径。
-- **WIN-BOOT-006 — Windows data.repo 扁平分域。** Windows Bootstrap 生产代码只使用 `<OnzoaRoot>/data.repo/windows.release`、`windows.build`、`windows.tool`、`windows.stage`、`windows.cache`、`windows.locks` 与 `windows.logs`；`admin/author/onzoa/bootstrap/windows/tests` 另将可整体删除的测试工作数据写入 `windows.test`，生产代码不得读写该测试根；`windows` 表示 Bootstrap 宿主平台，点号命名只分组同级领域根，不建立隐含层级。
+- **WIN-BOOT-006 — Windows data.repo 扁平分域。** Windows Bootstrap 在 `data.repo` 中只使用 `<OnzoaRoot>/data.repo/windows.release`、`windows.build`、`windows.stage`、`windows.cache`、`windows.locks` 与 `windows.logs`；`admin/author/onzoa/bootstrap/windows/tests` 另将可整体删除的测试工作数据写入 `windows.test`，生产代码不得读写该测试根；`windows` 表示 Bootstrap 宿主平台，点号命名只分组同级领域根，不建立隐含层级。
 
 ## Open
 

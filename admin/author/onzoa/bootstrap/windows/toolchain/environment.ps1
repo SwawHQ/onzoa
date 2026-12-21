@@ -26,19 +26,16 @@ function Get-OnzoaToolchainEnvironment {
         [Parameter(Mandatory = $true)][object]$Toolchain
     )
 
-    [void](Assert-OnzoaNativeTreePathBudget `
-        -Root ([string]$Toolchain.Root) `
-        -Description 'Managed toolchain path')
     $RustRoot = Assert-OnzoaPathInsideRoot `
         -Path ([string]$Toolchain.RustRoot) `
-        -Root $Context.ToolchainRoot `
+        -Root $Context.PayloadRoot `
         -Activity 'preparing the Rust build environment'
     $MsvcRoot = Assert-OnzoaPathInsideRoot `
         -Path ([string]$Toolchain.MsvcRoot) `
-        -Root $Context.ToolchainRoot `
+        -Root $Context.PayloadRoot `
         -Activity 'preparing the MSVC build environment'
-    $ToolVersion = [string]$Toolchain.Metadata.msvc.toolVersion
-    $SdkVersion = [string]$Toolchain.Metadata.msvc.sdkVersion
+    $ToolVersion = [string]$Toolchain.Msvc.Manifest.metadata.toolVersion
+    $SdkVersion = [string]$Toolchain.Msvc.Manifest.metadata.sdkVersion
     $RustBin = Assert-OnzoaToolchainDirectory `
         -Path (Join-Path $RustRoot 'bin') `
         -Description 'Rust toolchain bin'

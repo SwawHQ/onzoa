@@ -36,7 +36,14 @@ function Get-OnzoaTreeFileItems {
         ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
         throw "$Description root must be a regular directory: $Root"
     }
-    Get-OnzoaTreeFileItemsInternal -Root $Root
+    $ManifestPath = Join-Path $Root 'onzoa.payload.json'
+    foreach ($File in Get-OnzoaTreeFileItemsInternal -Root $Root) {
+        if ($File.FullName -ceq $ManifestPath) {
+            [void](Assert-OnzoaRegularFile -Path $File.FullName -Description 'payload manifest')
+            continue
+        }
+        $File
+    }
 }
 
 function Sort-OnzoaPathRecords {
@@ -131,7 +138,7 @@ function Get-OnzoaFileInventorySummary {
         [StringComparer]::OrdinalIgnoreCase
     )
     $Builder = [Text.StringBuilder]::new()
-    [void]$Builder.Append("onzoa.bootstrap.file-inventory/v1`n")
+    [void]$Builder.Append("onzoa.file-inventory/v1`n")
     [long]$TotalLength = 0
     foreach ($Record in $Sorted) {
         Assert-OnzoaFileInventoryRecord `
@@ -142,7 +149,7 @@ function Get-OnzoaFileInventorySummary {
         }
         $TotalLength += [long]$Record.length
         Add-OnzoaInventoryDigestValue `
-            -Builder $Builder -Name 'path' -Value ([string]$Record.path)
+            -Builder $Builder -Name 'path' -Value (([string]$Record.path).Replace('\', '/'))
         Add-OnzoaInventoryDigestValue `
             -Builder $Builder -Name 'kind' -Value ([string]$Record.kind)
         Add-OnzoaInventoryDigestValue `
@@ -157,7 +164,7 @@ function Get-OnzoaFileInventorySummary {
             -Builder $Builder -Name 'sha256' -Value ([string]$Record.sha256)
     }
     return [pscustomobject][ordered]@{
-        schema = 'onzoa.bootstrap.file-inventory/v1'
+        schema = 'onzoa.file-inventory/v1'
         fileCount = [long]$Sorted.Count
         totalLength = $TotalLength
         sha256 = Get-OnzoaTextSha256 -Value $Builder.ToString()
@@ -174,12 +181,15 @@ function Assert-OnzoaFileInventorySummary {
         -Value $Summary `
         -Expected @('schema', 'fileCount', 'totalLength', 'sha256') `
         -Description $Description
-    if ([string]$Summary.schema -cne
-            'onzoa.bootstrap.file-inventory/v1' -or
+    if ($Summary.schema -isnot [string] -or $Summary.sha256 -isnot [string] -or
+        ($Summary.fileCount -isnot [int] -and $Summary.fileCount -isnot [long]) -or
+        ($Summary.totalLength -isnot [int] -and $Summary.totalLength -isnot [long]) -or
+        [string]$Summary.schema -cne
+            'onzoa.file-inventory/v1' -or
         [long]$Summary.fileCount -le 0 -or
         [long]$Summary.fileCount -gt 200000 -or
         [long]$Summary.totalLength -le 0 -or
-        [string]$Summary.sha256 -cnotmatch '^[a-f0-9]{64}$') {
+        [string]$Summary.sha256 -cnotmatch '\A[a-f0-9]{64}\z') {
         throw "$Description is invalid."
     }
 }
