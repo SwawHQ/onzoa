@@ -90,6 +90,8 @@ function Test-OnzoaUserCreation {
             $HostToolVersion -or
         -not [IO.File]::Exists((Join-Path $AliceHome `
             'trees\core\admin\user\create\skill.toml')) -or
+        [IO.Directory]::Exists((Join-Path $AliceHome 'trees\sample')) -or
+        [IO.Directory]::Exists((Join-Path $AliceHome 'trees\onzoa')) -or
         -not [IO.File]::Exists((Join-Path $ToolAdminRoot 'user.lock'))) {
         throw 'Admin User creation did not publish a complete active Alice.'
     }

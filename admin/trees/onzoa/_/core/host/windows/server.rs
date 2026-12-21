@@ -97,12 +97,6 @@ fn invoke(pipe: &mut File, identity: &HostIdentity) -> Result<(), String> {
     let target_text = String::from_utf16(&target_units)
         .map_err(|_| "Host Skill invocation target is not valid UTF-16".to_owned())?;
     let target = SkillInvocationTarget::parse(&target_text)?;
-    if target.skill_tree_id() != "core" {
-        return Err(format!(
-            "Host currently supports only SkillTreeId 'core': {}",
-            target.skill_tree_id()
-        ));
-    }
     invocation::invoke(pipe, identity, &target, arguments)
 }
 

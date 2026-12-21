@@ -26,6 +26,7 @@ $Required = @(
     'admin/tools/AGENTS.md'
     'admin/trees/core/admin/user/create/skill.toml'
     'admin/trees/core/helloworld/skill.toml'
+    "$Source/bootstrap/windows/skill.toml"
     "$Source/bootstrap/windows/_/main.ps1"
     "$Source/bootstrap/windows/_/root.ps1"
     "$Source/bootstrap/windows/_/builder/build/cargo.ps1"

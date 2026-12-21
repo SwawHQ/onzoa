@@ -22,7 +22,7 @@ pub(super) fn invoke(
         })
         .collect::<Result<Vec<_>, _>>()?;
     let options = HelpInvocationOptions::parse(&arguments)?;
-    let skill_tree = SkillTree::open_core(identity.user_home())?;
+    let skill_tree = SkillTree::open_named(identity.user_home(), target.skill_tree_id())?;
     let root = skill_tree.describe_help(target.skill_path(), options.depth(), options.language())?;
     let output = render(target.skill_tree_id(), &root)?;
     wire::write_utf8_stdout(pipe, &output)?;

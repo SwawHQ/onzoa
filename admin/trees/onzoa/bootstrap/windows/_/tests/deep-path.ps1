@@ -209,6 +209,17 @@ try {
     # with all five Bootstrap artifacts. Only populate the isolated copy.
     $UserClis = @{}
     try {
+        $Bootstrap = Invoke-OnzoaCapturedProcess `
+            -Executable (Join-Path $DeepRoot 'admin.exe') `
+            -Arguments @('onzoa/bootstrap/windows') `
+            -WorkingDirectory $DeepRoot `
+            -TimeoutSeconds 1800
+        Assert-DeepPathTest `
+            -Condition ($Bootstrap.ExitCode -eq 0 -and $Bootstrap.Error -cmatch '^\[RUN\] [a-f0-9]{32}') `
+            -Message "Bootstrap skill failed: $($Bootstrap.Error) $($Bootstrap.Output)"
+        Assert-DeepPathTest `
+            -Condition ([IO.File]::ReadAllText($Release.ReleasePointerPath).Trim() -ceq $Release.ReleaseId) `
+            -Message 'the bootstrap skill selected a different ReleaseId from Stage-0'
         foreach ($Id in @('user', 'helloworld', 'onzoa-dev', 'onzoa-admin', 'onzoa-host')) {
             $Create = Invoke-OnzoaCapturedProcess `
                 -Executable (Join-Path $DeepRoot 'admin.exe') `

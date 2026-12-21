@@ -82,10 +82,11 @@ impl PreparedToolCall {
 pub(crate) fn prepare_call(
     onzoa_root: &Path,
     user_home: &Path,
+    tree_id: &str,
     skill_path: &str,
     dynamic_arguments: impl IntoIterator<Item = OsString>,
 ) -> Result<PreparedToolCall, String> {
-    let skill_tree = SkillTree::open_core(user_home)?;
+    let skill_tree = SkillTree::open_named(user_home, tree_id)?;
     let node = skill_tree.find(skill_path)?;
     let declaration = node.declaration();
     let tools = InstalledTools::open(onzoa_root)?;
@@ -97,6 +98,9 @@ pub(crate) fn prepare_call(
     )?;
 
     let mut arguments: Vec<OsString> = declaration.arguments().iter().map(OsString::from).collect();
+    if let Some(script) = node.script_path() {
+        arguments.push(script.as_os_str().to_owned());
+    }
     arguments.extend(dynamic_arguments);
     let executable_name = declaration.executable().to_owned();
     Ok(PreparedToolCall {

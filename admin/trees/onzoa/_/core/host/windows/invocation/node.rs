@@ -23,6 +23,7 @@ pub(super) fn invoke(
     let mut call = prepare_call(
         identity.onzoa_root(),
         identity.user_home(),
+        target.skill_tree_id(),
         skill_path,
         dynamic_arguments,
     )?;

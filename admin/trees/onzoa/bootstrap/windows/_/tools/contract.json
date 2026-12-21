@@ -13,7 +13,7 @@
     {
       "package": "onzoa-dev",
       "tool": "onzoa/core/dev",
-      "version": "1.0.10",
+      "version": "1.0.11",
       "buildArtifact": "onzoa-dev.exe",
       "artifact": "onzoa-dev.exe",
       "maximumBytes": 16777216
@@ -21,7 +21,7 @@
     {
       "package": "onzoa-admin",
       "tool": "onzoa/core/admin",
-      "version": "1.0.15",
+      "version": "1.0.16",
       "buildArtifact": "onzoa-admin.exe",
       "artifact": "onzoa-admin.exe",
       "maximumBytes": 16777216

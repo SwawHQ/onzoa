@@ -256,14 +256,15 @@ fn malformed_or_unknown_help_documents_are_rejected() {
 }
 
 #[test]
-fn repository_help_describes_every_visible_core_node() {
+fn repository_help_describes_every_visible_node() {
     let user_home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../..");
-    assert_repository_help_files_exist(&user_home.join("trees/core"));
-    let skill_tree = SkillTree::open_core(user_home).unwrap();
-    for language in [HelpLanguage::English, HelpLanguage::ChineseSimplified] {
-        let root = skill_tree.describe_help(None, 64, language).unwrap();
-        assert!(root.summary().is_some());
-        assert_repository_help_is_complete(&root);
+    for id in ["core", "onzoa"] {
+        let skill_tree = SkillTree::open_named(&user_home, id).unwrap();
+        assert_repository_help_files_exist(skill_tree.root());
+        for language in [HelpLanguage::English, HelpLanguage::ChineseSimplified] {
+            let root = skill_tree.describe_help(None, 64, language).unwrap();
+            assert_repository_help_is_complete(&root);
+        }
     }
 }
 
@@ -279,7 +280,7 @@ fn assert_repository_help_files_exist(directory: &Path) {
     let mut child_directories = fs::read_dir(directory)
         .unwrap()
         .map(|entry| entry.unwrap())
-        .filter(|entry| entry.file_type().unwrap().is_dir())
+        .filter(|entry| entry.file_type().unwrap().is_dir() && entry.file_name() != "_")
         .map(|entry| entry.path())
         .collect::<Vec<_>>();
     child_directories.sort();

@@ -2,7 +2,7 @@
   "schema": "onzoa.host-build/v2",
   "package": "onzoa-host",
   "tool": "onzoa/core/host",
-  "version": "1.0.13",
+  "version": "1.0.14",
   "staticCrt": true,
   "buildArtifact": "onzoa-host.exe",
   "artifact": "onzoa-host.exe",

@@ -10,6 +10,7 @@ use document::parse_skill_declaration;
 pub use document::{ToolId, SKILL_DOCUMENT_NAME, SkillDeclaration, Version, VersionSelector};
 pub use help::{HelpLanguage, SkillHelpNode};
 
+const IMPLEMENTATION_DIRECTORY: &str = "_";
 const AGENT_DOCUMENT_NAME: &str = "AGENTS.md";
 pub(crate) const MAXIMUM_TREE_DEPTH: usize = 64;
 
@@ -17,11 +18,16 @@ pub(crate) const MAXIMUM_TREE_DEPTH: usize = 64;
 pub struct SkillNode {
     path: String,
     declaration: SkillDeclaration,
+    script_path: Option<PathBuf>,
 }
 
 impl SkillNode {
     pub fn path(&self) -> &str {
         &self.path
+    }
+
+    pub fn script_path(&self) -> Option<&Path> {
+        self.script_path.as_deref()
     }
 
     pub fn declaration(&self) -> &SkillDeclaration {
@@ -36,13 +42,19 @@ pub struct SkillTree {
 
 impl SkillTree {
     pub fn open_core(user_home: impl AsRef<Path>) -> Result<Self, String> {
+        Self::open_named(user_home, "core")
+    }
+
+    pub fn open_named(user_home: impl AsRef<Path>, tree_id: &str) -> Result<Self, String> {
+        assert_safe_segment(tree_id, "SkillTreeId")?;
         let user_home = user_home.as_ref();
         assert_regular_directory(user_home, "UserHome")?;
         let trees_dir = find_exact_child(user_home, "trees", "Skill trees directory")?;
         assert_regular_directory(&trees_dir, "Skill trees directory")?;
-        let core_root = find_exact_child(&trees_dir, "core", "Core Skill Tree")?;
-        assert_regular_directory(&core_root, "Core Skill Tree")?;
-        Self::open(core_root)
+        let label = if tree_id == "core" { "Core Skill Tree" } else { "Skill Tree" };
+        let root = find_exact_child(&trees_dir, tree_id, label)?;
+        assert_regular_directory(&root, label)?;
+        Self::open(root)
     }
 
     pub fn open(root: impl AsRef<Path>) -> Result<Self, String> {
@@ -76,9 +88,25 @@ impl SkillTree {
 
         Ok(SkillNode {
             path: skill_path.to_owned(),
+            script_path: resolve_script(&skill_directory, &declaration)?,
             declaration,
         })
     }
+}
+
+fn resolve_script(
+    directory: &Path,
+    declaration: &SkillDeclaration,
+) -> Result<Option<PathBuf>, String> {
+    let Some(script) = declaration.script() else {
+        return Ok(None);
+    };
+    let implementation = find_exact_child(directory, IMPLEMENTATION_DIRECTORY, "implementation")?;
+    assert_regular_directory(&implementation, "implementation directory")?;
+    let segments = parse_relative_path(script, "Skill script")?;
+    let (file, parents) = segments.split_last().ok_or("missing script name")?;
+    let parent = join_exact_regular_directories(&implementation, parents, "script directory")?;
+    find_exact_regular_file(&parent, file, "Skill script").map(Some)
 }
 
 fn validate_directory(root: &Path, directory: &Path, depth: usize) -> Result<(), String> {
@@ -96,7 +124,8 @@ fn validate_directory(root: &Path, directory: &Path, depth: usize) -> Result<(),
         if directory == root {
             return Err("Skill Tree root cannot declare a Skill".to_owned());
         }
-        parse_skill_declaration(&skill_document)?;
+        let declaration = parse_skill_declaration(&skill_document)?;
+        resolve_script(directory, &declaration)?;
     }
     help::validate_help_documents(directory)?;
 
@@ -123,6 +152,16 @@ fn validate_directory_entries(
         let entry_path = entry.path();
         let metadata = fs::symlink_metadata(&entry_path)
             .map_err(|error| format!("cannot inspect '{}': {error}", entry_path.display()))?;
+        // Implementation contents never participate in SkillPath or Help traversal.
+        if entry.file_name() == IMPLEMENTATION_DIRECTORY {
+            if !metadata.is_dir() || metadata_is_reparse(&metadata) {
+                return Err(format!(
+                    "expected a regular implementation directory: {}",
+                    entry_path.display()
+                ));
+            }
+            continue;
+        }
         let is_directory = metadata_is_directory_entry(&metadata);
         if is_directory {
             inspect_child_directory(&entry_path)?;

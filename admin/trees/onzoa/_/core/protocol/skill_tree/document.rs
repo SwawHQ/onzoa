@@ -8,7 +8,8 @@ use super::{assert_safe_segment, metadata_is_reparse};
 
 pub const SKILL_DOCUMENT_NAME: &str = "skill.toml";
 
-const SKILL_SCHEMA: &str = "onzoa.skill/v2";
+const TOOL_SCHEMA: &str = "onzoa.skill/v2";
+const SCRIPT_SCHEMA: &str = "onzoa.skill/v3";
 const MAXIMUM_ARGUMENTS: usize = 64;
 const MAXIMUM_ARGUMENT_BYTES: usize = 4096;
 const MAXIMUM_DOCUMENT_BYTES: u64 = 16 * 1024;
@@ -18,6 +19,7 @@ pub struct SkillDeclaration {
     tool: ToolId,
     version: VersionSelector,
     executable: String,
+    script: Option<String>,
     arguments: Vec<String>,
 }
 
@@ -32,6 +34,11 @@ impl SkillDeclaration {
 
     pub fn executable(&self) -> &str {
         &self.executable
+    }
+
+    /// Relative to the implementation directory of this node.
+    pub fn script(&self) -> Option<&str> {
+        self.script.as_deref()
     }
 
     pub fn arguments(&self) -> &[String] {
@@ -177,17 +184,24 @@ struct SkillDocument {
     tool: String,
     version: String,
     executable: String,
+    script: Option<String>,
     arguments: Vec<String>,
 }
 
 pub(super) fn parse_skill_declaration(path: &Path) -> Result<SkillDeclaration, String> {
     let document: SkillDocument = parse_document(path, "Skill declaration")?;
-    if document.schema != SKILL_SCHEMA {
-        return Err(format!(
-            "unsupported Skill schema '{}' in '{}'; expected '{SKILL_SCHEMA}'",
+    match (document.schema.as_str(), document.script.as_deref()) {
+        (TOOL_SCHEMA, None) => {}
+        (SCRIPT_SCHEMA, Some(script)) => {
+            super::parse_relative_path(script, "Skill script")?;
+        }
+        (TOOL_SCHEMA, Some(_)) => return Err("v2 skills cannot declare a script".into()),
+        (SCRIPT_SCHEMA, None) => return Err("v3 skills require a script".into()),
+        _ => return Err(format!(
+            "unsupported Skill schema '{}' in '{}'",
             document.schema,
             path.display()
-        ));
+        )),
     }
     let tool = ToolId::parse(document.tool)?;
     let version = VersionSelector::parse(&document.version)?;
@@ -210,6 +224,7 @@ pub(super) fn parse_skill_declaration(path: &Path) -> Result<SkillDeclaration, S
         tool,
         version,
         executable: document.executable,
+        script: document.script,
         arguments: document.arguments,
     })
 }

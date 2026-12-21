@@ -24,7 +24,7 @@
 - **Runtime Release**：旧 seed 流程曾安装在 `<UserHome>/runtime/<ReleaseId>/` 的完整 executable 集合；改由 Core 技能树选择独立 Tool Release 后，当前 Admin 用户初始化与普通用户创建均不建立 Runtime Release。未来领域若出现独立运行发布需求，必须以新的具体实体和需求重新定义，不得恢复旧 seed 作为默认用户布局。
 - **技能树目录（Skill Trees Directory）**：一个 Onzoa 用户中固定在 `<UserHome>/trees/`、容纳多棵具名技能树的目录；Admin 用户的技能树目录固定为 `admin/trees/`。技能树目录本身不是一棵技能树，不保存 Tool Release 或 Resource 的事实数据，也不属于资源空间。
 - **SkillTreeId**：技能树目录下一个技能树的目录名；必须是规范小写 ASCII 文件系统安全名称。`core` 固定保留给 Core 技能树，其他 SkillTreeId 留给用户或领域技能树。
-- **技能树（Skill Tree）**：固定在 `<UserHome>/trees/<SkillTreeId>/`、使用真实文件系统目录树保存技能声明、帮助和可选实现的可查看、可修改实例。技能树目录父子关系首先表达分类、SkillPath 包含和技能子树选择范围，本身不自动构成执行顺序或显式依赖。仓库提供 `core` 和 `onzoa` 两棵技能树，当前 Host 只解释 `core`，`onzoa` 用于维护源码。
+- **技能树（Skill Tree）**：固定在 `<UserHome>/trees/<SkillTreeId>/`、使用真实文件系统目录树保存技能声明、帮助和可选实现的可查看、可修改实例。技能树目录父子关系首先表达分类、SkillPath 包含和技能子树选择范围，本身不自动构成执行顺序或显式依赖。仓库提供 `core` 和 `onzoa` 两棵技能树，用户可以按同一协议建立自己的技能树。
 - **Core 技能树**：SkillTreeId 为 `core` 的内置技能树。仓库的唯一默认实例是 Admin 用户的 `admin/trees/core/`，普通用户持有独立的 `<UserHome>/trees/core/` 快照。
 - **技能树根（Skill Tree Root）**：单棵技能树所在的 `<UserHome>/trees/<SkillTreeId>/` 目录。SkillPath 相对该目录寻址。
 - **技能实现目录**：技能树根或节点下名为 `_` 的可选普通目录，可存放源码、脚本、打包逻辑及配套文件。其内容不形成技能节点，不参与 SkillPath 寻址或 `/.help` 遍历。
@@ -35,9 +35,9 @@
 - **技能执行范围**：本次技能执行所选的一个技能节点或技能子树。当前支持单节点执行，子树执行设计见 [Core 待定规则](admin/trees/onzoa/_/core/AGENTS.md#open)。
 - **工作流（Workflow）**：使用者对明确声明父子执行顺序或节点显式依赖的技能子树的称呼。
 - **技能执行依赖**：计划用于技能子树执行的前置关系，包括可由执行模式调整的结构顺序和各模式都必须遵守的显式依赖。
-- **技能调用目标（Skill invocation target）**：用户 CLI 提交给 Host 的规范相对路径，形式为 `<SkillTreeId>/<SkillPath>`、`<SkillTreeId>/<SkillPath>/<显式 InvocationMethod 选择器>`，以及只为技能树根帮助保留的 `<SkillTreeId>/.help`；当前只支持 SkillTreeId `core`。省略选择器时使用隐式 `node` 方法执行目标技能节点；显式选择器由 Host 在最后一个路径段识别，不属于 SkillPath，也不对应技能树中的真实目录。
+- **技能调用目标（Skill invocation target）**：用户 CLI 提交给 Host 的规范相对路径，形式为 `<SkillTreeId>/<SkillPath>`、`<SkillTreeId>/<SkillPath>/<显式 InvocationMethod 选择器>`，以及只为技能树根帮助保留的 `<SkillTreeId>/.help`；Host 按 SkillTreeId 选择调用用户自己的技能树。省略选择器时使用隐式 `node` 方法执行目标技能节点；显式选择器由 Host 在最后一个路径段识别，不属于 SkillPath，也不对应技能树中的真实目录。
 - **调用方法（Invocation Method）**：Host 为技能调用目标解释的控制面方法。当前执行由隐式 `node` 提供，技能树速览由显式 `/.help` 提供。
-- **技能声明（Skill declaration）**：技能节点中规范名为 `skill.toml`、由人类维护的版本化 TOML 文件，直接声明工具选择与固定参数。
+- **技能声明（Skill declaration）**：技能节点中规范名为 `skill.toml`、由人类维护的版本化 TOML 文件，直接声明工具选择与固定参数，可按版本声明本节点技能实现目录中的脚本。
 - **技能帮助文档（Skill help document）**：技能树根或技能节点目录中可选的人类维护 Markdown 文件，为 `/.help` 提供展示信息。
 - **工具（Tool）**：以 ToolId 标识、按平台和精确版本发布的程序。Admin、Dev 等内置工具提供技能实现。Onzoa Host 是内部工具，用户 CLI 只能通过 Host 版本指针选择它。
 - **工具库（Tool Library）**：位于 `<OnzoaRoot>/admin/tools/` 的共享目录，保存所有用户可选择的已安装 Tool Release。
@@ -61,7 +61,7 @@
 - **REPO-002 — 小核心与领域自治。** 核心只保留跨领域稳定且必要的最小机制与薄协议；领域代码、规则、文档及其他资源由各自目录自治，领域间通过显式边界协作，不得把领域逻辑集中到核心或总调度器。新增或扩展领域不得修改核心协议，除非出现新的、稳定的跨领域共同约束。
 - **REPO-003 — 规则就近归属。** 全仓规则写入根 `AGENTS.md`，领域规则写入最近领域目录的 `AGENTS.md`；修改路径时从根向下依次读取并叠加，不得在多个文件重复维护同一规则。
 - **REPO-004 — 代码就近归属。** 代码应归入最近的稳定领域目录；允许父领域承载多个相关工具，但必须保持领域边界，不得长期堆积在总入口或总 dispatcher。
-- **REPO-005 — OnzoaRoot 运行资源可独立复制运行。** OnzoaRoot 直接包含用户 CLI 与各 UserHome，普通 Core 技能运行不得依赖构建数据 `data.repo` 或开发用的 `admin/trees/onzoa/`。Bootstrap 构建、缓存、暂存与日志按宿主平台分域保存在 `data.repo`。Windows 便携构建工具链作为 Tool Release 安装到 `admin/tools/`。复制运行资源时须包含所选 Tool Release 引用的完整工具载荷，普通运行包无需附带构建工具链。OnzoaRoot 可使用面向最终发布的同目录暂存，完成或失败后立即清理。工具原子发布只作用于 Admin UserHome 的具体工具载荷或 Tool Release 目录，Host 版本切换只原子替换目标用户的版本指针。Admin UserHome 必须持续存在。
+- **REPO-005 — OnzoaRoot 运行资源可独立复制运行。** OnzoaRoot 直接包含用户 CLI 与各 UserHome，普通 Core 技能运行不得依赖构建数据 `data.repo` 或开发用的 `admin/trees/onzoa/`。发布脚本技能时须保留所需的技能实现目录及解释器依赖。Bootstrap 构建、缓存、暂存与日志按宿主平台分域保存在 `data.repo`。Windows 便携构建工具链作为 Tool Release 安装到 `admin/tools/`。复制运行资源时须包含所选 Tool Release 引用的完整工具载荷，普通运行包无需附带构建工具链。OnzoaRoot 可使用面向最终发布的同目录暂存，完成或失败后立即清理。工具原子发布只作用于 Admin UserHome 的具体工具载荷或 Tool Release 目录，Host 版本切换只原子替换目标用户的版本指针。Admin UserHome 必须持续存在。
 - **REPO-006 — Onzoa 用户由 Admin 工具创建。** 目标中只有 Admin Tool 可以实现普通用户创建与生命周期写入；当前技能调用目标 `core/admin/user/create <UserId>` 不区分调用方 Onzoa 用户，授权另由 Issue #55 处理。创建必须在 `admin/user.lock` 协调下，先完整暂存并验证 `<OnzoaRoot>/<UserId>/`，再提交 `<OnzoaRoot>/<UserId>.exe`，最后以原子文件替换把用户记录从 `creating` 切换为 `active`；中断状态可恢复但不得被 Host 视作已创建用户。用户 CLI 与 Onzoa Host 均不得自行实现该生命周期。
 - **REPO-007 — 核心术语统一。** 本文件的“核心术语”是全仓 `AGENTS.md` 的统一用语源；新增或改变核心高频术语必须先更新该段落，下级 `AGENTS.md` 不得自行创造同义词或改变既有含义。
 - **REPO-008 — 不可变发布只前进。** Bootstrap Release 与 Runtime Release 使用 ReleaseId 内容身份发布；包括 Host 在内的 Tool Release 使用 ToolId、PlatformTargetId 与精确语义化版本定位。工具载荷按 payloadId 复用，必须先于引用它的 Tool Release 完成发布。所有发布物必须先在暂存区完整生成并验证，再原子发布到尚不存在的不可变目标，不得覆盖或合并写入已发布目标。技能声明只允许选择已经验证的 Tool Release；Host 版本指针只允许选择已经验证的 `onzoa/core/host` Tool Release。本规则不规定用户如何批量修改或切换 `<UserHome>/trees/core/` Core 技能树实例。

@@ -19,6 +19,7 @@ $RepositoryRoot = & (Join-Path $WindowsRoot 'root.ps1')
 . (Join-Path $WindowsRoot 'toolchain\environment.ps1')
 . (Join-Path $WindowsRoot 'toolchain\lifecycle.ps1')
 . (Join-Path $PSScriptRoot 'onzoa-user.ps1')
+. (Join-Path $PSScriptRoot 'script-invocation.ps1')
 . (Join-Path $PSScriptRoot 'paths.ps1')
 
 $DataRepo = Resolve-OnzoaWindowsTestDataRepo `
@@ -403,6 +404,7 @@ try {
         throw 'Nonzero tool exit was not preserved in its Run record.'
     }
 
+    Test-OnzoaScriptInvocation -TestRoot $TestRoot -UserCliPath $AdminHost.UserCliPath
     Test-OnzoaUserCreation `
         -TestRoot $TestRoot `
         -ToolAdminRoot $ToolAdminRoot `
