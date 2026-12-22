@@ -111,7 +111,8 @@ $RepositoryRoot = & (Join-Path $WindowsRoot 'root.ps1')
 . (Join-Path $WindowsRoot 'builder\path-budget.ps1')
 . (Join-Path $WindowsRoot 'builder\process.ps1')
 . (Join-Path $WindowsRoot 'tools\contract.ps1')
-. (Join-Path $WindowsRoot 'toolchain\lifecycle.ps1')
+$ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
+. (Join-Path $ToolchainRoot '_\lifecycle.ps1')
 . (Join-Path $PSScriptRoot 'paths.ps1')
 
 $DataRepo = Resolve-OnzoaWindowsTestDataRepo `
@@ -252,23 +253,25 @@ try {
             -Message "root build changed the installed user CLI: $Cli"
     }
 
-    foreach ($MutableRoot in @(
-        (Join-Path $DeepRoot 'admin\trees\onzoa'),
-        $DeepContext.BuildRoot,
-        $DeepContext.PayloadRoot,
-        (Join-Path $DeepContext.ToolsRoot 'onzoa\toolchain'),
-        $DeepContext.StageRoot,
-        $DeepContext.CacheRoot
-    )) {
-        if (Test-OnzoaPathExists -Path $MutableRoot) {
-            Remove-OnzoaControlledPathWithRetry `
-                -Path $MutableRoot `
-                -ControlledRoot $DeepRoot `
-                -Activity 'making deep native build data unavailable at runtime'
-        }
-    }
-
     try {
+        . (Join-Path $PSScriptRoot 'toolchain-skills.ps1')
+        Test-DeepToolchainSkills $DeepRoot $DeepContext $Contract
+
+        foreach ($MutableRoot in @(
+            (Join-Path $DeepRoot 'admin\trees\onzoa'),
+            $DeepContext.BuildRoot,
+            $DeepContext.PayloadRoot,
+            (Join-Path $DeepContext.ToolsRoot 'onzoa\toolchain'),
+            $DeepContext.StageRoot,
+            $DeepContext.CacheRoot
+        )) {
+            if (Test-OnzoaPathExists -Path $MutableRoot) {
+                Remove-OnzoaControlledPathWithRetry `
+                    -Path $MutableRoot `
+                    -ControlledRoot $DeepRoot `
+                    -Activity 'making deep native build data unavailable at runtime'
+            }
+        }
         $Invocation = Invoke-OnzoaCapturedProcess `
             -Executable (Join-Path $DeepRoot 'admin.exe') `
             -Arguments @('core/helloworld', 'Deep') -WorkingDirectory $DeepRoot

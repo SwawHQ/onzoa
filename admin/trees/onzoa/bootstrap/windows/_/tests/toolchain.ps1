@@ -7,8 +7,9 @@ Set-StrictMode -Version 2.0
 $WindowsRoot = Split-Path -Path $PSScriptRoot -Parent
 . (Join-Path $WindowsRoot 'builder\context.ps1')
 . (Join-Path $WindowsRoot 'builder\contract.ps1')
-. (Join-Path $WindowsRoot 'toolchain\lifecycle.ps1')
-. (Join-Path $WindowsRoot 'toolchain\environment.ps1')
+$ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
+. (Join-Path $ToolchainRoot '_\lifecycle.ps1')
+. (Join-Path $ToolchainRoot '_\environment.ps1')
 
 function Assert-ToolchainTest {
     param([bool]$Condition, [string]$Message)

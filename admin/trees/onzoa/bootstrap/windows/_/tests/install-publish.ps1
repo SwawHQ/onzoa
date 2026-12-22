@@ -5,7 +5,8 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
 
 $WindowsRoot = Split-Path -Path $PSScriptRoot -Parent
-. (Join-Path $WindowsRoot 'toolchain\install-store.ps1')
+$ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
+. (Join-Path $ToolchainRoot '_\install-store.ps1')
 
 function Assert-InstallPublishTest {
     param([bool]$Condition, [string]$Message)

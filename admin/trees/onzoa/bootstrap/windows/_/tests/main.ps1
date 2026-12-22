@@ -15,7 +15,8 @@ function Assert-MainTest {
 $WindowsRoot = Split-Path -Path $PSScriptRoot -Parent
 . (Join-Path $WindowsRoot 'builder\contract.ps1')
 . (Join-Path $WindowsRoot 'builder\context.ps1')
-. (Join-Path $WindowsRoot 'toolchain\lifecycle.ps1')
+$ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
+. (Join-Path $ToolchainRoot '_\lifecycle.ps1')
 . (Join-Path $WindowsRoot 'tools\contract.ps1')
 . (Join-Path $WindowsRoot 'host\contract.ps1')
 if ([string]::IsNullOrWhiteSpace($DataRepo)) {

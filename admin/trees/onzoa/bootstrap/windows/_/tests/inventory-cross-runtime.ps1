@@ -7,8 +7,9 @@ Set-StrictMode -Version 2.0
 $WindowsRoot = Split-Path -Path $PSScriptRoot -Parent
 . (Join-Path $WindowsRoot 'builder\contract.ps1')
 . (Join-Path $WindowsRoot 'builder\filesystem.ps1')
-. (Join-Path $WindowsRoot 'toolchain\rust\inventory.ps1')
-. (Join-Path $WindowsRoot 'toolchain\msvc\inventory.ps1')
+$ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
+. (Join-Path $ToolchainRoot 'rust\_\inventory.ps1')
+. (Join-Path $ToolchainRoot 'msvc\_\inventory.ps1')
 
 function Write-CrossRuntimeFile {
     param([string]$Root, [string]$RelativePath, [string]$Content)

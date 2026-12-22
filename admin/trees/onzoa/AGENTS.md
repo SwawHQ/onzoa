@@ -2,7 +2,7 @@
 
 ## Scope
 
-`admin/trees/onzoa/` 的 `_/core/` 保存 Core 源码，`bootstrap/` 按宿主平台提供自举技能。以下规则约束 Bootstrap，Rule ID 前缀为 `BOOTSTRAP`。
+`admin/trees/onzoa/` 的 `_/core/` 保存 Core 源码，`bootstrap/` 按宿主平台提供自举技能，`toolchain/` 提供可独立调用的工具链技能。以下规则约束 Bootstrap，Rule ID 前缀为 `BOOTSTRAP`。
 
 ## Accepted
 

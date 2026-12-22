@@ -3,7 +3,8 @@ Set-StrictMode -Version 2.0
 
 $WindowsRoot = Split-Path -Path $PSScriptRoot -Parent
 . (Join-Path $WindowsRoot 'builder\contract.ps1')
-. (Join-Path $WindowsRoot 'toolchain\msvc\manifest.ps1')
+$ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
+. (Join-Path $ToolchainRoot 'msvc\_\manifest.ps1')
 
 function Assert-MsvcManifestTest {
     param(

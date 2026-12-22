@@ -16,13 +16,14 @@ $WindowsRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $RepositoryRoot = & (Join-Path $WindowsRoot 'root.ps1')
 . (Join-Path $WindowsRoot 'builder\context.ps1')
 . (Join-Path $WindowsRoot 'builder\contract.ps1')
-. (Join-Path $WindowsRoot 'toolchain\lifecycle.ps1')
+$ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
+. (Join-Path $ToolchainRoot '_\lifecycle.ps1')
 . (Join-Path $PSScriptRoot 'paths.ps1')
 
 $DataRepo = Resolve-OnzoaWindowsTestDataRepo `
     -DataRepo $DataRepo `
     -RepositoryRoot $RepositoryRoot
-$SetupPath = Join-Path $WindowsRoot 'toolchain-setup.ps1'
+$SetupPath = Join-Path $ToolchainRoot 'setup\_\main.ps1'
 $Jobs = @(1..2 | ForEach-Object {
     Start-Job -ScriptBlock {
         param($ScriptPath)

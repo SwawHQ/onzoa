@@ -12,7 +12,8 @@ function Assert-ArtifactTest {
 }
 
 $WindowsRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-. (Join-Path $WindowsRoot 'toolchain\download-cache.ps1')
+$ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
+. (Join-Path $ToolchainRoot '_\download-cache.ps1')
 $RepositoryRoot = & (Join-Path $WindowsRoot 'root.ps1')
 . (Join-Path $PSScriptRoot 'paths.ps1')
 $DataRepo = Resolve-OnzoaWindowsTestDataRepo `

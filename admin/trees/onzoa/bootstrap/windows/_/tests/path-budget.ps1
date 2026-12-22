@@ -17,7 +17,8 @@ $RepositoryRoot = & (Join-Path $WindowsRoot 'root.ps1')
 . (Join-Path $WindowsRoot 'builder\contract.ps1')
 . (Join-Path $WindowsRoot 'tools\contract.ps1')
 . (Join-Path $WindowsRoot 'host\contract.ps1')
-. (Join-Path $WindowsRoot 'toolchain\lifecycle.ps1')
+$ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
+. (Join-Path $ToolchainRoot '_\lifecycle.ps1')
 
 $Contract = Read-OnzoaWindowsBootstrapContract `
     -Path (Join-Path $WindowsRoot 'contract.json')
@@ -148,8 +149,12 @@ try {
 
     foreach ($EntryPoint in @(
         'main.ps1',
-        'toolchain-setup.ps1',
-        'toolchain.ps1',
+        '..\..\..\toolchain\windows\setup\_\main.ps1',
+        '..\..\..\toolchain\windows\run\_\main.ps1',
+        '..\..\..\toolchain\windows\rust\install\_\main.ps1',
+        '..\..\..\toolchain\windows\rust\verify\_\main.ps1',
+        '..\..\..\toolchain\windows\msvc\install\_\main.ps1',
+        '..\..\..\toolchain\windows\msvc\verify\_\main.ps1',
         'tools\build.ps1',
         'host\build.ps1',
         'user\build.ps1'

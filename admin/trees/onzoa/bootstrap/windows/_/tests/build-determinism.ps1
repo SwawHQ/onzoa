@@ -68,8 +68,9 @@ $RepositoryRoot = & (Join-Path $WindowsRoot 'root.ps1')
 . (Join-Path $WindowsRoot 'tools\candidate-build.ps1')
 . (Join-Path $WindowsRoot 'host\candidate-build.ps1')
 . (Join-Path $WindowsRoot 'user\candidate-build.ps1')
-. (Join-Path $WindowsRoot 'toolchain\lifecycle.ps1')
-. (Join-Path $WindowsRoot 'toolchain\environment.ps1')
+$ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
+. (Join-Path $ToolchainRoot '_\lifecycle.ps1')
+. (Join-Path $ToolchainRoot '_\environment.ps1')
 . (Join-Path $PSScriptRoot 'paths.ps1')
 
 $DataRepo = Resolve-OnzoaWindowsTestDataRepo `

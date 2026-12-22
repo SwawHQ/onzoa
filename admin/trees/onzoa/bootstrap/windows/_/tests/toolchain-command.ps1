@@ -13,6 +13,7 @@ function Assert-ToolchainCommandTest {
 }
 
 $WindowsRoot = Split-Path -Path $PSScriptRoot -Parent
+$ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
 . (Join-Path $WindowsRoot 'builder\process.ps1')
 $RepositoryRoot = & (Join-Path $WindowsRoot 'root.ps1')
 . (Join-Path $PSScriptRoot 'paths.ps1')
@@ -22,17 +23,17 @@ $DataRepo = Resolve-OnzoaWindowsTestDataRepo `
 $Before = [Environment]::GetEnvironmentVariable('RUSTFLAGS', 'Process')
 [Environment]::SetEnvironmentVariable('RUSTFLAGS', 'ambient-test', 'Process')
 try {
-    $Setup = @(& (Join-Path $WindowsRoot 'toolchain-setup.ps1'))
+    $Setup = @(& (Join-Path $ToolchainRoot 'setup\_\main.ps1'))
     Assert-ToolchainCommandTest `
-        -Condition ($Setup.Count -eq 1 -and
-            ([IO.Directory]::Exists([string]$Setup[0].RustRoot) -and
-            [IO.Directory]::Exists([string]$Setup[0].MsvcRoot))) `
-        -Message 'setup command did not return one valid toolchain'
+        -Condition ($Setup.Count -eq 2 -and
+            $Setup[0] -cmatch '^onzoa/toolchain/rust \S+ ready [a-f0-9]{7,12}$' -and
+            $Setup[1] -cmatch '^onzoa/toolchain/msvc \S+ ready [a-f0-9]{7,12}$') `
+        -Message 'setup must report both versions and payload locators'
     $Success = Invoke-OnzoaCapturedProcess `
         -Executable ([Diagnostics.Process]::GetCurrentProcess().MainModule.FileName) `
         -Arguments @(
             '-NoProfile', '-ExecutionPolicy', 'Bypass',
-            '-File', (Join-Path $WindowsRoot 'toolchain.ps1'),
+            '-File', (Join-Path $ToolchainRoot 'run\_\main.ps1'),
             'cargo', '--version'
         ) `
         -WorkingDirectory $DataRepo `
@@ -45,7 +46,7 @@ try {
         -Executable ([Diagnostics.Process]::GetCurrentProcess().MainModule.FileName) `
         -Arguments @(
             '-NoProfile', '-ExecutionPolicy', 'Bypass',
-            '-File', (Join-Path $WindowsRoot 'toolchain.ps1'),
+            '-File', (Join-Path $ToolchainRoot 'run\_\main.ps1'),
             'cargo', 'metadata',
             '--manifest-path', 'Z:\definitely-missing\Cargo.toml',
             '--format-version', '1'

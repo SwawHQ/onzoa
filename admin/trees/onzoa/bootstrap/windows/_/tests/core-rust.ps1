@@ -6,6 +6,7 @@ Set-StrictMode -Version 2.0
 
 $WindowsRoot = Split-Path -Path $PSScriptRoot -Parent
 $RepositoryRoot = & (Join-Path $WindowsRoot 'root.ps1')
+$ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
 . (Join-Path $WindowsRoot 'builder\context.ps1')
 . (Join-Path $WindowsRoot 'builder\contract.ps1')
 . (Join-Path $WindowsRoot 'builder\process.ps1')
@@ -17,12 +18,7 @@ $DataRepo = Resolve-OnzoaWindowsTestDataRepo `
 $PlatformContract = Read-OnzoaWindowsBootstrapContract `
     -Path (Join-Path $WindowsRoot 'contract.json')
 $Context = New-OnzoaWindowsBootstrapContext -DataRepo $DataRepo
-$SetupResults = @(& (Join-Path $WindowsRoot 'toolchain-setup.ps1'))
-if ($SetupResults.Count -ne 1 -or
-    -not ([IO.Directory]::Exists([string]$SetupResults[0].RustRoot) -and
-            [IO.Directory]::Exists([string]$SetupResults[0].MsvcRoot))) {
-    throw 'Core Rust tests require one valid controlled toolchain.'
-}
+& (Join-Path $ToolchainRoot 'setup\_\main.ps1') | Out-Null
 
 $WorkspaceManifest = Join-Path $RepositoryRoot 'admin\trees\onzoa\_\core\Cargo.toml'
 $CargoTargetRoot = Join-Path $Context.BuildRoot 'core-test'
@@ -38,7 +34,7 @@ $Result = Invoke-OnzoaCapturedProcess `
         '-NoProfile',
         '-NonInteractive',
         '-ExecutionPolicy', 'Bypass',
-        '-File', (Join-Path $WindowsRoot 'toolchain.ps1'),
+        '-File', (Join-Path $ToolchainRoot 'run\_\main.ps1'),
         'cargo',
         '--config', $RustTargetConfiguration,
         'test',

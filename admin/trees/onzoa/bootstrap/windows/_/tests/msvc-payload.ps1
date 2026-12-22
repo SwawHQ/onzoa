@@ -9,7 +9,8 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $WindowsRoot = Split-Path -Path $PSScriptRoot -Parent
 . (Join-Path $WindowsRoot 'builder\filesystem.ps1')
-. (Join-Path $WindowsRoot 'toolchain\msvc\payload.ps1')
+$ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
+. (Join-Path $ToolchainRoot 'msvc\_\payload.ps1')
 
 function Assert-MsvcPayloadTest {
     param(
