@@ -37,7 +37,7 @@ function Invoke-OnzoaWindowsHostCandidateBuild {
     [void](Assert-OnzoaRegularFile `
         -Path $CargoPath `
         -Description 'Cargo executable')
-    $WorkspaceManifest = Join-Path $RepositoryRoot 'admin\trees\onzoa\_\core\Cargo.toml'
+    $WorkspaceManifest = Join-Path $RepositoryRoot 'admin\trees\onzoa\core\_\Cargo.toml'
     [void](Assert-OnzoaRegularFile `
         -Path $WorkspaceManifest `
         -Description 'Core Rust workspace manifest' `
@@ -60,8 +60,8 @@ function Invoke-OnzoaWindowsHostCandidateBuild {
             -Contract $Contract `
             -CargoPath $CargoPath `
             -ManifestPath $WorkspaceManifest `
-            -WorkingDirectory (Join-Path $RepositoryRoot 'admin\trees\onzoa\_\core')
-        $RustTargetConfiguration = Get-OnzoaCargoReleaseConfiguration `
+            -WorkingDirectory (Join-Path $RepositoryRoot 'admin\trees\onzoa\core\_')
+        $RustTargetConfiguration = Get-OnzoaCargoReleaseConfiguration -RepositoryRoot $RepositoryRoot `
             -PlatformTargetId $Contract.PlatformTargetId `
             -EnvironmentVariables $EnvironmentVariables
         $Result = Invoke-OnzoaCapturedProcess `
@@ -74,7 +74,7 @@ function Invoke-OnzoaWindowsHostCandidateBuild {
                 '--target', $Contract.PlatformTargetId,
                 '--target-dir', $BuildRoot
             ) `
-            -WorkingDirectory (Join-Path $RepositoryRoot 'admin\trees\onzoa\_\core') `
+            -WorkingDirectory (Join-Path $RepositoryRoot 'admin\trees\onzoa\core\_') `
             -EnvironmentVariables $EnvironmentVariables `
             -UnsetEnvironmentVariables $UnsetEnvironmentVariables `
             -TimeoutSeconds 1800

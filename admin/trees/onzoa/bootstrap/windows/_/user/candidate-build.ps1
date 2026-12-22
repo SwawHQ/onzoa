@@ -22,8 +22,9 @@ function Invoke-OnzoaWindowsUserCliCandidateBuild {
     )
 
     $UserCliRoot = $script:OnzoaWindowsUserCliRoot
-    [void](Assert-OnzoaRepositoryRootPathBudget `
-        -RepositoryRoot (& (Join-Path $UserCliRoot '..\root.ps1')))
+    $RepositoryRoot = Assert-OnzoaRepositoryRootPathBudget `
+        -RepositoryRoot (& (Join-Path $UserCliRoot '..\root.ps1'))
+    $SourceRoot = Join-Path $RepositoryRoot 'admin\trees\onzoa\core\user\_'
     $PlatformContract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $UserCliRoot '..\contract.json')
     $Contract = Read-OnzoaWindowsUserCliContract `
@@ -74,7 +75,7 @@ function Invoke-OnzoaWindowsUserCliCandidateBuild {
 
         $SourcePaths = @($Contract.Sources | ForEach-Object {
             $SourcePath = Resolve-OnzoaChildPath `
-                -Root $UserCliRoot `
+                -Root $SourceRoot `
                 -RelativePath $_ `
                 -Description 'Windows User CLI source'
             [void](Assert-OnzoaRegularFile `
@@ -84,7 +85,7 @@ function Invoke-OnzoaWindowsUserCliCandidateBuild {
             $SourcePath
         })
         [void](Assert-OnzoaRegularFile `
-            -Path (Join-Path $UserCliRoot 'user.h') `
+            -Path (Join-Path $SourceRoot 'user.h') `
             -Description 'Windows User CLI header' `
             -MaximumBytes 1MB)
         [string[]]$NativePaths = @($CompilerPath, $LinkerPath) +
@@ -100,7 +101,7 @@ function Invoke-OnzoaWindowsUserCliCandidateBuild {
                     "/Fo$($ObjectPaths[$Index])"
                     $SourcePaths[$Index]
                 ) `
-                -WorkingDirectory $UserCliRoot `
+                -WorkingDirectory $SourceRoot `
                 -EnvironmentVariables $EnvironmentVariables `
                 -UnsetEnvironmentVariables $UnsetEnvironmentVariables `
                 -TimeoutSeconds 300

@@ -428,7 +428,7 @@ try {
         [string]$DevContract.ToolVersion
     $TestEnvironment['ONZOA_TEST_PLATFORM_TARGET_ID'] = `
         [string]$PlatformContract.PlatformTargetId
-    $WorkspaceManifest = Join-Path $RepositoryRoot 'admin\trees\onzoa\_\core\Cargo.toml'
+    $WorkspaceManifest = Join-Path $RepositoryRoot 'admin\trees\onzoa\core\_\Cargo.toml'
     $CargoTargetRoot = Join-Path $TestRoot 'cargo-target'
     $RustTargetConfiguration = (
         "target.$($PlatformContract.PlatformTargetId).rustflags=" +
@@ -449,7 +449,7 @@ try {
             '--',
             '--ignored'
         ) `
-        -WorkingDirectory (Join-Path $RepositoryRoot 'admin\trees\onzoa\_\core') `
+        -WorkingDirectory (Join-Path $RepositoryRoot 'admin\trees\onzoa\core\_') `
         -EnvironmentVariables $TestEnvironment `
         -UnsetEnvironmentVariables $Plan.UnsetEnvironmentVariables `
         -TimeoutSeconds 1800

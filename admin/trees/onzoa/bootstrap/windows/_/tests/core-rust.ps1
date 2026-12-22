@@ -20,7 +20,7 @@ $PlatformContract = Read-OnzoaWindowsBootstrapContract `
 $Context = New-OnzoaWindowsBootstrapContext -DataRepo $DataRepo
 & (Join-Path $ToolchainRoot '_make\_\main.ps1') | Out-Null
 
-$WorkspaceManifest = Join-Path $RepositoryRoot 'admin\trees\onzoa\_\core\Cargo.toml'
+$WorkspaceManifest = Join-Path $RepositoryRoot 'admin\trees\onzoa\core\_\Cargo.toml'
 $CargoTargetRoot = Join-Path $Context.BuildRoot 'core-test'
 $RustTargetConfiguration = (
     "target.$($PlatformContract.PlatformTargetId).rustflags=" +
@@ -44,7 +44,7 @@ $Result = Invoke-OnzoaCapturedProcess `
         '--target', $PlatformContract.PlatformTargetId,
         '--target-dir', $CargoTargetRoot
     ) `
-    -WorkingDirectory (Join-Path $RepositoryRoot 'admin\trees\onzoa\_\core') `
+    -WorkingDirectory (Join-Path $RepositoryRoot 'admin\trees\onzoa\core\_') `
     -TimeoutSeconds 1800
 if ($Result.ExitCode -ne 0) {
     throw (

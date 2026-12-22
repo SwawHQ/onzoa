@@ -38,14 +38,14 @@ function Read-OnzoaWindowsToolContracts {
         [pscustomobject][ordered]@{
             Package = 'onzoa-dev'
             ToolId = 'onzoa/core/dev'
-            Version = '1.0.12'
+            Version = '1.0.14'
             BuildArtifact = 'onzoa-dev.exe'
             Artifact = 'onzoa-dev.exe'
         }
         [pscustomobject][ordered]@{
             Package = 'onzoa-admin'
             ToolId = 'onzoa/core/admin'
-            Version = '1.0.17'
+            Version = '1.0.20'
             BuildArtifact = 'onzoa-admin.exe'
             Artifact = 'onzoa-admin.exe'
         }

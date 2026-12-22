@@ -218,6 +218,19 @@ function Publish-OnzoaWindowsBootstrapTools {
         throw 'Bootstrap Release target does not match Tool publication target.'
     }
 
+    Publish-OnzoaWindowsToolArtifacts -Context $Context -Contracts $Contracts `
+        -Artifacts $BootstrapRelease.Artifacts -PlatformTargetId $PlatformContract.PlatformTargetId
+}
+
+# Both full releases and single-product builds pass verified, immutable inputs.
+function Publish-OnzoaWindowsToolArtifacts {
+    param(
+        [Parameter(Mandatory = $true)][object]$Context,
+        [Parameter(Mandatory = $true)][object[]]$Contracts,
+        [Parameter(Mandatory = $true)][object[]]$Artifacts,
+        [Parameter(Mandatory = $true)][string]$PlatformTargetId
+    )
+
     $OnzoaRoot = Assert-OnzoaToolDirectory `
         -Path ([string]$Context.OnzoaRoot) `
         -Description 'OnzoaRoot'
@@ -232,7 +245,7 @@ function Publish-OnzoaWindowsBootstrapTools {
 
     $Lock = Enter-OnzoaFileLock `
         -Path (Join-Path $ToolsRoot (
-            ".publish-$($PlatformContract.PlatformTargetId).lock"
+            ".publish-$($PlatformTargetId).lock"
         )) `
         -ControlledRoot $ToolsRoot `
         -TimeoutSeconds 1800
@@ -253,12 +266,12 @@ function Publish-OnzoaWindowsBootstrapTools {
                 -ToolId ([string]$Contract.ToolId)
             $Version = Assert-OnzoaToolVersion `
                 -Version ([string]$Contract.ToolVersion)
-            $SourceArtifacts = @($BootstrapRelease.Artifacts | Where-Object {
+            $SourceArtifacts = @($Artifacts | Where-Object {
                 [string]$_.Name -ceq [string]$Contract.ProductBinary
             })
             if ($SourceArtifacts.Count -ne 1) {
                 throw (
-                    'Bootstrap Release does not contain exactly one tool ' +
+                    'Publication input does not contain exactly one tool ' +
                     "artifact: $($Contract.ProductBinary)"
                 )
             }

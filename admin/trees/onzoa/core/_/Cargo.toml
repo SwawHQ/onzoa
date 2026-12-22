@@ -1,0 +1,17 @@
+[workspace]
+members = [
+    "../host/_",
+    "protocol",
+    "../admin/_",
+    "../dev/_",
+    "tools/templates/helloworld",
+]
+resolver = "3"
+
+[workspace.dependencies]
+onzoa-protocol = { path = "protocol" }
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.97"

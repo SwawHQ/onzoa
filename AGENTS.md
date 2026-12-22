@@ -14,7 +14,7 @@
 - **UserHome**：与一个 Onzoa 用户唯一绑定的目录根，固定为 `<OnzoaRoot>/<UserId>/`。普通用户的初始 UserHome 由 Admin Tool 建立，包含 `user.json`、创建时复制的 `trees/core/` Core 技能树快照和 `host/` Host 版本指针根；基础资源空间仍按需建立。
 - **用户记录（User Record）**：普通用户 UserHome 根下固定名为 `user.json` 的严格版本化 JSON 文件；当前 schema 为 `onzoa.user/v1`，绑定规范 UserId、用户 CLI 长度与 SHA-256，并以 `creating` 或 `active` 表示创建生命周期。未知 schema、未知字段、身份不匹配或非 `active` 状态不得作为已创建用户启动 Host。固定 Admin 用户由 Bootstrap 初始化，不使用该记录。
 - **用户 CLI**：Bootstrap Release 中通用文件名为 `user.exe`、安装后位于 `<OnzoaRoot>/<UserId>.exe` 的小型 console executable；它从自身文件名确定 UserId，读取该用户的 Host 版本指针，冷启动 Admin 用户共享的 Host Tool Release，并以本机命名管道转发一次批处理技能调用。它不解析技能树或工具清单；除固定身份 `onzoa/core/host` 外不得选择或启动其他工具。对已建立 Run 的调用，它把 Host 的独立 RunId 响应帧显示为标准错误上的 `[RUN] <RunId>`，不把该行混入工具标准输出。Windows Bootstrap 把它初始安装为 `<OnzoaRoot>/admin.exe`，Admin Tool 在创建普通用户时以相同字节安装对应 `<UserId>.exe`。
-- **Onzoa Host**：名为 `onzoa-host.exe`、ToolId 固定为 `onzoa/core/host` 的共享工具。每个 Host 进程只服务一个 Onzoa 用户，负责解析技能调用、读取帮助和监督工具执行。启动条件和批处理协议见 [Host 规则](admin/trees/onzoa/_/core/host/AGENTS.md)。
+- **Onzoa Host**：名为 `onzoa-host.exe`、ToolId 固定为 `onzoa/core/host` 的共享工具。每个 Host 进程只服务一个 Onzoa 用户，负责解析技能调用、读取帮助和监督工具执行。启动条件和批处理协议见 [Host 规则](admin/trees/onzoa/core/host/_/AGENTS.md)。
 - **Host 版本指针**：位于 `<UserHome>/host/current.<PlatformTargetId>` 的普通 UTF-8 文本文件，只保存一个无预发布或构建后缀的精确 `MAJOR.MINOR.PATCH` 版本号并以换行结尾；它只选择同一 OnzoaRoot 中固定 ToolId `onzoa/core/host`、固定 PlatformTargetId 与固定 executable 名称的已验证 Tool Release，不保存路径、不解析技能树、不允许模糊版本。原子替换该文件只影响后续冷启动，已经运行的 Host 进程继续使用启动时的版本。
 - **批处理技能调用**：用户 CLI 向对应 Host 一次性提交一个技能调用目标与动态参数。
 - **Admin 用户（Admin User）**：OnzoaRoot 中固定且最先存在的管理用户；其 UserId 固定为 `admin`，UserHome 固定为 `<OnzoaRoot>/admin/`，源码检出另在 `trees/onzoa/` 保存项目源码。Admin 用户的运行目录包含 `trees/` 技能树目录、`tools/` 共享工具库、`host/` Host 版本指针根，并在管理其他 Onzoa 用户时使用 `user.lock`。Admin UserHome 持续存在，不得整体替换或删除。
@@ -31,9 +31,9 @@
 - **技能（Skill）**：工具的一种具名用法，由可调用节点的 `skill.toml` 声明。
 - **SkillPath**：一个技能节点目录相对所属技能树根的规范化文件系统路径；每个路径段使用规范小写 ASCII 文件系统安全名称，以下划线开头的名称仅允许协议约定的 `_make`。SkillPath 独立于 ToolId、工具的源码目录与资源空间中的 Resource 路径。
 - **技能节点（Skill Node）**：技能树根下可由 SkillPath 寻址的真实目录。目录包含规范 `skill.toml` 时对应可调用节点，其余目录作为分类节点。
-- **工具制备技能（`_make`）**：由技能作者用 `_make/skill.toml` 声明的标准技能节点，按需获取、编译、组装或打包工具，验证后发布到工具库，已有符合要求的 Tool Release 时复用。用户显式调用时以 `node` 方法执行作者代码，浏览帮助或解析其他节点不触发制备。
+- **工具制备技能（`_make`）**：由技能作者用 `_make/skill.toml` 声明的标准技能节点，按需获取、编译、组装或打包工具，验证后发布到工具库，已有符合要求的 Tool Release 时复用。开发树的 `core/user/_make` 仅生成供 Bootstrap 发布的用户 CLI 候选文件。用户显式调用时以 `node` 方法执行作者代码，浏览帮助或解析其他节点不触发制备。
 - **技能子树（Skill Subtree）**：技能树中一个节点及其全部后代节点形成的选择范围。
-- **技能执行范围**：本次技能执行所选的一个技能节点或技能子树。当前支持单节点执行，子树执行设计见 [Core 待定规则](admin/trees/onzoa/_/core/AGENTS.md#open)。
+- **技能执行范围**：本次技能执行所选的一个技能节点或技能子树。当前支持单节点执行，子树执行设计见 [Core 待定规则](admin/trees/onzoa/core/_/AGENTS.md#open)。
 - **工作流（Workflow）**：使用者对明确声明父子执行顺序或节点显式依赖的技能子树的称呼。
 - **技能执行依赖**：计划用于技能子树执行的前置关系，包括可由执行模式调整的结构顺序和各模式都必须遵守的显式依赖。
 - **技能调用目标（Skill invocation target）**：用户 CLI 提交给 Host 的规范相对路径，形式为 `<SkillTreeId>/<SkillPath>`、`<SkillTreeId>/<SkillPath>/<显式 InvocationMethod 选择器>`，以及只为技能树根帮助保留的 `<SkillTreeId>/.help`；Host 按 SkillTreeId 选择调用用户自己的技能树。省略选择器时使用隐式 `node` 方法执行目标技能节点；显式选择器由 Host 在最后一个路径段识别，不属于 SkillPath，也不对应技能树中的真实目录。
@@ -43,7 +43,7 @@
 - **工具（Tool）**：以 ToolId 标识、按平台和精确版本发布的程序。Admin、Dev 等内置工具提供技能实现。Onzoa Host 是内部工具，用户 CLI 只能通过 Host 版本指针选择它。
 - **工具库（Tool Library）**：位于 `<OnzoaRoot>/admin/tools/` 的共享目录，保存所有用户可选择的已安装 Tool Release。
 - **ToolId**：由规范小写文件系统名称 `<Publisher>/<Group>/<Tool>` 组成的三段工具身份，例如 `onzoa/core/admin`；它独立于源码仓库地址、Resource 路径和 executable 文件名。
-- **Tool Release**：安装在 `<OnzoaRoot>/admin/tools/<Publisher>/<Group>/<Tool>/<PlatformTargetId>/<Version>/` 的工具平台发布目录；`Version` 是不含预发布或构建后缀的 `MAJOR.MINOR.PATCH` 语义化版本。`onzoa.tool/v1` 目录只含 `onzoa.tool.json` 和一个 executable，固定 Host 只使用 v1。`onzoa.tool/v2` 目录只含 `onzoa.tool.json`，由该清单把具名 executable 映射到同一工具库的已验证工具载荷。Host 也以固定 ToolId `onzoa/core/host` 使用这一发布布局，不另建 Host 专用发布格式。Windows Bootstrap 负责从完整且已验证的 Bootstrap Release 初始安装本次构建的 Tool Release；运行时安装目标由 Admin Tool 拥有。
+- **Tool Release**：安装在 `<OnzoaRoot>/admin/tools/<Publisher>/<Group>/<Tool>/<PlatformTargetId>/<Version>/` 的工具平台发布目录；`Version` 是不含预发布或构建后缀的 `MAJOR.MINOR.PATCH` 语义化版本。`onzoa.tool/v1` 目录只含 `onzoa.tool.json` 和一个 executable，固定 Host 只使用 v1。`onzoa.tool/v2` 目录只含 `onzoa.tool.json`，由该清单把具名 executable 映射到同一工具库的已验证工具载荷。Host 也以固定 ToolId `onzoa/core/host` 使用这一发布布局，不另建 Host 专用发布格式。Windows Bootstrap 负责从完整且已验证的 Bootstrap Release 初始安装本次构建的 Tool Release；开发树的 `core/host/_make`、`core/admin/_make` 和 `core/dev/_make` 可从各自已验证的候选文件发布对应 Tool Release，不切换任何指针。运行时安装目标由 Admin Tool 拥有。
 - **工具载荷（Tool Payload）**：`admin/tools/_/<locator>/` 中的不可变普通文件树，含 `onzoa.payload.json` 清单。`payloadId` 是由平台与文件树摘要确定的完整 SHA-256，`locator` 是同一工具库内用于缩短路径的 7 至 12 位小写十六进制前缀。多个 Tool Release 可引用相同工具载荷。
 - **Resource**：在一个资源空间内通过目录树寻址找到、由技能读取或写入的对象。
 - **资源空间**：一个 Onzoa 用户中具有独立文件系统根、事实来源、生命周期与写入权限边界的一组 Resource；不得简称为含义过宽的 `Space`。资源空间保存被工具读取或写入的数据，不保存 executable 绑定；技能树目录、技能树与 Tool Release 根均不属于资源空间。
@@ -77,8 +77,8 @@
 ## Maintainer Notes
 
 - 已停用 `REPO-009`，仓库构建数据与运行资源的边界已合并到 `REPO-005`。
-- 已停用 `REPO-013`，单节点 Run 由 [CORE-HOST-007](admin/trees/onzoa/_/core/host/AGENTS.md#accepted) 约束。
-- 已停用 `REPO-014`，技能树 Help 由 [CORE-010](admin/trees/onzoa/_/core/AGENTS.md#accepted) 约束。
+- 已停用 `REPO-013`，单节点 Run 由 [CORE-HOST-007](admin/trees/onzoa/core/host/_/AGENTS.md#accepted) 约束。
+- 已停用 `REPO-014`，技能树 Help 由 [CORE-010](admin/trees/onzoa/core/_/AGENTS.md#accepted) 约束。
 
 - 待办：验证并实现 `onzoa` 脱离 `swaw-kit` 父目录和源码树后仍可独立构建、测试、打包与发布；完成前不得将其表述为当前能力。
 - `admin.exe core/.help [depth] [--language en|zh|zh-CN]` 已形成不建立 Run 的技能树速览，`admin.exe core/admin/user/create alice` 与随后 `alice.exe core/helloworld [recipient]` 已形成普通用户创建及单节点 Run 调用闭环；这些只证明帮助读取、UserHome、用户 CLI、Host 版本指针、Core 技能树快照、单节点运行记录和工作目录可被建立、恢复与执行。工具自身 `--help`、结构化日志、重播、资源空间 Resource 验证、Onzoa 用户授权、工具安装、技能组合及用户删除、升级仍未实现，不得由这些样例外推为完整系统。
@@ -91,4 +91,4 @@
 3. 遵循 KISS、YAGNI、AHA > DRY、Single Source of Truth、Core vs Context 和 Locality of Behavior；适度重复优于错误抽象。
 4. 单文件或工具超过 400 行应考虑拆分，超过 500 行必须拆分。
 5. `README.md` 由人类维护，Agent 不主动修改。
-6. 根与 `admin/trees/onzoa/_/core/AGENTS.md` 当前不设 `Accepted`、`Open` 数量上限；新建或重构其他领域 `AGENTS.md` 时使用 `Scope`、`Accepted`、`Open`，仅在存在相应内容时增加 `Maintainer Notes`，且 `Accepted` 最多 5 条、`Open` 最多 3 条，若仍不足以说明，应先按重要性取舍并检查代码组织或架构边界。
+6. 根与 `admin/trees/onzoa/core/_/AGENTS.md` 当前不设 `Accepted`、`Open` 数量上限；新建或重构其他领域 `AGENTS.md` 时使用 `Scope`、`Accepted`、`Open`，仅在存在相应内容时增加 `Maintainer Notes`，且 `Accepted` 最多 5 条、`Open` 最多 3 条，若仍不足以说明，应先按重要性取舍并检查代码组织或架构边界。

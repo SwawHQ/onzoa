@@ -16,7 +16,7 @@ if ($IgnoredTracked.Count) {
 $Paths = @(& git -C $Root ls-files --cached --others --exclude-standard)
 if ($LASTEXITCODE -ne 0) { throw 'Cannot enumerate repository files.' }
 $Legacy = @($Paths | Where-Object {
-    $_ -match '^(bootstrap/|core/|data/|admin/author/)' -and (Test-Path -LiteralPath (Join-Path $Root $_))
+    $_ -match '^(bootstrap/|core/|data/|admin/author/|admin/trees/onzoa/_/core/)' -and (Test-Path -LiteralPath (Join-Path $Root $_))
 })
 if ($Legacy.Count) { throw "Files under retired source roots: $($Legacy -join ', ')" }
 
@@ -30,8 +30,17 @@ $Required = @(
     "$Source/bootstrap/windows/_/main.ps1"
     "$Source/bootstrap/windows/_/root.ps1"
     "$Source/bootstrap/windows/_/builder/build/cargo.ps1"
-    "$Source/_/core/Cargo.toml"
-    "$Source/_/core/Cargo.lock"
+    "$Source/core/_/Cargo.toml"
+    "$Source/core/_/Cargo.lock"
+    "$Source/core/_/protocol/Cargo.toml"
+    "$Source/core/user/_/user.c"
+    "$Source/core/admin/_make/skill.toml"
+    "$Source/core/admin/_/Cargo.toml"
+    "$Source/core/host/_make/skill.toml"
+    "$Source/core/host/_/Cargo.toml"
+    "$Source/core/dev/_make/skill.toml"
+    "$Source/core/dev/_/Cargo.toml"
+    "$Source/core/user/_make/skill.toml"
 )
 foreach ($Path in $Required) {
     if ($Path -cnotin $Paths -or -not (Test-Path -LiteralPath (Join-Path $Root $Path) -PathType Leaf)) {
@@ -56,14 +65,14 @@ $Private = @(
     'admin/runs/example/run.json'
     'admin/author/other/Cargo.toml'
     'admin/trees/other/skill.toml'
-    "$Source/_/core/target/release/onzoa-host.exe"
-    "$Source/_/core/host/target/debug/onzoa-host.exe"
+    "$Source/core/_/target/release/onzoa-host.exe"
+    "$Source/core/host/_/target/debug/onzoa-host.exe"
 )
 $Visible = $Required + @(
     '.agents/scripts/repository-layout.ps1'
     '.github/workflows/validate.yml'
     'admin/trees/core/example/help.md'
-    "$Source/_/core/host/example.rs"
+    "$Source/core/host/_/example.rs"
     "$Source/bootstrap/windows/_/tests/example.ps1"
 )
 $Probes = $Private + $Visible

@@ -210,6 +210,8 @@ try {
     # with all five Bootstrap artifacts. Only populate the isolated copy.
     $UserClis = @{}
     try {
+        . (Join-Path $PSScriptRoot 'core-make.ps1')
+        Test-DeepCoreMake $DeepRoot $Release
         $Bootstrap = Invoke-OnzoaCapturedProcess `
             -Executable (Join-Path $DeepRoot 'admin.exe') `
             -Arguments @('onzoa/bootstrap/windows') `

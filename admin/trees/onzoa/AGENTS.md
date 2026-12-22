@@ -2,7 +2,7 @@
 
 ## Scope
 
-`admin/trees/onzoa/` 的 `_/core/` 保存 Core 源码，`bootstrap/` 按宿主平台提供自举技能，`toolchain/` 提供可独立调用的工具链技能。以下规则约束 Bootstrap，Rule ID 前缀为 `BOOTSTRAP`。
+`admin/trees/onzoa/` 的 `core/_/` 保存 Rust workspace 和协议，`core/<产品>/_/` 保存各自源码，`core/<产品>/_make/` 提供独立制备入口，`bootstrap/` 按宿主平台提供自举技能，`toolchain/` 提供可独立调用的工具链技能。修改 `core/` 下的文件时同时读取 [Core 规则](core/_/AGENTS.md) 和 [内置工具规则](core/_/tools/AGENTS.md)。以下规则约束 Bootstrap，Rule ID 前缀为 `BOOTSTRAP`。
 
 ## Accepted
 

@@ -17,7 +17,8 @@ function Invoke-OnzoaWindowsToolsCandidateBuild {
         [Parameter(Mandatory = $true)][string]$CargoPath,
         [Collections.IDictionary]$EnvironmentVariables = @{},
         [string[]]$UnsetEnvironmentVariables = @(),
-        [IO.FileStream]$CandidateLifecycleLock = $null
+        [IO.FileStream]$CandidateLifecycleLock = $null,
+        [string]$ToolId = ''
     )
 
     $ToolsRoot = $script:OnzoaWindowsToolsRoot
@@ -28,6 +29,12 @@ function Invoke-OnzoaWindowsToolsCandidateBuild {
     $Contracts = @(Read-OnzoaWindowsToolContracts `
         -Path (Join-Path $ToolsRoot 'contract.json') `
         -PlatformTargetId $PlatformContract.PlatformTargetId)
+    if ($ToolId) {
+        $Contracts = @($Contracts | Where-Object { $_.ToolId -ceq $ToolId })
+        if ($Contracts.Count -ne 1) {
+            throw "Expected a single Windows tool contract for $ToolId."
+        }
+    }
     $BuildRoot = Join-Path $Context.BuildRoot 'tools'
     $BuildRoot = Assert-OnzoaPathInsideRoot `
         -Path $BuildRoot `
@@ -39,7 +46,7 @@ function Invoke-OnzoaWindowsToolsCandidateBuild {
     [void](Assert-OnzoaRegularFile `
         -Path $CargoPath `
         -Description 'Cargo executable')
-    $WorkspaceManifest = Join-Path $RepositoryRoot 'admin\trees\onzoa\_\core\Cargo.toml'
+    $WorkspaceManifest = Join-Path $RepositoryRoot 'admin\trees\onzoa\core\_\Cargo.toml'
     [void](Assert-OnzoaRegularFile `
         -Path $WorkspaceManifest `
         -Description 'Rust workspace manifest' `
@@ -64,47 +71,34 @@ function Invoke-OnzoaWindowsToolsCandidateBuild {
                 -Contract $Contract `
                 -CargoPath $CargoPath `
                 -ManifestPath $WorkspaceManifest `
-                -WorkingDirectory (Join-Path $RepositoryRoot 'admin\trees\onzoa\_\core')
+                -WorkingDirectory (Join-Path $RepositoryRoot 'admin\trees\onzoa\core\_')
         }
-        $RustTargetConfiguration = Get-OnzoaCargoReleaseConfiguration `
+        $RustTargetConfiguration = Get-OnzoaCargoReleaseConfiguration -RepositoryRoot $RepositoryRoot `
             -PlatformTargetId $Contracts[0].PlatformTargetId `
             -EnvironmentVariables $EnvironmentVariables
-        $Arguments = [Collections.Generic.List[string]]::new()
-        foreach ($Argument in @(
-            '--config',
-            $RustTargetConfiguration,
-            'build',
-            '--locked',
-            '--release'
-        )) {
-            $Arguments.Add([string]$Argument)
-        }
+        # One Cargo invocation per package keeps dependency features identical
+        # between the complete bootstrap and a standalone _make.
         foreach ($Contract in $Contracts) {
-            $Arguments.Add('--package')
-            $Arguments.Add([string]$Contract.ProductPackage)
-        }
-        foreach ($Argument in @(
-            '--manifest-path',
-            $WorkspaceManifest,
-            '--target',
-            $Contracts[0].PlatformTargetId,
-            '--target-dir',
-            $CargoTargetRoot
-        )) {
-            $Arguments.Add([string]$Argument)
-        }
-        $Result = Invoke-OnzoaCapturedProcess `
-            -Executable $CargoPath `
-            -Arguments $Arguments.ToArray() `
-            -WorkingDirectory (Join-Path $RepositoryRoot 'admin\trees\onzoa\_\core') `
-            -EnvironmentVariables $EnvironmentVariables `
-            -UnsetEnvironmentVariables $UnsetEnvironmentVariables `
-            -TimeoutSeconds 1800
-        if ($Result.ExitCode -ne 0) {
-            throw (
-                "Core Cargo build failed with exit code $($Result.ExitCode). " +
-                "$($Result.Error) $($Result.Output)"
-            ).Trim()
+            $Result = Invoke-OnzoaCapturedProcess `
+                -Executable $CargoPath `
+                -Arguments @(
+                    '--config', $RustTargetConfiguration,
+                    'build', '--locked', '--release',
+                    '--package', $Contract.ProductPackage,
+                    '--manifest-path', $WorkspaceManifest,
+                    '--target', $Contract.PlatformTargetId,
+                    '--target-dir', $CargoTargetRoot
+                ) `
+                -WorkingDirectory (Join-Path $RepositoryRoot 'admin\trees\onzoa\core\_') `
+                -EnvironmentVariables $EnvironmentVariables `
+                -UnsetEnvironmentVariables $UnsetEnvironmentVariables `
+                -TimeoutSeconds 1800
+            if ($Result.ExitCode -ne 0) {
+                throw (
+                    "Cargo build for $($Contract.ProductPackage) failed with exit code $($Result.ExitCode). " +
+                    "$($Result.Error) $($Result.Output)"
+                ).Trim()
+            }
         }
         [void](Assert-OnzoaNativeTreePathBudget `
             -Root $CargoTargetRoot `

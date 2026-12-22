@@ -88,7 +88,7 @@ try {
         -Message 'uninstalled User CLI did not fail explicitly'
 
     $Implementation = @($UserCliContract.Sources | ForEach-Object {
-        [IO.File]::ReadAllText((Join-Path $WindowsRoot "user\$_"))
+        [IO.File]::ReadAllText((Join-Path $RepositoryRoot "admin\trees\onzoa\core\user\_\$_"))
     }) -join "`n"
     Assert-UserCliTest `
         -Condition (
