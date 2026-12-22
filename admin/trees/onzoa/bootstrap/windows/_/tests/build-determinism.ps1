@@ -15,34 +15,15 @@ function Assert-BuildDeterminismTest {
 function Invoke-BuildDeterminismPass {
     param(
         [Parameter(Mandatory = $true)]$Context,
-        [Parameter(Mandatory = $true)]$Plan
+        [Parameter(Mandatory = $true)]$Plan,
+        [Parameter(Mandatory = $true)]$PlatformContract
     )
 
-    $ToolsCandidateRoots = @(
-        Invoke-OnzoaWindowsToolsCandidateBuild `
-            -Context $Context `
-            -CargoPath $Plan.CargoPath `
-            -EnvironmentVariables $Plan.EnvironmentVariables `
-            -UnsetEnvironmentVariables $Plan.UnsetEnvironmentVariables
-    )
-    $HostCandidateRoot = Invoke-OnzoaWindowsHostCandidateBuild `
-        -Context $Context `
-        -CargoPath $Plan.CargoPath `
-        -EnvironmentVariables $Plan.EnvironmentVariables `
-        -UnsetEnvironmentVariables $Plan.UnsetEnvironmentVariables |
-        Select-Object -Last 1
-    $UserCliCandidateRoot = Invoke-OnzoaWindowsUserCliCandidateBuild `
-        -Context $Context `
-        -CompilerPath $Plan.CompilerPath `
-        -LinkerPath $Plan.LinkerPath `
-        -EnvironmentVariables $Plan.EnvironmentVariables `
-        -UnsetEnvironmentVariables $Plan.UnsetEnvironmentVariables |
-        Select-Object -Last 1
+    $Candidates = New-OnzoaWindowsCandidates -Context $Context -Plan $Plan `
+        -PlatformTargetId $PlatformContract.PlatformTargetId
     return Publish-OnzoaWindowsProducts `
         -Context $Context `
-        -ToolsCandidateRoots ([string[]]$ToolsCandidateRoots) `
-        -HostCandidateRoot ([string]$HostCandidateRoot) `
-        -UserCliCandidateRoot ([string]$UserCliCandidateRoot)
+        @Candidates
 }
 
 function Get-BuildDeterminismSnapshot {
@@ -65,9 +46,6 @@ $RepositoryRoot = & (Join-Path $WindowsRoot 'root.ps1')
 . (Join-Path $WindowsRoot 'builder\contract.ps1')
 . (Join-Path $WindowsRoot 'builder\filesystem.ps1')
 . (Join-Path $WindowsRoot 'publication.ps1')
-. (Join-Path $WindowsRoot 'tools\candidate-build.ps1')
-. (Join-Path $WindowsRoot 'host\candidate-build.ps1')
-. (Join-Path $WindowsRoot 'user\candidate-build.ps1')
 $ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
 . (Join-Path $ToolchainRoot '_\lifecycle.ps1')
 . (Join-Path $ToolchainRoot '_\environment.ps1')
@@ -83,7 +61,6 @@ try {
     $PlatformContract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $WindowsRoot 'contract.json')
     $ProductContracts = @(Get-OnzoaWindowsProductContracts `
-        -WindowsRoot $WindowsRoot `
         -PlatformTargetId $PlatformContract.PlatformTargetId)
     $Toolchain = Get-OnzoaValidToolchain `
         -Context $SharedContext `
@@ -97,7 +74,7 @@ try {
         -Toolchain $Toolchain
     $Context = New-OnzoaWindowsBootstrapContext -DataRepo $TestRoot
 
-    $First = Invoke-BuildDeterminismPass `
+    $First = Invoke-BuildDeterminismPass -PlatformContract $PlatformContract `
         -Context $Context `
         -Plan $Plan
     $FirstSnapshot = @(Get-BuildDeterminismSnapshot -Release $First)
@@ -113,7 +90,7 @@ try {
         -Activity 'forcing a second clean Windows Bootstrap build'
     Start-Sleep -Milliseconds 1200
 
-    $Second = Invoke-BuildDeterminismPass `
+    $Second = Invoke-BuildDeterminismPass -PlatformContract $PlatformContract `
         -Context $Context `
         -Plan $Plan
     $SecondSnapshot = @(Get-BuildDeterminismSnapshot -Release $Second)

@@ -2,8 +2,7 @@
 
 . (Join-Path $PSScriptRoot 'builder\foundation.ps1')
 . (Join-Path $PSScriptRoot 'builder\filesystem.ps1')
-. (Join-Path $PSScriptRoot 'tools\contract.ps1')
-. (Join-Path $PSScriptRoot 'host\contract.ps1')
+. (Join-Path $PSScriptRoot 'products.ps1')
 
 $script:OnzoaToolSchema = 'onzoa.tool/v1'
 
@@ -80,15 +79,6 @@ function Initialize-OnzoaCanonicalToolDirectory {
     return Assert-OnzoaToolDirectory `
         -Path ([string]$Item.FullName) `
         -Description $Description
-}
-
-function Assert-OnzoaToolVersion {
-    param([Parameter(Mandatory = $true)][string]$Version)
-
-    if ($Version -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
-        throw "Tool Version must be exact MAJOR.MINOR.PATCH: $Version"
-    }
-    return $Version
 }
 
 function Assert-OnzoaToolExecutableLength {
@@ -206,12 +196,8 @@ function Publish-OnzoaWindowsBootstrapTools {
     $PlatformContract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $PSScriptRoot 'contract.json')
     $Contracts = @(
-        Read-OnzoaWindowsToolContracts `
-            -Path (Join-Path $PSScriptRoot 'tools\contract.json') `
-            -PlatformTargetId $PlatformContract.PlatformTargetId
-        Read-OnzoaWindowsHostContract `
-            -Path (Join-Path $PSScriptRoot 'host\contract.json') `
-            -PlatformTargetId $PlatformContract.PlatformTargetId
+        Get-OnzoaWindowsProductContracts -Group tools -PlatformTargetId $PlatformContract.PlatformTargetId
+        Get-OnzoaWindowsProductContracts -Group host -PlatformTargetId $PlatformContract.PlatformTargetId
     )
     if ([string]$BootstrapRelease.PlatformTargetId -cne
         [string]$PlatformContract.PlatformTargetId) {

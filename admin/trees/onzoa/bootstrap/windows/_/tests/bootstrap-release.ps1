@@ -18,10 +18,7 @@ $RepositoryRoot = & (Join-Path $WindowsRoot 'root.ps1')
 . (Join-Path $WindowsRoot 'builder\contract.ps1')
 . (Join-Path $WindowsRoot 'builder\release\pointer.ps1')
 . (Join-Path $WindowsRoot 'publication.ps1')
-. (Join-Path $WindowsRoot 'tools\candidate-build.ps1')
 . (Join-Path $WindowsRoot 'tool-publication.ps1')
-. (Join-Path $WindowsRoot 'host\candidate-build.ps1')
-. (Join-Path $WindowsRoot 'user\candidate-build.ps1')
 $ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
 . (Join-Path $ToolchainRoot '_\lifecycle.ps1')
 . (Join-Path $ToolchainRoot '_\environment.ps1')
@@ -43,7 +40,6 @@ try {
     $PlatformContract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $WindowsRoot 'contract.json')
     $Contracts = @(Get-OnzoaWindowsProductContracts `
-        -WindowsRoot $WindowsRoot `
         -PlatformTargetId $PlatformContract.PlatformTargetId)
     $Toolchain = Get-OnzoaValidToolchain `
         -Context $SharedContext `
@@ -57,26 +53,11 @@ try {
         -Toolchain $Toolchain
 
     $Context = New-OnzoaWindowsBootstrapContext -DataRepo $TestRoot
-    $ToolsCandidateRoots = @(
-        Invoke-OnzoaWindowsToolsCandidateBuild `
-            -Context $Context `
-            -CargoPath $Plan.CargoPath `
-            -EnvironmentVariables $Plan.EnvironmentVariables `
-            -UnsetEnvironmentVariables $Plan.UnsetEnvironmentVariables
-    )
-    $HostCandidateRoot = Invoke-OnzoaWindowsHostCandidateBuild `
-        -Context $Context `
-        -CargoPath $Plan.CargoPath `
-        -EnvironmentVariables $Plan.EnvironmentVariables `
-        -UnsetEnvironmentVariables $Plan.UnsetEnvironmentVariables |
-        Select-Object -Last 1
-    $UserCliCandidateRoot = Invoke-OnzoaWindowsUserCliCandidateBuild `
-        -Context $Context `
-        -CompilerPath $Plan.CompilerPath `
-        -LinkerPath $Plan.LinkerPath `
-        -EnvironmentVariables $Plan.EnvironmentVariables `
-        -UnsetEnvironmentVariables $Plan.UnsetEnvironmentVariables |
-        Select-Object -Last 1
+    $Candidates = New-OnzoaWindowsCandidates -Context $Context -Plan $Plan `
+        -PlatformTargetId $PlatformContract.PlatformTargetId
+    $ToolsCandidateRoots = $Candidates.ToolsCandidateRoots
+    $HostCandidateRoot = $Candidates.HostCandidateRoot
+    $UserCliCandidateRoot = $Candidates.UserCliCandidateRoot
     $CandidateRoots = @(
         [string[]]$ToolsCandidateRoots
         [string]$HostCandidateRoot
@@ -210,14 +191,10 @@ try {
     $SecondTools = @(Publish-OnzoaWindowsBootstrapTools `
         -Context $ToolContext `
         -BootstrapRelease $First)
-    $BuiltInToolContracts = @(Read-OnzoaWindowsToolContracts `
-        -Path (Join-Path $WindowsRoot 'tools\contract.json') `
-        -PlatformTargetId $PlatformContract.PlatformTargetId)
+    $BuiltInToolContracts = @(Get-OnzoaWindowsProductContracts -Group tools -PlatformTargetId $PlatformContract.PlatformTargetId)
     $ToolContracts = @(
         $BuiltInToolContracts
-        Read-OnzoaWindowsHostContract `
-            -Path (Join-Path $WindowsRoot 'host\contract.json') `
-            -PlatformTargetId $PlatformContract.PlatformTargetId
+        Get-OnzoaWindowsProductContracts -Group host -PlatformTargetId $PlatformContract.PlatformTargetId
     )
     $ExpectedToolRoots = @($ToolContracts | ForEach-Object {
         Join-Path `

@@ -10,12 +10,8 @@ $RepositoryRoot = & (Join-Path $WindowsRoot 'root.ps1')
 . (Join-Path $WindowsRoot 'builder\contract.ps1')
 . (Join-Path $WindowsRoot 'builder\process.ps1')
 . (Join-Path $WindowsRoot 'publication.ps1')
-. (Join-Path $WindowsRoot 'tools\candidate-build.ps1')
-. (Join-Path $WindowsRoot 'tools\contract.ps1')
 . (Join-Path $WindowsRoot 'tool-publication.ps1')
-. (Join-Path $WindowsRoot 'host\candidate-build.ps1')
 . (Join-Path $WindowsRoot 'admin-initialization.ps1')
-. (Join-Path $WindowsRoot 'user\candidate-build.ps1')
 $ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
 . (Join-Path $ToolchainRoot '_\environment.ps1')
 . (Join-Path $ToolchainRoot '_\lifecycle.ps1')
@@ -28,9 +24,7 @@ $DataRepo = Resolve-OnzoaWindowsTestDataRepo `
     -RepositoryRoot $RepositoryRoot
 $PlatformContract = Read-OnzoaWindowsBootstrapContract `
     -Path (Join-Path $WindowsRoot 'contract.json')
-$ToolContracts = @(Read-OnzoaWindowsToolContracts `
-    -Path (Join-Path $WindowsRoot 'tools\contract.json') `
-    -PlatformTargetId $PlatformContract.PlatformTargetId)
+$ToolContracts = @(Get-OnzoaWindowsProductContracts -Group tools -PlatformTargetId $PlatformContract.PlatformTargetId)
 $HelloworldContracts = @($ToolContracts | Where-Object {
     $_.ToolId -ceq 'onzoa/templates/helloworld'
 })
@@ -46,9 +40,7 @@ if ($HelloworldContracts.Count -ne 1 -or $DevContracts.Count -ne 1 -or
 }
 $HelloworldContract = $HelloworldContracts[0]
 $DevContract = $DevContracts[0]
-$HostContract = Read-OnzoaWindowsHostContract `
-    -Path (Join-Path $WindowsRoot 'host\contract.json') `
-    -PlatformTargetId $PlatformContract.PlatformTargetId
+$HostContract = Get-OnzoaWindowsProductContracts -Group host -PlatformTargetId $PlatformContract.PlatformTargetId
 
 # These exact versions already identify the data/ layout's immutable executables.
 if ([version]$HostContract.ToolVersion -le [version]'1.0.10' -or
@@ -68,31 +60,11 @@ $TestRoot = New-OnzoaWindowsTestRunRoot -DataRepo $DataRepo
 try {
     $Context = New-OnzoaWindowsBootstrapContext `
         -DataRepo (Join-Path $TestRoot 'data.repo')
-    $ToolsCandidateRoots = @(
-        Invoke-OnzoaWindowsToolsCandidateBuild `
-            -Context $Context `
-            -CargoPath $Plan.CargoPath `
-            -EnvironmentVariables $Plan.EnvironmentVariables `
-            -UnsetEnvironmentVariables $Plan.UnsetEnvironmentVariables
-    )
-    $HostCandidateRoot = Invoke-OnzoaWindowsHostCandidateBuild `
-        -Context $Context `
-        -CargoPath $Plan.CargoPath `
-        -EnvironmentVariables $Plan.EnvironmentVariables `
-        -UnsetEnvironmentVariables $Plan.UnsetEnvironmentVariables |
-        Select-Object -Last 1
-    $UserCliCandidateRoot = Invoke-OnzoaWindowsUserCliCandidateBuild `
-        -Context $Context `
-        -CompilerPath $Plan.CompilerPath `
-        -LinkerPath $Plan.LinkerPath `
-        -EnvironmentVariables $Plan.EnvironmentVariables `
-        -UnsetEnvironmentVariables $Plan.UnsetEnvironmentVariables |
-        Select-Object -Last 1
+    $Candidates = New-OnzoaWindowsCandidates -Context $Context -Plan $Plan `
+        -PlatformTargetId $PlatformContract.PlatformTargetId
     $Releases = @(Publish-OnzoaWindowsProducts `
         -Context $Context `
-        -ToolsCandidateRoots ([string[]]$ToolsCandidateRoots) `
-        -HostCandidateRoot ([string]$HostCandidateRoot) `
-        -UserCliCandidateRoot ([string]$UserCliCandidateRoot))
+        @Candidates)
     if ($Releases.Count -ne 1) {
         throw 'Skill invocation test requires one Bootstrap Release.'
     }

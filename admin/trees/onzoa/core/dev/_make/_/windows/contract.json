@@ -1,0 +1,10 @@
+{
+  "package": "onzoa-dev",
+  "tool": "onzoa/core/dev",
+  "version": "1.0.14",
+  "buildArtifact": "onzoa-dev.exe",
+  "artifact": "onzoa-dev.exe",
+  "maximumBytes": 16777216,
+  "schema": "onzoa.rust-tool-build/v1",
+  "staticCrt": true
+}

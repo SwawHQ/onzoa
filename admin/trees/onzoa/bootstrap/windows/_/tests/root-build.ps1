@@ -53,7 +53,6 @@ function Get-RootProductCliSnapshot {
 $PlatformContract = Read-OnzoaWindowsBootstrapContract `
     -Path (Join-Path $WindowsRoot 'contract.json')
 $Contracts = @(Get-OnzoaWindowsProductContracts `
-    -WindowsRoot $WindowsRoot `
     -PlatformTargetId $PlatformContract.PlatformTargetId)
 $Before = @(Get-RootProductCliSnapshot -Root $RepositoryRoot -Products $Contracts)
 & (Join-Path $RepositoryRoot 'build.cmd')
@@ -77,12 +76,8 @@ $Release = Read-OnzoaSelectedRelease `
     -Contracts $Contracts
 $ExpectedNames = @($Contracts | ForEach-Object { $_.ProductBinary })
 $ActualNames = @($Release.Artifacts | ForEach-Object { $_.Name })
-$BuiltInToolContracts = @(Read-OnzoaWindowsToolContracts `
-    -Path (Join-Path $WindowsRoot 'tools\contract.json') `
-    -PlatformTargetId $PlatformContract.PlatformTargetId)
-$HostContract = Read-OnzoaWindowsHostContract `
-    -Path (Join-Path $WindowsRoot 'host\contract.json') `
-    -PlatformTargetId $PlatformContract.PlatformTargetId
+$BuiltInToolContracts = @(Get-OnzoaWindowsProductContracts -Group tools -PlatformTargetId $PlatformContract.PlatformTargetId)
+$HostContract = Get-OnzoaWindowsProductContracts -Group host -PlatformTargetId $PlatformContract.PlatformTargetId
 $ToolContracts = @($BuiltInToolContracts; $HostContract)
 $ToolManifestPaths = @($ToolContracts | ForEach-Object {
     Join-Path `

@@ -2,8 +2,7 @@
 
 . (Join-Path $PSScriptRoot 'builder\foundation.ps1')
 . (Join-Path $PSScriptRoot 'builder\filesystem.ps1')
-. (Join-Path $PSScriptRoot 'host\contract.ps1')
-. (Join-Path $PSScriptRoot 'user\contract.ps1')
+. (Join-Path $PSScriptRoot 'products.ps1')
 
 function Assert-OnzoaAdminInitializationDirectory {
     param(
@@ -51,9 +50,7 @@ function Publish-OnzoaAdminHostVersionPointer {
 
     $PlatformContract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $PSScriptRoot 'contract.json')
-    $Contract = Read-OnzoaWindowsHostContract `
-        -Path (Join-Path $PSScriptRoot 'host\contract.json') `
-        -PlatformTargetId $PlatformContract.PlatformTargetId
+    $Contract = Get-OnzoaWindowsProductContracts -Group host -PlatformTargetId $PlatformContract.PlatformTargetId
     if ([string]$HostToolRelease.ToolId -cne $Contract.ToolId -or
         [string]$HostToolRelease.Version -cne $Contract.ToolVersion -or
         [string]$HostToolRelease.PlatformTargetId -cne
@@ -111,9 +108,7 @@ function Publish-OnzoaAdminUserCli {
 
     $PlatformContract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $PSScriptRoot 'contract.json')
-    $Contract = Read-OnzoaWindowsUserCliContract `
-        -Path (Join-Path $PSScriptRoot 'user\contract.json') `
-        -PlatformTargetId $PlatformContract.PlatformTargetId
+    $Contract = Get-OnzoaWindowsProductContracts -Group user -PlatformTargetId $PlatformContract.PlatformTargetId
     $Sources = @($BootstrapRelease.Artifacts | Where-Object {
         [string]$_.Name -ceq [string]$Contract.ProductBinary
     })

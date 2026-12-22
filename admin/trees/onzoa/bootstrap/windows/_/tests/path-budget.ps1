@@ -15,8 +15,7 @@ function Assert-PathBudgetTest {
 $WindowsRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $RepositoryRoot = & (Join-Path $WindowsRoot 'root.ps1')
 . (Join-Path $WindowsRoot 'builder\contract.ps1')
-. (Join-Path $WindowsRoot 'tools\contract.ps1')
-. (Join-Path $WindowsRoot 'host\contract.ps1')
+. (Join-Path $WindowsRoot 'products.ps1')
 $ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
 . (Join-Path $ToolchainRoot '_\lifecycle.ps1')
 
@@ -88,12 +87,8 @@ try {
     Assert-PathBudgetTest -Condition $InstallRejected `
         -Message 'a 241-character MSVC install path was not rejected'
 
-    $Tools = @(Read-OnzoaWindowsToolContracts `
-        -Path (Join-Path $WindowsRoot 'tools\contract.json') `
-        -PlatformTargetId $Contract.PlatformTargetId)
-    $HostContract = Read-OnzoaWindowsHostContract `
-        -Path (Join-Path $WindowsRoot 'host\contract.json') `
-        -PlatformTargetId $Contract.PlatformTargetId
+    $Tools = @(Get-OnzoaWindowsProductContracts -Group tools -PlatformTargetId $Contract.PlatformTargetId)
+    $HostContract = Get-OnzoaWindowsProductContracts -Group host -PlatformTargetId $Contract.PlatformTargetId
     $UserId = 'u' * (Get-OnzoaWindowsPathBudget).MaximumUserIdLength
     Assert-PathBudgetTest -Condition ($UserId.Length -eq 16) `
         -Message 'the maximum UserId length changed unexpectedly'
@@ -155,9 +150,10 @@ try {
         '..\..\..\toolchain\windows\rust\verify\_\main.ps1',
         '..\..\..\toolchain\windows\msvc\_make\_\main.ps1',
         '..\..\..\toolchain\windows\msvc\verify\_\main.ps1',
-        'tools\build.ps1',
-        'host\build.ps1',
-        'user\build.ps1'
+        '..\..\..\core\host\_make\_\main.ps1',
+        '..\..\..\core\dev\_make\_\main.ps1',
+        '..\..\..\core\admin\_make\_\main.ps1',
+        '..\..\..\core\user\_make\_\main.ps1'
     )) {
         $Command = Get-Command (Join-Path $WindowsRoot $EntryPoint)
         Assert-PathBudgetTest `

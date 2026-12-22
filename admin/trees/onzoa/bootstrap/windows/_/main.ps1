@@ -21,12 +21,8 @@ $RepositoryRoot = Assert-OnzoaRepositoryRootPathBudget `
     -RepositoryRoot (& (Join-Path $PSScriptRoot 'root.ps1'))
 $Context = New-OnzoaWindowsBootstrapContext `
     -DataRepo (Join-Path $RepositoryRoot 'data.repo')
-$ToolContracts = @(Read-OnzoaWindowsToolContracts `
-    -Path (Join-Path $PSScriptRoot 'tools\contract.json') `
-    -PlatformTargetId $PlatformContract.PlatformTargetId)
-$HostContract = Read-OnzoaWindowsHostContract `
-    -Path (Join-Path $PSScriptRoot 'host\contract.json') `
-    -PlatformTargetId $PlatformContract.PlatformTargetId
+$ToolContracts = @(Get-OnzoaWindowsProductContracts -Group tools -PlatformTargetId $PlatformContract.PlatformTargetId)
+$HostContract = Get-OnzoaWindowsProductContracts -Group host -PlatformTargetId $PlatformContract.PlatformTargetId
 $StartupToolContracts = @($ToolContracts; $HostContract)
 
 $Toolchain = Get-OnzoaBootstrapToolchain `
@@ -40,41 +36,9 @@ $LifecycleLock = Enter-OnzoaCandidateLifecycleLock `
     -Context $Context `
     -PlatformTargetId $PlatformContract.PlatformTargetId
 try {
-    $ToolsBuildResults = @(& (Join-Path $PSScriptRoot 'tools\build.ps1') `
-        -CargoPath $Plan.CargoPath `
-        -EnvironmentVariables $Plan.EnvironmentVariables `
-        -UnsetEnvironmentVariables $Plan.UnsetEnvironmentVariables `
-        -CandidateLifecycleLock $LifecycleLock.Stream)
-    if ($ToolsBuildResults.Count -ne $ToolContracts.Count -or
-        @($ToolsBuildResults | Where-Object {
-            [string]::IsNullOrWhiteSpace([string]$_)
-        }).Count -ne 0) {
-        throw 'Tools build must return every immutable Candidate root.'
-    }
-    $HostBuildResults = @(& (Join-Path $PSScriptRoot 'host\build.ps1') `
-        -CargoPath $Plan.CargoPath `
-        -EnvironmentVariables $Plan.EnvironmentVariables `
-        -UnsetEnvironmentVariables $Plan.UnsetEnvironmentVariables `
-        -CandidateLifecycleLock $LifecycleLock.Stream)
-    if ($HostBuildResults.Count -ne 1 -or
-        [string]::IsNullOrWhiteSpace([string]$HostBuildResults[0])) {
-        throw 'Host build must return one immutable Candidate root.'
-    }
-    $UserCliBuildResults = @(& (Join-Path $PSScriptRoot 'user\build.ps1') `
-        -CompilerPath $Plan.CompilerPath `
-        -LinkerPath $Plan.LinkerPath `
-        -EnvironmentVariables $Plan.EnvironmentVariables `
-        -UnsetEnvironmentVariables $Plan.UnsetEnvironmentVariables `
-        -CandidateLifecycleLock $LifecycleLock.Stream)
-    if ($UserCliBuildResults.Count -ne 1 -or
-        [string]::IsNullOrWhiteSpace([string]$UserCliBuildResults[0])) {
-        throw 'User CLI build must return one immutable Candidate root.'
-    }
-    $PublicationResults = @(Publish-OnzoaWindowsProducts `
-        -Context $Context `
-        -ToolsCandidateRoots ([string[]]$ToolsBuildResults) `
-        -HostCandidateRoot ([string]$HostBuildResults[0]) `
-        -UserCliCandidateRoot ([string]$UserCliBuildResults[0]) `
+    $Candidates = New-OnzoaWindowsCandidates -Context $Context -Plan $Plan `
+        -PlatformTargetId $PlatformContract.PlatformTargetId -CandidateLifecycleLock $LifecycleLock.Stream
+    $PublicationResults = @(Publish-OnzoaWindowsProducts -Context $Context @Candidates `
         -CandidateLifecycleLock $LifecycleLock.Stream)
     if ($PublicationResults.Count -ne 1) {
         throw 'Bootstrap publication must return exactly one Release.'

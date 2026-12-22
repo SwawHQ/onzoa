@@ -58,9 +58,6 @@ $WindowsRoot = Split-Path -Path $PSScriptRoot -Parent
 . (Join-Path $WindowsRoot 'builder\build\candidate.ps1')
 . (Join-Path $WindowsRoot 'builder\process.ps1')
 . (Join-Path $WindowsRoot 'builder\release\pointer.ps1')
-. (Join-Path $WindowsRoot 'tools\contract.ps1')
-. (Join-Path $WindowsRoot 'host\contract.ps1')
-. (Join-Path $WindowsRoot 'user\contract.ps1')
 . (Join-Path $WindowsRoot 'publication.ps1')
 . (Join-Path $PSScriptRoot 'paths.ps1')
 $RepositoryRoot = & (Join-Path $WindowsRoot 'root.ps1')
@@ -124,15 +121,9 @@ try {
         -Path (Join-Path $WindowsRoot 'contract.json')
     $Context = New-OnzoaWindowsBootstrapContext `
         -DataRepo $PublicationDataRepo
-    $ToolContracts = @(Read-OnzoaWindowsToolContracts `
-        -Path (Join-Path $WindowsRoot 'tools\contract.json') `
-        -PlatformTargetId $PlatformContract.PlatformTargetId)
-    $HostContract = Read-OnzoaWindowsHostContract `
-        -Path (Join-Path $WindowsRoot 'host\contract.json') `
-        -PlatformTargetId $PlatformContract.PlatformTargetId
-    $UserCliContract = Read-OnzoaWindowsUserCliContract `
-        -Path (Join-Path $WindowsRoot 'user\contract.json') `
-        -PlatformTargetId $PlatformContract.PlatformTargetId
+    $ToolContracts = @(Get-OnzoaWindowsProductContracts -Group tools -PlatformTargetId $PlatformContract.PlatformTargetId)
+    $HostContract = Get-OnzoaWindowsProductContracts -Group host -PlatformTargetId $PlatformContract.PlatformTargetId
+    $UserCliContract = Get-OnzoaWindowsProductContracts -Group user -PlatformTargetId $PlatformContract.PlatformTargetId
     $Definitions = @(
         [pscustomobject]@{
             Name = 'core-helloworld'

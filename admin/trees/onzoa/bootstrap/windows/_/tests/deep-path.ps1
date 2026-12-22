@@ -110,7 +110,7 @@ $RepositoryRoot = & (Join-Path $WindowsRoot 'root.ps1')
 . (Join-Path $WindowsRoot 'builder\filesystem.ps1')
 . (Join-Path $WindowsRoot 'builder\path-budget.ps1')
 . (Join-Path $WindowsRoot 'builder\process.ps1')
-. (Join-Path $WindowsRoot 'tools\contract.ps1')
+. (Join-Path $WindowsRoot 'products.ps1')
 $ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
 . (Join-Path $ToolchainRoot '_\lifecycle.ps1')
 . (Join-Path $PSScriptRoot 'paths.ps1')
@@ -121,9 +121,7 @@ $DataRepo = Resolve-OnzoaWindowsTestDataRepo `
 $SourceContext = New-OnzoaWindowsBootstrapContext -DataRepo $DataRepo
 $Contract = Read-OnzoaWindowsBootstrapContract `
     -Path (Join-Path $WindowsRoot 'contract.json')
-$ToolContracts = @(Read-OnzoaWindowsToolContracts `
-    -Path (Join-Path $WindowsRoot 'tools\contract.json') `
-    -PlatformTargetId $Contract.PlatformTargetId)
+$ToolContracts = @(Get-OnzoaWindowsProductContracts -Group tools -PlatformTargetId $Contract.PlatformTargetId)
 $DevContracts = @($ToolContracts | Where-Object {
     $_.ToolId -ceq 'onzoa/core/dev'
 })

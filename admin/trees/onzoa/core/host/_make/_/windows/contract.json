@@ -1,5 +1,5 @@
 {
-  "schema": "onzoa.host-build/v2",
+  "schema": "onzoa.rust-tool-build/v1",
   "package": "onzoa-host",
   "tool": "onzoa/core/host",
   "version": "1.0.17",

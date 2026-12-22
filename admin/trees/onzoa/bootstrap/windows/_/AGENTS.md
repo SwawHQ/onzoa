@@ -2,7 +2,7 @@
 
 ## Scope
 
-本目录拥有 Windows Stage-0 的平台 Contract、根编排入口、通用 Tool Release 初始安装、Admin 初始化与数据路径边界；`builder/` 和 `tools/`、`host/`、`user/` 三个产品适配目录拥有各自的稳定子领域。Rule ID 前缀为 `WIN-BOOT`。
+本目录拥有 Windows Stage-0 的平台 Contract、根编排入口、通用 Tool Release 初始安装、Admin 初始化与数据路径边界；`products.ps1` 选择启动集合，`builder/` 提供通用构建机制，各产品自行提供构建脚本和 Contract。Rule ID 前缀为 `WIN-BOOT`。
 
 ## Accepted
 

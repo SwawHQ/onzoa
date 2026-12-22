@@ -21,8 +21,7 @@ $RepositoryRoot = & (Join-Path $WindowsRoot 'root.ps1')
 $ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
 . (Join-Path $ToolchainRoot '_\lifecycle.ps1')
 . (Join-Path $ToolchainRoot '_\environment.ps1')
-. (Join-Path $WindowsRoot 'user\contract.ps1')
-. (Join-Path $WindowsRoot 'user\candidate-build.ps1')
+. (Join-Path $WindowsRoot 'products.ps1')
 . (Join-Path $PSScriptRoot 'pe-imports.ps1')
 . (Join-Path $PSScriptRoot 'paths.ps1')
 
@@ -46,16 +45,9 @@ try {
         -Contract $PlatformContract `
         -Toolchain $Toolchain
     $TestContext = New-OnzoaWindowsBootstrapContext -DataRepo $TestRoot
-    $CandidateRoot = Invoke-OnzoaWindowsUserCliCandidateBuild `
-        -Context $TestContext `
-        -CompilerPath $Plan.CompilerPath `
-        -LinkerPath $Plan.LinkerPath `
-        -EnvironmentVariables $Plan.EnvironmentVariables `
-        -UnsetEnvironmentVariables $Plan.UnsetEnvironmentVariables |
-        Select-Object -Last 1
-    $UserCliContract = Read-OnzoaWindowsUserCliContract `
-        -Path (Join-Path $WindowsRoot 'user\contract.json') `
-        -PlatformTargetId $PlatformContract.PlatformTargetId
+    $CandidateRoot = Invoke-OnzoaWindowsProductBuild -Context $TestContext -Plan $Plan `
+        -PlatformTargetId $PlatformContract.PlatformTargetId -ScriptPath (Get-OnzoaWindowsBuildScripts -Group user)
+    $UserCliContract = Get-OnzoaWindowsProductContracts -Group user -PlatformTargetId $PlatformContract.PlatformTargetId
     $BuildRoot = Join-Path $TestContext.BuildRoot 'user'
     $Candidate = Read-OnzoaBootstrapCandidate `
         -CandidateRoot ([string]$CandidateRoot) `

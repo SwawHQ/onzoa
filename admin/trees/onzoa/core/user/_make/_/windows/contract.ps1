@@ -1,7 +1,5 @@
 ﻿Set-StrictMode -Version 2.0
 
-. (Join-Path $PSScriptRoot '..\builder\foundation.ps1')
-
 function Get-OnzoaUserCliContractStrings {
     param(
         [Parameter(Mandatory = $true)][object[]]$Values,
@@ -82,6 +80,7 @@ function Read-OnzoaWindowsUserCliContract {
     }
 
     return [pscustomobject][ordered]@{
+        BuildGroup = 'user'
         Schema = [string]$Contract.schema
         Revision = Get-OnzoaFileSha256 -Path $Path
         PlatformTargetId = $PlatformTargetId

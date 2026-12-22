@@ -32,9 +32,47 @@
         Assert-DeepPathTest ($Expected.Count -eq 1 -and
             (Get-OnzoaFileSha256 -Path $File) -ceq $Expected[0].Sha256) `
             "$Target did not reproduce the Bootstrap artifact"
+        if ($Product -ne 'user') {
+            Test-FirstCorePublication $DeepRoot $Release $Product $Expected[0]
+        }
         foreach ($Path in $Protected.Keys) {
             Assert-DeepPathTest ((Get-OnzoaFileSha256 -Path $Path) -ceq $Protected[$Path]) `
                 "$Target changed $Path"
         }
+    }
+}
+
+# Use a second version only inside the deep checkout. No installed release is edited.
+function Test-FirstCorePublication {
+    param($DeepRoot, $Release, $Product, $Expected)
+
+    $Core = Join-Path $DeepRoot 'admin\trees\onzoa\core'
+    $Path = Join-Path $Core "$Product\_make\_\windows\contract.json"
+    $Original = [IO.File]::ReadAllBytes($Path)
+    $Contract = [IO.File]::ReadAllText($Path) | ConvertFrom-Json
+    $Version = if ($Contract.version -ceq '0.0.1') { '0.0.2' } else { '0.0.1' }
+    $Contract.version = $Version
+    $Root = Join-Path $DeepRoot "admin\tools\onzoa\core\$Product\$($Release.PlatformTargetId)\$Version"
+    Assert-DeepPathTest (-not (Test-Path -LiteralPath $Root)) "expected a new Tool Release at $Root"
+    $Peer = Join-Path $Core 'dev\_make\_\windows\contract.json'
+    if ($Product -eq 'admin') { $PeerBytes = [IO.File]::ReadAllBytes($Peer) }
+    try {
+        # An unrelated invalid contract must not prevent independent preparation.
+        if ($Product -eq 'admin') { [IO.File]::WriteAllText($Peer, '{}') }
+        [IO.File]::WriteAllText($Path, ($Contract | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
+        $Result = Invoke-OnzoaCapturedProcess -Executable (Join-Path $DeepRoot 'admin.exe') `
+            -Arguments @("onzoa/core/$Product/_make") -WorkingDirectory $DeepRoot -TimeoutSeconds 1800
+        Assert-DeepPathTest ($Result.ExitCode -eq 0) "first $Product publication failed: $($Result.Error)"
+        $Manifest = [IO.File]::ReadAllText((Join-Path $Root 'onzoa.tool.json')) | ConvertFrom-Json
+        Assert-DeepPathTest ($Manifest.schema -ceq 'onzoa.tool/v1' -and
+            $Manifest.tool -ceq "onzoa/core/$Product" -and $Manifest.version -ceq $Version -and
+            $Manifest.platformTargetId -ceq $Release.PlatformTargetId -and
+            $Manifest.executable.name -ceq $Expected.Name -and
+            $Manifest.executable.sha256 -ceq $Expected.Sha256 -and
+            (Get-OnzoaFileSha256 -Path (Join-Path $Root $Expected.Name)) -ceq $Expected.Sha256) `
+            "invalid first $Product publication"
+    } finally {
+        [IO.File]::WriteAllBytes($Path, $Original)
+        if ($Product -eq 'admin') { [IO.File]::WriteAllBytes($Peer, $PeerBytes) }
     }
 }

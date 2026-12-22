@@ -1,0 +1,10 @@
+{
+  "package": "onzoa-helloworld",
+  "tool": "onzoa/templates/helloworld",
+  "version": "1.0.0",
+  "buildArtifact": "onzoa-helloworld.exe",
+  "artifact": "helloworld.exe",
+  "maximumBytes": 16777216,
+  "schema": "onzoa.rust-tool-build/v1",
+  "staticCrt": true
+}

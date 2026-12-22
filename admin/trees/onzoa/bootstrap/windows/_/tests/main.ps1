@@ -17,8 +17,22 @@ $WindowsRoot = Split-Path -Path $PSScriptRoot -Parent
 . (Join-Path $WindowsRoot 'builder\context.ps1')
 $ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
 . (Join-Path $ToolchainRoot '_\lifecycle.ps1')
-. (Join-Path $WindowsRoot 'tools\contract.ps1')
-. (Join-Path $WindowsRoot 'host\contract.ps1')
+. (Join-Path $WindowsRoot 'products.ps1')
+
+$Maximum = '18446744073709551615'
+$Overflow = '18446744073709551616'
+$BoundaryVersion = "$Maximum.$Maximum.$Maximum"
+Assert-MainTest ((Assert-OnzoaToolVersion $BoundaryVersion) -ceq $BoundaryVersion) 'valid UInt64 limit rejected'
+foreach ($Invalid in "$Overflow.0.0", "0.$Overflow.0", "0.0.$Overflow", '01.0.0', '1.0.0-rc.1') {
+    $Rejected = $false
+    try {
+        [void](Assert-OnzoaToolVersion $Invalid)
+    } catch {
+        $Rejected = $_.Exception.Message -like 'Tool version*'
+    }
+    Assert-MainTest $Rejected "invalid tool version accepted: $Invalid"
+}
+
 if ([string]::IsNullOrWhiteSpace($DataRepo)) {
     $DataRepo = [IO.Path]::GetFullPath((
         Join-Path (& (Join-Path $WindowsRoot 'root.ps1')) 'data.repo'
@@ -31,12 +45,8 @@ Assert-MainTest `
 $First = $FirstResults[0]
 $PlatformContract = Read-OnzoaWindowsBootstrapContract `
     -Path (Join-Path $WindowsRoot 'contract.json')
-$BuiltInToolContracts = @(Read-OnzoaWindowsToolContracts `
-    -Path (Join-Path $WindowsRoot 'tools\contract.json') `
-    -PlatformTargetId $PlatformContract.PlatformTargetId)
-$HostContract = Read-OnzoaWindowsHostContract `
-    -Path (Join-Path $WindowsRoot 'host\contract.json') `
-    -PlatformTargetId $PlatformContract.PlatformTargetId
+$BuiltInToolContracts = @(Get-OnzoaWindowsProductContracts -Group tools -PlatformTargetId $PlatformContract.PlatformTargetId)
+$HostContract = Get-OnzoaWindowsProductContracts -Group host -PlatformTargetId $PlatformContract.PlatformTargetId
 $ToolContracts = @($BuiltInToolContracts; $HostContract)
 $OnzoaRoot = Split-Path -Path $DataRepo -Parent
 $ToolManifestPaths = @($ToolContracts | ForEach-Object {

@@ -4,30 +4,9 @@
 . (Join-Path $PSScriptRoot 'builder\contract.ps1')
 . (Join-Path $PSScriptRoot 'builder\build\candidate.ps1')
 . (Join-Path $PSScriptRoot 'builder\release\publication.ps1')
-. (Join-Path $PSScriptRoot 'tools\contract.ps1')
-. (Join-Path $PSScriptRoot 'host\contract.ps1')
-. (Join-Path $PSScriptRoot 'user\contract.ps1')
+. (Join-Path $PSScriptRoot 'products.ps1')
 
 $script:OnzoaWindowsPublicationRoot = $PSScriptRoot
-
-function Get-OnzoaWindowsProductContracts {
-    param(
-        [Parameter(Mandatory = $true)][string]$WindowsRoot,
-        [Parameter(Mandatory = $true)][string]$PlatformTargetId
-    )
-
-    return @(
-        Read-OnzoaWindowsToolContracts `
-            -Path (Join-Path $WindowsRoot 'tools\contract.json') `
-            -PlatformTargetId $PlatformTargetId
-        Read-OnzoaWindowsHostContract `
-            -Path (Join-Path $WindowsRoot 'host\contract.json') `
-            -PlatformTargetId $PlatformTargetId
-        Read-OnzoaWindowsUserCliContract `
-            -Path (Join-Path $WindowsRoot 'user\contract.json') `
-            -PlatformTargetId $PlatformTargetId
-    )
-}
 
 function Publish-OnzoaWindowsProducts {
     [CmdletBinding()]
@@ -43,24 +22,12 @@ function Publish-OnzoaWindowsProducts {
     $PlatformContract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $WindowsRoot 'contract.json')
     $Contracts = @(Get-OnzoaWindowsProductContracts `
-        -WindowsRoot $WindowsRoot `
         -PlatformTargetId $PlatformContract.PlatformTargetId)
-    $ToolContracts = @(Read-OnzoaWindowsToolContracts `
-        -Path (Join-Path $WindowsRoot 'tools\contract.json') `
-        -PlatformTargetId $PlatformContract.PlatformTargetId)
-    if ($ToolsCandidateRoots.Count -ne $ToolContracts.Count) {
+    if ($ToolsCandidateRoots.Count -ne ($Contracts.Count - 2)) {
         throw 'Windows publication requires every built-in tool Candidate.'
     }
-    $CandidateRoots = @(
-        $ToolsCandidateRoots
-        $HostCandidateRoot
-        $UserCliCandidateRoot
-    )
-    $ProductNames = @(
-        @($ToolContracts | ForEach-Object { 'tools' })
-        'host'
-        'user'
-    )
+    $CandidateRoots = @($ToolsCandidateRoots; $HostCandidateRoot; $UserCliCandidateRoot)
+    $ProductNames = @($Contracts | ForEach-Object { $_.BuildGroup })
     $ConsumerLock = Enter-OnzoaCandidateConsumerLock `
         -Context $Context `
         -PlatformTargetId $PlatformContract.PlatformTargetId
