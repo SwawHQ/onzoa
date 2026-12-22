@@ -3,7 +3,7 @@ param([string]$RepositoryRoot = (Join-Path $PSScriptRoot '..\..'))
 
 $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path -LiteralPath $RepositoryRoot).Path
-$Source = 'admin/trees/onzoa'
+$Source = 'admin/tree/onzoa'
 
 # A tracked file stays tracked even if a later .gitignore would hide it.
 $IgnoredTracked = @(& git -C $Root ls-files --cached --ignored --exclude-per-directory=.gitignore)
@@ -16,16 +16,23 @@ if ($IgnoredTracked.Count) {
 $Paths = @(& git -C $Root ls-files --cached --others --exclude-standard)
 if ($LASTEXITCODE -ne 0) { throw 'Cannot enumerate repository files.' }
 $Legacy = @($Paths | Where-Object {
-    $_ -match '^(bootstrap/|core/|data/|admin/author/|admin/trees/onzoa/_/core/)' -and (Test-Path -LiteralPath (Join-Path $Root $_))
+    $_ -match '^(bootstrap/|core/|data/|admin/author/|admin/tree/onzoa/_/core/)' -and (Test-Path -LiteralPath (Join-Path $Root $_))
 })
 if ($Legacy.Count) { throw "Files under retired source roots: $($Legacy -join ', ')" }
+
+# The old Admin roots are ignored by Git after the rename. Check the disk too.
+foreach ($Name in 'trees', 'tools', 'runs') {
+    if (Test-Path -LiteralPath (Join-Path $Root "admin/$Name")) {
+        throw "Retired Admin directory still present: admin/$Name"
+    }
+}
 
 $Required = @(
     'build.cmd'
     'admin/AGENTS.md'
-    'admin/tools/AGENTS.md'
-    'admin/trees/core/admin/user/create/skill.toml'
-    'admin/trees/core/helloworld/skill.toml'
+    'admin/tool/AGENTS.md'
+    'admin/tree/core/admin/user/create/skill.toml'
+    'admin/tree/core/helloworld/skill.toml'
     "$Source/bootstrap/windows/skill.toml"
     "$Source/bootstrap/windows/_/main.ps1"
     "$Source/bootstrap/windows/_/root.ps1"
@@ -56,22 +63,22 @@ $Private = @(
     'admin.exe'
     'user.exe'
     'user/user.json'
-    'core/trees/core/helloworld/skill.toml'
+    'core/tree/core/helloworld/skill.toml'
     'bootstrap/host/current.x86_64-pc-windows-msvc'
     'data/user.json'
     'admin/user.lock'
     'admin/host/current.x86_64-pc-windows-msvc'
-    'admin/tools/onzoa/core/host/x86_64-pc-windows-msvc/1.0.0/onzoa-host.exe'
-    'admin/runs/example/run.json'
+    'admin/tool/onzoa/core/host/x86_64-pc-windows-msvc/1.0.0/onzoa-host.exe'
+    'admin/run/example/run.json'
     'admin/author/other/Cargo.toml'
-    'admin/trees/other/skill.toml'
+    'admin/tree/other/skill.toml'
     "$Source/core/_/target/release/onzoa-host.exe"
     "$Source/core/host/_/target/debug/onzoa-host.exe"
 )
 $Visible = $Required + @(
     '.agents/scripts/repository-layout.ps1'
     '.github/workflows/validate.yml'
-    'admin/trees/core/example/help.md'
+    'admin/tree/core/example/help.md'
     "$Source/core/host/_/example.rs"
     "$Source/bootstrap/windows/_/tests/example.ps1"
 )

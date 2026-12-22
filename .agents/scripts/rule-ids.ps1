@@ -144,7 +144,7 @@ foreach ($RelativePath in $Files) {
                 throw "Missing $Required section: $RelativePath"
             }
         }
-        if ($NormalizedPath -cnotin @('AGENTS.md', 'admin/trees/onzoa/core/_/AGENTS.md') -and
+        if ($NormalizedPath -cnotin @('AGENTS.md', 'admin/tree/onzoa/core/_/AGENTS.md') -and
             ($Sections.Accepted -gt 5 -or $Sections.Open -gt 3)) {
             throw "Domain rule limit exceeded (5 Accepted, 3 Open): $RelativePath"
         }

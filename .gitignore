@@ -15,15 +15,15 @@
 # Keep the project sources, default Core skill tree and Admin rules.
 /admin/*
 !/admin/AGENTS.md
-!/admin/trees/
-!/admin/tools/
+!/admin/tree/
+!/admin/tool/
 
-/admin/trees/*
-!/admin/trees/AGENTS.md
-!/admin/trees/core/
-!/admin/trees/onzoa/
+/admin/tree/*
+!/admin/tree/AGENTS.md
+!/admin/tree/core/
+!/admin/tree/onzoa/
 
-/admin/tools/*
-!/admin/tools/AGENTS.md
+/admin/tool/*
+!/admin/tool/AGENTS.md
 
-/admin/trees/onzoa/core/**/target/
+/admin/tree/onzoa/core/**/target/
