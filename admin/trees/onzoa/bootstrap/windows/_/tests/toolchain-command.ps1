@@ -23,12 +23,12 @@ $DataRepo = Resolve-OnzoaWindowsTestDataRepo `
 $Before = [Environment]::GetEnvironmentVariable('RUSTFLAGS', 'Process')
 [Environment]::SetEnvironmentVariable('RUSTFLAGS', 'ambient-test', 'Process')
 try {
-    $Setup = @(& (Join-Path $ToolchainRoot 'setup\_\main.ps1'))
+    $Make = @(& (Join-Path $ToolchainRoot '_make\_\main.ps1'))
     Assert-ToolchainCommandTest `
-        -Condition ($Setup.Count -eq 2 -and
-            $Setup[0] -cmatch '^onzoa/toolchain/rust \S+ ready [a-f0-9]{7,12}$' -and
-            $Setup[1] -cmatch '^onzoa/toolchain/msvc \S+ ready [a-f0-9]{7,12}$') `
-        -Message 'setup must report both versions and payload locators'
+        -Condition ($Make.Count -eq 2 -and
+            $Make[0] -cmatch '^onzoa/toolchain/rust \S+ ready [a-f0-9]{7,12}$' -and
+            $Make[1] -cmatch '^onzoa/toolchain/msvc \S+ ready [a-f0-9]{7,12}$') `
+        -Message '_make must report both versions and payload locators'
     $Success = Invoke-OnzoaCapturedProcess `
         -Executable ([Diagnostics.Process]::GetCurrentProcess().MainModule.FileName) `
         -Arguments @(

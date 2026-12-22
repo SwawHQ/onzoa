@@ -3,7 +3,7 @@ use std::path::Path;
 
 use super::{
     MAXIMUM_TREE_DEPTH, SKILL_DOCUMENT_NAME, SkillTree, join_exact_regular_directories_inspecting,
-    parse_relative_path, parse_skill_declaration, regular_file_exists, validate_directory_entries,
+    parse_skill_path, parse_skill_declaration, regular_file_exists, validate_directory_entries,
 };
 
 const DEFAULT_HELP_DOCUMENT_NAME: &str = "help.md";
@@ -153,7 +153,7 @@ impl SkillTree {
         budget.inspect_directory(&self.root)?;
         let (directory, skill_path) = match skill_path {
             Some(skill_path) => {
-                let segments = parse_relative_path(skill_path, "SkillPath")?;
+                let segments = parse_skill_path(skill_path)?;
                 let directory = join_exact_regular_directories_inspecting(
                     &self.root,
                     &segments,

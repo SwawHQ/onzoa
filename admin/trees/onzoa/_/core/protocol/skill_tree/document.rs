@@ -193,7 +193,7 @@ pub(super) fn parse_skill_declaration(path: &Path) -> Result<SkillDeclaration, S
     match (document.schema.as_str(), document.script.as_deref()) {
         (TOOL_SCHEMA, None) => {}
         (SCRIPT_SCHEMA, Some(script)) => {
-            super::parse_relative_path(script, "Skill script")?;
+            super::parse_script_path(script)?;
         }
         (TOOL_SCHEMA, Some(_)) => return Err("v2 skills cannot declare a script".into()),
         (SCRIPT_SCHEMA, None) => return Err("v3 skills require a script".into()),

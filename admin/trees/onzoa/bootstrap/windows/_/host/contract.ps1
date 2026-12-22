@@ -26,7 +26,7 @@ function Read-OnzoaWindowsHostContract {
     }
     if ([string]$Contract.package -cne 'onzoa-host' -or
         [string]$Contract.tool -cne 'onzoa/core/host' -or
-        [string]$Contract.version -cne '1.0.14' -or
+        [string]$Contract.version -cne '1.0.15' -or
         [string]$Contract.buildArtifact -cne 'onzoa-host.exe' -or
         [string]$Contract.artifact -cne 'onzoa-host.exe' -or
         $Contract.staticCrt -isnot [bool] -or

@@ -1,4 +1,4 @@
-use crate::skill_tree::{assert_safe_segment, parse_relative_path};
+use crate::skill_tree::{assert_safe_segment, parse_skill_path};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SubtreeMode {
@@ -89,7 +89,7 @@ impl SkillInvocationTarget {
             None
         } else {
             let skill_path = segments.join("/");
-            parse_relative_path(&skill_path, "SkillPath")?;
+            parse_skill_path(&skill_path)?;
             Some(skill_path)
         };
 
@@ -141,6 +141,8 @@ mod tests {
                 Some("helloworld"),
                 InvocationMethod::Help,
             ),
+            ("core/rust/_make", Some("rust/_make"), InvocationMethod::Node),
+            ("core/_make/.help", Some("_make"), InvocationMethod::Help),
             ("core/.help", None, InvocationMethod::Help),
             (
                 "core/helloworld/.plan",
@@ -165,6 +167,11 @@ mod tests {
             "core/.plan",
             "Core/helloworld",
             "core/Hello",
+            "_make/hello",
+            "core/_",
+            "core/_other",
+            "core/_Make",
+            "core/rust/.make",
             "core//helloworld",
             "core/helloworld/.retry",
             "core/helloworld/.tree.none",

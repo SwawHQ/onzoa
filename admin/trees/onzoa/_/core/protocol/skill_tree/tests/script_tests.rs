@@ -14,6 +14,16 @@ fn repository_onzoa_tree_exposes_the_windows_bootstrap() {
     let tree = SkillTree::open_named(home, "onzoa").unwrap();
     tree.validate().unwrap();
     let help = tree.describe_help(None, 64, HelpLanguage::English).unwrap();
+    for parent in ["toolchain/windows", "toolchain/windows/rust", "toolchain/windows/msvc"] {
+        let path = format!("{parent}/_make");
+        let node = tree.find(&path).unwrap();
+        assert_eq!(node.declaration().script(), Some("main.ps1"));
+        let info = tree.describe_help(Some(&path), 1, HelpLanguage::English).unwrap();
+        assert!(info.callable());
+    }
+    for old in ["setup", "rust/install", "msvc/install"] {
+        assert!(tree.find(&format!("toolchain/windows/{old}")).is_err());
+    }
     let bootstrap = &help.children()[0];
     assert_eq!(bootstrap.skill_path(), Some("bootstrap"));
     assert!(bootstrap.children()[0].callable());
@@ -65,7 +75,7 @@ fn script_schema_and_paths_are_strict_even_for_help() {
         format!("{SKILL}unknown = true\n"),
     ];
     for path in ["", "..", "../main.ps1", "/file", "d:/file", "a//b", "a/./b", "file:ads",
-                 "nul.ps1", "Main.ps1", r"a\\b"] {
+                 "_make/main.ps1", "nul.ps1", "Main.ps1", r"a\\b"] {
         invalid.push(SKILL.replace("lib/main.ps1", path));
     }
     for document in invalid {

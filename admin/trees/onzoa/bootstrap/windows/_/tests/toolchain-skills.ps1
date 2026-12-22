@@ -7,7 +7,7 @@
         TimeoutSeconds = 600
     }
     $Prefix = 'onzoa/toolchain/windows'
-    foreach ($Node in 'setup', 'msvc/install', 'msvc/verify', 'run') {
+    foreach ($Node in '_make', 'msvc/_make', 'msvc/verify', 'run') {
         $CliArguments = @("$Prefix/$Node")
         if ($Node -eq 'run') { $CliArguments += @('cargo', '--version') }
         $Result = Invoke-OnzoaCapturedProcess @Options -Arguments $CliArguments
@@ -22,7 +22,7 @@
     $Msvc = Get-OnzoaToolchainReleasePath $DeepContext $Contract msvc
     Remove-OnzoaControlledPathWithRetry -Path $Msvc -ControlledRoot $DeepRoot `
         -Activity 'testing Rust without an MSVC release'
-    foreach ($Node in 'rust/install', 'rust/verify') {
+    foreach ($Node in 'rust/_make', 'rust/verify') {
         $Result = Invoke-OnzoaCapturedProcess @Options -Arguments @("$Prefix/$Node")
         Assert-DeepPathTest ($Result.ExitCode -eq 0 -and $Result.Output -cmatch '^onzoa/toolchain/rust ') `
             "$Node required MSVC: $($Result.Error)"

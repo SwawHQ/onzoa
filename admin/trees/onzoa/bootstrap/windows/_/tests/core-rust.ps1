@@ -18,7 +18,7 @@ $DataRepo = Resolve-OnzoaWindowsTestDataRepo `
 $PlatformContract = Read-OnzoaWindowsBootstrapContract `
     -Path (Join-Path $WindowsRoot 'contract.json')
 $Context = New-OnzoaWindowsBootstrapContext -DataRepo $DataRepo
-& (Join-Path $ToolchainRoot 'setup\_\main.ps1') | Out-Null
+& (Join-Path $ToolchainRoot '_make\_\main.ps1') | Out-Null
 
 $WorkspaceManifest = Join-Path $RepositoryRoot 'admin\trees\onzoa\_\core\Cargo.toml'
 $CargoTargetRoot = Join-Path $Context.BuildRoot 'core-test'

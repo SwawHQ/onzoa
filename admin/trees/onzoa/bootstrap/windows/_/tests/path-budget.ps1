@@ -149,11 +149,11 @@ try {
 
     foreach ($EntryPoint in @(
         'main.ps1',
-        '..\..\..\toolchain\windows\setup\_\main.ps1',
+        '..\..\..\toolchain\windows\_make\_\main.ps1',
         '..\..\..\toolchain\windows\run\_\main.ps1',
-        '..\..\..\toolchain\windows\rust\install\_\main.ps1',
+        '..\..\..\toolchain\windows\rust\_make\_\main.ps1',
         '..\..\..\toolchain\windows\rust\verify\_\main.ps1',
-        '..\..\..\toolchain\windows\msvc\install\_\main.ps1',
+        '..\..\..\toolchain\windows\msvc\_make\_\main.ps1',
         '..\..\..\toolchain\windows\msvc\verify\_\main.ps1',
         'tools\build.ps1',
         'host\build.ps1',

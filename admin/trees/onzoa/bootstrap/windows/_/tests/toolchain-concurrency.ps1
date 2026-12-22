@@ -23,7 +23,7 @@ $ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
 $DataRepo = Resolve-OnzoaWindowsTestDataRepo `
     -DataRepo $DataRepo `
     -RepositoryRoot $RepositoryRoot
-$SetupPath = Join-Path $ToolchainRoot 'setup\_\main.ps1'
+$MakePath = Join-Path $ToolchainRoot '_make\_\main.ps1'
 $Jobs = @(1..2 | ForEach-Object {
     Start-Job -ScriptBlock {
         param($ScriptPath)
@@ -37,7 +37,7 @@ $Jobs = @(1..2 | ForEach-Object {
             ExitCode = $LASTEXITCODE
             Output = [string]::Join("`n", [string[]]$Output)
         }
-    } -ArgumentList $SetupPath
+    } -ArgumentList $MakePath
 })
 try {
     [void](Wait-Job -Job $Jobs -Timeout 1800)
@@ -48,7 +48,7 @@ try {
             @($Results | Where-Object { $_.ExitCode -ne 0 }).Count -eq 0
         ) `
         -Message (
-            'concurrent setup process failed: ' +
+            'concurrent _make process failed: ' +
             [string]::Join(' | ', [string[]]@($Results.Output))
         )
 
@@ -66,7 +66,7 @@ try {
         Assert-ToolchainConcurrencyTest ($MatchingRoots.Count -eq 1) 'duplicate payload'
     }
 
-    Write-Host '[PASS] Windows Bootstrap concurrent toolchain setup' `
+    Write-Host '[PASS] Windows Bootstrap concurrent toolchain _make' `
         -ForegroundColor Green
 } finally {
     $Jobs | Remove-Job -Force -ErrorAction SilentlyContinue

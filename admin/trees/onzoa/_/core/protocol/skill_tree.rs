@@ -78,7 +78,7 @@ impl SkillTree {
     }
 
     pub fn find(&self, skill_path: &str) -> Result<SkillNode, String> {
-        let skill_segments = parse_relative_path(skill_path, "Skill path")?;
+        let skill_segments = parse_skill_path(skill_path)?;
         let skill_directory =
             join_exact_regular_directories(&self.root, &skill_segments, "Skill directory")?;
         let declaration_path =
@@ -103,7 +103,7 @@ fn resolve_script(
     };
     let implementation = find_exact_child(directory, IMPLEMENTATION_DIRECTORY, "implementation")?;
     assert_regular_directory(&implementation, "implementation directory")?;
-    let segments = parse_relative_path(script, "Skill script")?;
+    let segments = parse_script_path(script)?;
     let (file, parents) = segments.split_last().ok_or("missing script name")?;
     let parent = join_exact_regular_directories(&implementation, parents, "script directory")?;
     find_exact_regular_file(&parent, file, "Skill script").map(Some)
@@ -177,7 +177,7 @@ fn validate_directory_entries(
         }
         if is_directory {
             if include_child_directories {
-                assert_safe_segment(
+                assert_skill_segment(
                     entry
                         .file_name()
                         .to_str()
@@ -282,9 +282,25 @@ fn metadata_is_directory_entry(metadata: &fs::Metadata) -> bool {
     }
 }
 
-pub(crate) fn parse_relative_path<'a>(
+fn assert_skill_segment(value: &str, description: &str) -> Result<(), String> {
+    if value == "_make" {
+        return Ok(());
+    }
+    assert_safe_segment(value, description)
+}
+
+pub(crate) fn parse_skill_path(value: &str) -> Result<Vec<&str>, String> {
+    parse_relative_path(value, "SkillPath", assert_skill_segment)
+}
+
+fn parse_script_path(value: &str) -> Result<Vec<&str>, String> {
+    parse_relative_path(value, "Skill script", assert_safe_segment)
+}
+
+fn parse_relative_path<'a>(
     value: &'a str,
     description: &str,
+    validate: fn(&str, &str) -> Result<(), String>,
 ) -> Result<Vec<&'a str>, String> {
     if value.is_empty() || value.contains('\\') {
         return Err(format!(
@@ -293,7 +309,7 @@ pub(crate) fn parse_relative_path<'a>(
     }
     let segments: Vec<_> = value.split('/').collect();
     for segment in &segments {
-        assert_safe_segment(segment, description)?;
+        validate(segment, description)?;
     }
     Ok(segments)
 }
