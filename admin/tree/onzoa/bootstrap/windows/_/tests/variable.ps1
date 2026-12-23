@@ -1,5 +1,5 @@
 ﻿function Test-OnzoaVariables {
-    param([string]$TestRoot, [string]$UserCliPath)
+    param([string]$TestRoot, [string]$UserCliPath, [string]$HelloworldVersion)
 
     $Options = @{ Executable = $UserCliPath; WorkingDirectory = $TestRoot; TimeoutSeconds = 30 }
     $UserHome = Join-Path $TestRoot 'admin'
@@ -74,13 +74,13 @@ description = "节点"
 
     $Greeting = Join-Path $Group 'greet'
     [void][IO.Directory]::CreateDirectory($Greeting)
-    [IO.File]::WriteAllText((Join-Path $Greeting 'skill.toml'), @'
-schema = "onzoa.skill/v2"
-tool = "onzoa/templates/helloworld"
-version = "1.*"
-executable = "helloworld.exe"
-arguments = ["${GREETING}"]
-'@, $Utf8)
+    [IO.File]::WriteAllLines((Join-Path $Greeting 'skill.toml'), [string[]]@(
+        'schema = "onzoa.skill/v2"'
+        'tool = "onzoa/templates/helloworld"'
+        ('version = "{0}"' -f $HelloworldVersion)
+        'executable = "helloworld.exe"'
+        'arguments = ["${GREETING}"]'
+    ), $Utf8)
     $Result = Invoke-OnzoaCapturedProcess @Options -Arguments @('sample/group/greet')
     if ($Result.ExitCode -ne 0 -or $Result.Output -cne 'Hello, group branch!') {
         throw "Invalid fixed argument: $($Result.Output) $($Result.Error)"

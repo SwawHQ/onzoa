@@ -1,7 +1,8 @@
 ﻿function Test-OnzoaScriptInvocation {
     param(
         [Parameter(Mandatory = $true)][string]$TestRoot,
-        [Parameter(Mandatory = $true)][string]$UserCliPath
+        [Parameter(Mandatory = $true)][string]$UserCliPath,
+        [Parameter(Mandatory = $true)][string]$DevVersion
     )
 
     $Node = Join-Path $TestRoot 'admin\tree\sample\hello'
@@ -10,7 +11,7 @@
     [IO.File]::WriteAllLines((Join-Path $Node 'skill.toml'), [string[]]@(
         'schema = "onzoa.skill/v3"'
         'tool = "onzoa/core/dev"'
-        'version = "1.*"'
+        ('version = "{0}"' -f $DevVersion)
         'executable = "onzoa-dev.exe"'
         'script = "main.ps1"'
         'arguments = ["dev/windows-powershell"]'

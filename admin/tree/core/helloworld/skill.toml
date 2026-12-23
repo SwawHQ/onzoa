@@ -1,5 +1,5 @@
 schema = "onzoa.skill/v2"
 tool = "onzoa/templates/helloworld"
-version = "1.*"
+version = "0.1.0"
 executable = "helloworld.exe"
 arguments = []

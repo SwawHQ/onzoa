@@ -8,7 +8,7 @@ use super::UserId;
 const ADMIN_USER_ID: &str = "admin";
 const HOST_TOOL_ID: &str = "onzoa/core/host";
 const HOST_EXECUTABLE: &str = "onzoa-host.exe";
-const MINIMUM_MANAGED_USER_HOST_VERSION: &str = "1.1.0";
+const MANAGED_USER_HOST_VERSION: &str = env!("CARGO_PKG_VERSION");
 const PLATFORM_TARGET_ID: &str = "x86_64-pc-windows-msvc";
 const MAXIMUM_TREE_DEPTH: usize = 64;
 
@@ -118,19 +118,12 @@ pub(super) fn validate_host_pointer(user_home: &Path, onzoa_root: &Path) -> Resu
         PLATFORM_TARGET_ID,
         HOST_EXECUTABLE,
     )?;
-    require_managed_user_host_version(release.version())?;
-    Ok(release.version())
-}
-
-fn require_managed_user_host_version(version: Version) -> Result<(), String> {
-    let minimum = Version::parse(MINIMUM_MANAGED_USER_HOST_VERSION)
-        .expect("managed-user Host minimum must be a valid version");
-    if version.major() != minimum.major() || version < minimum {
+    if version.to_string() != MANAGED_USER_HOST_VERSION {
         return Err(format!(
-            "Host Tool Release version '{version}' is not approved for onzoa.user/v1; expected a 1.x version at or above {minimum}"
+            "Host Tool Release version '{version}' must match Admin version '{MANAGED_USER_HOST_VERSION}'"
         ));
     }
-    Ok(())
+    Ok(release.version())
 }
 
 pub(super) fn copy_tree(source: &Path, target: &Path, depth: usize) -> Result<(), String> {

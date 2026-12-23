@@ -1,6 +1,6 @@
 schema = "onzoa.skill/v3"
 tool = "onzoa/core/dev"
-version = "1.*"
+version = "0.1.0"
 executable = "onzoa-dev.exe"
 script = "main.ps1"
 arguments = ["dev/windows-powershell"]

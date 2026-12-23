@@ -14,14 +14,16 @@ fn repository_onzoa_tree_exposes_the_windows_bootstrap() {
     let tree = SkillTree::open_named(home, "onzoa").unwrap();
     tree.validate().unwrap();
     let help = tree.describe_help(None, 64, HelpLanguage::English).unwrap();
-    for parent in [
-        "core/host", "core/admin", "core/dev", "core/user",
-        "toolchain/windows", "toolchain/windows/rust", "toolchain/windows/msvc",
+    for path in [
+        "bootstrap/windows", "core/host/_make", "core/admin/_make", "core/dev/_make",
+        "core/user/_make", "toolchain/windows/_make", "toolchain/windows/run",
+        "toolchain/windows/rust/_make", "toolchain/windows/msvc/_make",
+        "toolchain/windows/rust/verify", "toolchain/windows/msvc/verify",
     ] {
-        let path = format!("{parent}/_make");
-        let node = tree.find(&path).unwrap();
+        let node = tree.find(path).unwrap();
+        assert_eq!(node.declaration().version().to_string(), env!("CARGO_PKG_VERSION"), "{path}");
         assert_eq!(node.declaration().script(), Some("main.ps1"));
-        let info = tree.describe_help(Some(&path), 1, HelpLanguage::English).unwrap();
+        let info = tree.describe_help(Some(path), 1, HelpLanguage::English).unwrap();
         assert!(info.callable());
     }
     for old in ["setup", "rust/install", "msvc/install"] {
@@ -31,7 +33,6 @@ fn repository_onzoa_tree_exposes_the_windows_bootstrap() {
     assert_eq!(bootstrap.skill_path(), Some("bootstrap"));
     assert!(bootstrap.children()[0].callable());
     let node = tree.find("bootstrap/windows").unwrap();
-    assert_eq!(node.declaration().script(), Some("main.ps1"));
     assert_eq!(node.script_path().unwrap(), tree.root().join("bootstrap/windows/_/main.ps1"));
 }
 

@@ -43,10 +43,9 @@ $HelloworldContract = $HelloworldContracts[0]
 $DevContract = $DevContracts[0]
 $HostContract = Get-OnzoaWindowsProductContracts -Group host -PlatformTargetId $PlatformContract.PlatformTargetId
 
-# Earlier releases resolve UserHome paths using the old layout.
-foreach ($Product in @($HostContract, $AdminContracts[0], $DevContract)) {
-    if ([version]$Product.ToolVersion -lt [version]'1.1.0') {
-        throw "Single-directory names require a compatible release of $($Product.ToolId)."
+foreach ($Product in $ToolContracts) {
+    if ($Product.ToolVersion -cne $HostContract.ToolVersion) {
+        throw "Expected $($Product.ToolId) and Host to use the same development version."
     }
 }
 
@@ -379,8 +378,10 @@ try {
         throw 'Nonzero tool exit was not preserved in its Run record.'
     }
 
-    Test-OnzoaScriptInvocation -TestRoot $TestRoot -UserCliPath $AdminHost.UserCliPath
-    Test-OnzoaVariables -TestRoot $TestRoot -UserCliPath $AdminHost.UserCliPath
+    Test-OnzoaScriptInvocation -TestRoot $TestRoot -UserCliPath $AdminHost.UserCliPath `
+        -DevVersion $DevContract.ToolVersion
+    Test-OnzoaVariables -TestRoot $TestRoot -UserCliPath $AdminHost.UserCliPath `
+        -HelloworldVersion $HelloworldContract.ToolVersion
     Test-OnzoaUserCreation `
         -TestRoot $TestRoot `
         -ToolAdminRoot $ToolAdminRoot `

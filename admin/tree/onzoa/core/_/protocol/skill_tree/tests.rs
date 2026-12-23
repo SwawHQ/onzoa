@@ -34,7 +34,7 @@ fn repository_skill_tree_is_valid_and_skills_select_tools_directly() {
         let node = skill_tree.find(skill_path).unwrap();
         assert_eq!(node.path(), skill_path);
         assert_eq!(node.declaration().tool().as_str(), tool);
-        assert_eq!(node.declaration().version().to_string(), "1.*");
+        assert_eq!(node.declaration().version().to_string(), env!("CARGO_PKG_VERSION"));
         assert_eq!(node.declaration().executable(), executable);
         assert_eq!(node.declaration().arguments(), arguments);
     }

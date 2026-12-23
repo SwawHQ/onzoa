@@ -13,7 +13,7 @@ use super::lock::UserLock;
 use super::publication::{publication_stage, replace_record};
 
 const PLATFORM_TARGET_ID: &str = "x86_64-pc-windows-msvc";
-const HOST_VERSION: &str = "1.1.0";
+const WORKSPACE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(0);
 
@@ -28,7 +28,7 @@ fn creates_an_independent_active_user_and_is_idempotent() {
     assert_eq!(fs::read(&user_cli).unwrap(), b"user-cli-v1");
     assert_eq!(
         fs::read_to_string(user_home.join("host").join(pointer_name())).unwrap(),
-        format!("{HOST_VERSION}\n")
+        format!("{WORKSPACE_VERSION}\n")
     );
     assert_eq!(
         UserRecord::read(&user_home, "alice").unwrap().lifecycle(),
@@ -114,10 +114,13 @@ fn rejects_a_source_host_pointer_that_does_not_select_an_installed_release() {
 }
 
 #[test]
-fn rejects_hosts_without_the_managed_user_gate_or_onzoa_root_layout() {
-    let fixture = Fixture::new("old-host");
+fn rejects_mismatched_host_versions_before_creating_a_user() {
+    let fixture = Fixture::new("mismatched-host");
     let user_id = UserId::parse("alice").unwrap();
-    for version in ["1.0.2", "1.0.10", "1.0.17"] {
+    for version in ["0.0.9", "0.1.1", "1.1.0", "1.2.0", "1.2.1"] {
+        if version == WORKSPACE_VERSION {
+            continue;
+        }
         write_host_release(&fixture.onzoa_root, version);
         fs::write(
             fixture.admin_home.join("host").join(pointer_name()),
@@ -126,7 +129,7 @@ fn rejects_hosts_without_the_managed_user_gate_or_onzoa_root_layout() {
         .unwrap();
 
         let error = create(&fixture.admin_home, &user_id).unwrap_err();
-        assert!(error.contains("not approved for onzoa.user/v1"), "{error}");
+        assert!(error.contains("must match Admin version"), "{error}");
         assert!(!fixture.onzoa_root.join("alice").exists());
         assert!(!fixture.onzoa_root.join("alice.exe").exists());
     }
@@ -300,10 +303,10 @@ impl Fixture {
         write_skill(&admin_home.join("tree/core/hello"));
         fs::write(
             admin_home.join("host").join(pointer_name()),
-            format!("{HOST_VERSION}\n"),
+            format!("{WORKSPACE_VERSION}\n"),
         )
         .unwrap();
-        write_host_release(&onzoa_root, HOST_VERSION);
+        write_host_release(&onzoa_root, WORKSPACE_VERSION);
         Self {
             root,
             onzoa_root: onzoa_root,
@@ -322,7 +325,7 @@ fn write_skill(directory: &Path) {
     fs::create_dir_all(directory).unwrap();
     fs::write(
         directory.join("skill.toml"),
-        b"schema = \"onzoa.skill/v2\"\ntool = \"onzoa/templates/helloworld\"\nversion = \"1.*\"\nexecutable = \"helloworld.exe\"\narguments = []\n",
+        format!("schema = \"onzoa.skill/v2\"\ntool = \"onzoa/templates/helloworld\"\nversion = \"{WORKSPACE_VERSION}\"\nexecutable = \"helloworld.exe\"\narguments = []\n"),
     )
     .unwrap();
 }

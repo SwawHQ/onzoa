@@ -9,8 +9,8 @@ const TEST_HELLOWORLD_VERSION_VARIABLE: &str = "ONZOA_TEST_HELLOWORLD_VERSION";
 const TEST_PLATFORM_TARGET_VARIABLE: &str = "ONZOA_TEST_PLATFORM_TARGET_ID";
 
 #[test]
-fn repository_skill_selects_highest_verified_tool_release() {
-    let onzoa_root = temporary_onzoa_root("highest");
+fn repository_skill_pins_the_workspace_version_even_with_newer_releases() {
+    let onzoa_root = temporary_onzoa_root("pinned");
     write_release(
         &onzoa_root,
         "onzoa/core/dev",
@@ -21,9 +21,9 @@ fn repository_skill_selects_highest_verified_tool_release() {
     let expected_root = fs::canonicalize(write_release(
         &onzoa_root,
         "onzoa/core/dev",
-        "1.4.2",
+        env!("CARGO_PKG_VERSION"),
         "onzoa-dev.exe",
-        b"highest-one",
+        b"pinned",
     ))
     .unwrap();
     write_release(
@@ -51,7 +51,7 @@ fn repository_skill_selects_highest_verified_tool_release() {
         .unwrap();
 
     assert_eq!(selected.tool(), declaration.tool());
-    assert_eq!(selected.version().to_string(), "1.4.2");
+    assert_eq!(selected.version().to_string(), env!("CARGO_PKG_VERSION"));
     assert_eq!(selected.platform_target_id(), PLATFORM_TARGET_ID);
     assert_eq!(selected.root(), expected_root);
     assert_eq!(
@@ -62,7 +62,7 @@ fn repository_skill_selects_highest_verified_tool_release() {
         selected.executable_path(),
         expected_root.join("onzoa-dev.exe")
     );
-    assert_eq!(selected.executable_length(), 11);
+    assert_eq!(selected.executable_length(), 6);
     assert_eq!(
         selected.executable_sha256(),
         sha256_file(selected.executable_path()).unwrap()
@@ -72,7 +72,7 @@ fn repository_skill_selects_highest_verified_tool_release() {
 }
 
 #[test]
-fn exact_and_minor_selectors_choose_only_matching_versions() {
+fn exact_minor_and_major_selectors_choose_only_matching_versions() {
     let onzoa_root = temporary_onzoa_root("selectors");
     for version in ["1.2.0", "1.2.7", "1.3.0"] {
         write_release(
@@ -85,6 +85,16 @@ fn exact_and_minor_selectors_choose_only_matching_versions() {
     }
     let installed = InstalledTools::open(&onzoa_root).unwrap();
     let tool = ToolId::parse("onzoa/core/dev").unwrap();
+
+    let major = installed
+        .select(
+            &tool,
+            VersionSelector::parse("1.*").unwrap(),
+            PLATFORM_TARGET_ID,
+            "dev.exe",
+        )
+        .unwrap();
+    assert_eq!(major.version().to_string(), "1.3.0");
 
     let minor = installed
         .select(
