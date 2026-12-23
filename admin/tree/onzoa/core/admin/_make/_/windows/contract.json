@@ -1,7 +1,7 @@
 {
   "package": "onzoa-admin",
   "tool": "onzoa/core/admin",
-  "version": "1.1.0",
+  "version": "1.2.1",
   "buildArtifact": "onzoa-admin.exe",
   "artifact": "onzoa-admin.exe",
   "maximumBytes": 16777216,

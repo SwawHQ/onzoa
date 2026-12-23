@@ -1,5 +1,6 @@
 mod help;
 mod node;
+mod var;
 
 use std::fs::File;
 
@@ -16,6 +17,7 @@ pub(super) fn invoke(
     match target.method() {
         InvocationMethod::Node => node::invoke(pipe, identity, target, arguments),
         InvocationMethod::Help => help::invoke(pipe, identity, target, arguments),
+        InvocationMethod::Var => var::invoke(pipe, identity, target, arguments),
         method => Err(format!(
             "Host invocation method '/.{}' is not implemented",
             method.name()

@@ -2,7 +2,7 @@
   "schema": "onzoa.rust-tool-build/v1",
   "package": "onzoa-host",
   "tool": "onzoa/core/host",
-  "version": "1.1.0",
+  "version": "1.2.1",
   "staticCrt": true,
   "buildArtifact": "onzoa-host.exe",
   "artifact": "onzoa-host.exe",

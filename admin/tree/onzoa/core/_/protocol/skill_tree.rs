@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 
 mod document;
 mod help;
+mod variable;
+pub use variable::{VariableScope, Variables};
 
 use crate::filesystem::find_exact_child;
 use document::parse_skill_declaration;
@@ -127,6 +129,7 @@ fn validate_directory(root: &Path, directory: &Path, depth: usize) -> Result<(),
         let declaration = parse_skill_declaration(&skill_document)?;
         resolve_script(directory, &declaration)?;
     }
+    variable::validate_layer(directory)?;
     help::validate_help_documents(directory)?;
 
     for child_directory in validate_directory_entries(root, directory, true, |_| Ok(()))? {
@@ -192,6 +195,7 @@ fn validate_directory_entries(
                 .to_str()
                 .ok_or_else(|| "Skill Tree file name is not Unicode".to_owned())?;
             let allowed = name == SKILL_DOCUMENT_NAME
+                || name == variable::DOCUMENT
                 || help::is_help_document_name(name)
                 || (directory == root && name == AGENT_DOCUMENT_NAME);
             if !allowed {

@@ -17,6 +17,7 @@ $ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
 . (Join-Path $ToolchainRoot '_\lifecycle.ps1')
 . (Join-Path $PSScriptRoot 'onzoa-user.ps1')
 . (Join-Path $PSScriptRoot 'script-invocation.ps1')
+. (Join-Path $PSScriptRoot 'variable.ps1')
 . (Join-Path $PSScriptRoot 'paths.ps1')
 
 $DataRepo = Resolve-OnzoaWindowsTestDataRepo `
@@ -379,6 +380,7 @@ try {
     }
 
     Test-OnzoaScriptInvocation -TestRoot $TestRoot -UserCliPath $AdminHost.UserCliPath
+    Test-OnzoaVariables -TestRoot $TestRoot -UserCliPath $AdminHost.UserCliPath
     Test-OnzoaUserCreation `
         -TestRoot $TestRoot `
         -ToolAdminRoot $ToolAdminRoot `

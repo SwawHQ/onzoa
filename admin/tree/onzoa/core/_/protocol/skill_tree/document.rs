@@ -11,7 +11,7 @@ pub const SKILL_DOCUMENT_NAME: &str = "skill.toml";
 const TOOL_SCHEMA: &str = "onzoa.skill/v2";
 const SCRIPT_SCHEMA: &str = "onzoa.skill/v3";
 const MAXIMUM_ARGUMENTS: usize = 64;
-const MAXIMUM_ARGUMENT_BYTES: usize = 4096;
+pub(super) const MAXIMUM_ARGUMENT_BYTES: usize = 4096;
 const MAXIMUM_DOCUMENT_BYTES: u64 = 16 * 1024;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -241,7 +241,7 @@ fn parse_version_component(component: &str, source: &str) -> Result<u64, String>
         .map_err(|_| format!("numeric version component is too large in '{source}'"))
 }
 
-fn parse_document<T: for<'de> Deserialize<'de>>(
+pub(super) fn parse_document<T: for<'de> Deserialize<'de>>(
     path: &Path,
     description: &str,
 ) -> Result<T, String> {

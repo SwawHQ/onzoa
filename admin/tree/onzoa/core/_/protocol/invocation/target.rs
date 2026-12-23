@@ -12,6 +12,7 @@ pub enum InvocationMethod {
     Node,
     Tree(SubtreeMode),
     Help,
+    Var,
     Plan,
 }
 
@@ -23,6 +24,7 @@ impl InvocationMethod {
             Self::Tree(SubtreeMode::ParentSuccess) => "tree.parent-success",
             Self::Tree(SubtreeMode::NoStructure) => "tree.no-structure",
             Self::Help => "help",
+            Self::Var => "var",
             Self::Plan => "plan",
         }
     }
@@ -30,7 +32,7 @@ impl InvocationMethod {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SkillInvocationTarget {
-    skill_tree_id: String,
+    skill_tree_id: Option<String>,
     skill_path: Option<String>,
     method: InvocationMethod,
 }
@@ -57,6 +59,10 @@ impl SkillInvocationTarget {
                 segments.pop();
                 InvocationMethod::Tree(SubtreeMode::NoStructure)
             }
+            Some(".var") => {
+                segments.pop();
+                InvocationMethod::Var
+            }
             Some(".help") => {
                 segments.pop();
                 InvocationMethod::Help
@@ -72,12 +78,19 @@ impl SkillInvocationTarget {
             }
             _ => InvocationMethod::Node,
         };
+        if segments.is_empty() && method == InvocationMethod::Var {
+            return Ok(Self {
+                skill_tree_id: None,
+                skill_path: None,
+                method,
+            });
+        }
         if segments.is_empty() {
             return Err(format!(
                 "Skill invocation target must contain a SkillTreeId: {value}"
             ));
         }
-        if segments.len() < 2 && method != InvocationMethod::Help {
+        if segments.len() < 2 && !matches!(method, InvocationMethod::Help | InvocationMethod::Var) {
             return Err(format!(
                 "Skill invocation target must contain a non-empty SkillPath: {value}"
             ));
@@ -94,14 +107,14 @@ impl SkillInvocationTarget {
         };
 
         Ok(Self {
-            skill_tree_id: skill_tree_id.to_owned(),
+            skill_tree_id: Some(skill_tree_id.to_owned()),
             skill_path,
             method,
         })
     }
 
-    pub fn skill_tree_id(&self) -> &str {
-        &self.skill_tree_id
+    pub fn skill_tree_id(&self) -> Option<&str> {
+        self.skill_tree_id.as_deref()
     }
 
     pub fn skill_path(&self) -> Option<&str> {
@@ -143,6 +156,8 @@ mod tests {
             ),
             ("core/rust/_make", Some("rust/_make"), InvocationMethod::Node),
             ("core/_make/.help", Some("_make"), InvocationMethod::Help),
+            ("core/.var", None, InvocationMethod::Var),
+            ("core/dev/.var", Some("dev"), InvocationMethod::Var),
             ("core/.help", None, InvocationMethod::Help),
             (
                 "core/helloworld/.plan",
@@ -151,10 +166,18 @@ mod tests {
             ),
         ] {
             let target = SkillInvocationTarget::parse(source).unwrap();
-            assert_eq!(target.skill_tree_id(), "core");
+            assert_eq!(target.skill_tree_id(), Some("core"));
             assert_eq!(target.skill_path(), path);
             assert_eq!(target.method(), method);
         }
+    }
+
+    #[test]
+    fn user_variable_scope_needs_no_tree() {
+        let target = SkillInvocationTarget::parse(".var").unwrap();
+        assert_eq!(target.method(), InvocationMethod::Var);
+        assert_eq!(target.skill_tree_id(), None);
+        assert_eq!(target.skill_path(), None);
     }
 
     #[test]

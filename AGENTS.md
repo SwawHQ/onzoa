@@ -36,8 +36,9 @@
 - **技能执行范围**：本次技能执行所选的一个技能节点或技能子树。当前支持单节点执行，子树执行设计见 [Core 待定规则](admin/tree/onzoa/core/_/AGENTS.md#open)。
 - **工作流（Workflow）**：使用者对明确声明父子执行顺序或节点显式依赖的技能子树的称呼。
 - **技能执行依赖**：计划用于技能子树执行的前置关系，包括可由执行模式调整的结构顺序和各模式都必须遵守的显式依赖。
-- **技能调用目标（Skill invocation target）**：用户 CLI 提交给 Host 的规范相对路径，形式为 `<SkillTreeId>/<SkillPath>`、`<SkillTreeId>/<SkillPath>/<显式 InvocationMethod 选择器>`，以及只为技能树根帮助保留的 `<SkillTreeId>/.help`；Host 按 SkillTreeId 选择调用用户自己的技能树。省略选择器时使用隐式 `node` 方法执行目标技能节点；显式选择器由 Host 在最后一个路径段识别，不属于 SkillPath，也不对应技能树中的真实目录。
-- **调用方法（Invocation Method）**：Host 为技能调用目标解释的控制面方法。当前执行由隐式 `node` 提供，技能树速览由显式 `/.help` 提供。
+- **技能调用目标（Skill invocation target）**：用户 CLI 提交给 Host 的规范相对路径，形式为 `<SkillTreeId>/<SkillPath>`、`<SkillTreeId>/<SkillPath>/<显式 InvocationMethod 选择器>`，以及技能树根的 `<SkillTreeId>/.help`、`<SkillTreeId>/.var` 和用户级 `.var`；Host 按 SkillTreeId 选择调用用户自己的技能树。省略选择器时使用隐式 `node` 方法执行目标技能节点；显式选择器由 Host 在最后一个路径段识别，不属于 SkillPath，也不对应技能树中的真实目录。
+- **调用方法（Invocation Method）**：Host 为技能调用目标解释的控制面方法。当前执行由隐式 `node` 提供，技能树速览由显式 `/.help` 提供，变量查询由显式 `.var` 提供。
+- **变量（Variable）**：Host 为当前用户、技能树或技能节点解析的具名字符串。内置定义来自编译时嵌入的 [var.toml](admin/tree/onzoa/core/_/protocol/var.toml)。用户可在 UserHome、技能树根及节点的可选 `var.toml` 声明自定义变量。变量可用同名 `${NAME}` 占位符引用，并按声明传入工具进程环境。
 - **技能声明（Skill declaration）**：技能节点中规范名为 `skill.toml`、由人类维护的版本化 TOML 文件，直接声明工具选择与固定参数，可按版本声明本节点技能实现目录中的脚本。
 - **技能帮助文档（Skill help document）**：技能树根或技能节点目录中可选的人类维护 Markdown 文件，为 `/.help` 提供展示信息。
 - **工具（Tool）**：以 ToolId 标识、按平台和精确版本发布的程序。Admin、Dev 等内置工具提供技能实现。Onzoa Host 是内部工具，用户 CLI 只能通过 Host 版本指针选择它。
@@ -67,7 +68,7 @@
 - **REPO-007 — 核心术语统一。** 本文件的“核心术语”是全仓 `AGENTS.md` 的统一用语源；新增或改变核心高频术语必须先更新该段落，下级 `AGENTS.md` 不得自行创造同义词或改变既有含义。Onzoa 协议约定的目录、资源空间、声明文件和调用方法原则上以单数命名，用户自定义名称和第三方工具内部布局不受此限。
 - **REPO-008 — 不可变发布只前进。** Bootstrap Release 与 Runtime Release 使用 ReleaseId 内容身份发布；包括 Host 在内的 Tool Release 使用 ToolId、PlatformTargetId 与精确语义化版本定位。工具载荷按 payloadId 复用，必须先于引用它的 Tool Release 完成发布。所有发布物必须先在暂存区完整生成并验证，再原子发布到尚不存在的不可变目标，不得覆盖或合并写入已发布目标。技能声明只允许选择已经验证的 Tool Release；Host 版本指针只允许选择已经验证的 `onzoa/core/host` Tool Release。本规则不规定用户如何批量修改或切换 `<UserHome>/tree/core/` Core 技能树实例。
 - **REPO-010 — 普通用户初始发布边界。** `admin/user/create` 为普通用户安装与 Admin 用户 CLI 相同字节的 `<OnzoaRoot>/<UserId>.exe`，复制当时的 `admin/tree/core/` 为独立 `<UserHome>/tree/core/` 快照，并复制 Admin 用户的精确 Host 版本号为该用户自己的版本指针；它不复制共享 Tool Release、不建立 Runtime Release 或基础资源空间。重复创建只验证完整 `active` 实例并成功返回，不同步后来变化的 Admin 技能树或用户 CLI。
-- **REPO-012 — OnzoaRoot 结构化文档格式按维护者划分。** OnzoaRoot 运行实例中由 Onzoa 使用者直接维护的结构化声明使用 TOML，当前具体实体为各技能树中的 `skill.toml`；未来权限或检查配置只有在定义为使用者维护声明时才沿用 TOML。由程序生成或持有的事实记录与发布清单继续使用 JSON，当前具体实体包括 `user.json`、`run.json`、`onzoa.tool.json`、`onzoa.payload.json`、Bootstrap Release 的 `manifest.json` 与工具运行状态 JSON；不得为了统一扩展名而把程序事实改作使用者配置。源码内部的 Bootstrap 构建 Contract 由对应平台领域决定格式，Markdown 等非结构化文档也不属于本规则。
+- **REPO-012 — OnzoaRoot 结构化文档格式按维护者划分。** OnzoaRoot 运行实例中由 Onzoa 使用者直接维护的结构化声明使用 TOML，当前具体实体为 `skill.toml` 和 `var.toml`；未来权限或检查配置只有在定义为使用者维护声明时才沿用 TOML。由程序生成或持有的事实记录与发布清单继续使用 JSON，当前具体实体包括 `user.json`、`run.json`、`onzoa.tool.json`、`onzoa.payload.json`、Bootstrap Release 的 `manifest.json` 与工具运行状态 JSON；不得为了统一扩展名而把程序事实改作使用者配置。源码内部的 Bootstrap 构建 Contract 由对应平台领域决定格式，Markdown 等非结构化文档也不属于本规则。
 - **REPO-015 — PowerShell 源文件统一编码。** 仓库纳入 Git 的 `.ps1`、`.psm1` 与 `.psd1` PowerShell 源文件必须使用带 BOM 的 UTF-8，确保 Windows PowerShell 5.1 与现代 `pwsh` 对非 ASCII 源码作相同解码；`.editorconfig` 必须声明该编码，验证流程必须在语法解析前拒绝缺少 UTF-8 BOM 的受管文件。本规则只约束 PowerShell 源文件编码，不改变 console、pipe 或重定向输出协议。
 
 ## Open

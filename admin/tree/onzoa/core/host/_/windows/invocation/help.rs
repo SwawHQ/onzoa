@@ -15,6 +15,7 @@ pub(super) fn invoke(
     target: &SkillInvocationTarget,
     arguments: impl IntoIterator<Item = Vec<u16>>,
 ) -> Result<(), String> {
+    let tree_id = target.skill_tree_id().ok_or("Help requires a SkillTreeId")?;
     let arguments = arguments
         .into_iter()
         .map(|value| {
@@ -22,9 +23,9 @@ pub(super) fn invoke(
         })
         .collect::<Result<Vec<_>, _>>()?;
     let options = HelpInvocationOptions::parse(&arguments)?;
-    let skill_tree = SkillTree::open_named(identity.user_home(), target.skill_tree_id())?;
+    let skill_tree = SkillTree::open_named(identity.user_home(), tree_id)?;
     let root = skill_tree.describe_help(target.skill_path(), options.depth(), options.language())?;
-    let output = render(target.skill_tree_id(), &root)?;
+    let output = render(tree_id, &root)?;
     wire::write_utf8_stdout(pipe, &output)?;
     wire::write_frame(pipe, KIND_RESULT, &0_u32.to_le_bytes())
 }

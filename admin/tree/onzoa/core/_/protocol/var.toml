@@ -1,0 +1,50 @@
+schema = "onzoa.var/v1"
+
+# Embedded in the Host. Only runtime facts use builtin = true.
+[ONZOA_ROOT]
+description = "Onzoa 实例根目录"
+builtin = true
+
+[ONZOA_USER_ID]
+description = "当前 Onzoa 用户标识"
+builtin = true
+
+[ONZOA_USER_HOME]
+description = "当前用户主目录"
+builtin = true
+
+[ONZOA_TREE_ID]
+description = "当前技能树名称"
+builtin = true
+
+[ONZOA_TREE]
+description = "当前技能树根目录"
+value = "${ONZOA_USER_HOME}/tree/${ONZOA_TREE_ID}"
+
+[ONZOA_SKILL_PATH]
+description = "相对技能树根的技能路径"
+builtin = true
+
+[ONZOA_SKILL]
+description = "当前技能节点目录"
+value = "${ONZOA_TREE}/${ONZOA_SKILL_PATH}"
+
+[ONZOA_RUN_ID]
+description = "本次运行标识"
+builtin = true
+
+[ONZOA_RUN]
+description = "本次运行根目录"
+value = "${ONZOA_USER_HOME}/run/${ONZOA_RUN_ID}"
+
+[ONZOA_WORK]
+description = "节点工作目录，也是工具启动时的当前目录"
+value = "${ONZOA_RUN}/${ONZOA_TREE_ID}/${ONZOA_SKILL_PATH}"
+
+[ONZOA_OUTPUT]
+description = "本次运行的节点成果目录，按需由工具创建"
+value = "${ONZOA_WORK}/output"
+
+[ONZOA_LOG]
+description = "本次运行的节点日志目录，按需由工具创建"
+value = "${ONZOA_WORK}/log"

@@ -1,7 +1,7 @@
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
-use onzoa_protocol::{InstalledTools, SkillTree};
+use onzoa_protocol::{InstalledTools, SkillTree, VariableScope};
 
 pub(crate) const PLATFORM_TARGET_ID: &str = "x86_64-pc-windows-msvc";
 
@@ -9,6 +9,8 @@ pub(crate) const PLATFORM_TARGET_ID: &str = "x86_64-pc-windows-msvc";
 pub(crate) struct PreparedToolCall {
     executable: PathBuf,
     arguments: Vec<OsString>,
+    fixed_count: usize,
+    environment: Vec<(String, Option<String>)>,
     working_directory: PathBuf,
     tool: String,
     version: String,
@@ -28,6 +30,8 @@ impl PreparedToolCall {
         Self {
             executable,
             arguments,
+            fixed_count: 0,
+            environment: Vec::new(),
             working_directory,
             tool: "onzoa/test/probe".to_owned(),
             version: "1.0.0".to_owned(),
@@ -36,6 +40,31 @@ impl PreparedToolCall {
             executable_length: 0,
             executable_sha256: "0".repeat(64),
         }
+    }
+
+    pub(crate) fn bind_variables(
+        &mut self,
+        home: &Path,
+        tree_id: &str,
+        path: &str,
+        run_id: &str,
+    ) -> Result<(), String> {
+        let variables = VariableScope::load(home, Some(tree_id), Some(path), Some(run_id))?.resolve()?;
+        // Script paths and caller arguments are opaque, including non-Unicode UTF-16.
+        for arg in &mut self.arguments[..self.fixed_count] {
+            let literal = arg.to_str().ok_or("invalid fixed Skill argument")?;
+            *arg = variables.expand_argument(literal)?.into();
+        }
+        self.environment = variables
+            .0
+            .into_iter()
+            .map(|(key, item)| (key, item.export.then_some(item.value)))
+            .collect();
+        Ok(())
+    }
+
+    pub(crate) fn environment(&self) -> &[(String, Option<String>)] {
+        &self.environment
     }
 
     pub(crate) fn executable(&self) -> &Path {
@@ -106,6 +135,8 @@ pub(crate) fn prepare_call(
     Ok(PreparedToolCall {
         executable: release.executable_path().to_owned(),
         arguments,
+        fixed_count: declaration.arguments().len(),
+        environment: Vec::new(),
         working_directory: release.root().to_owned(),
         tool: release.tool().to_string(),
         version: release.version().to_string(),

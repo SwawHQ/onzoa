@@ -13,6 +13,6 @@ pub use tool_release::{InstalledTools, TOOL_MANIFEST_NAME, ResolvedToolRelease};
 pub use resource_space::BaseResourceSpace;
 pub use skill_tree::{
     HelpLanguage, ToolId, SKILL_DOCUMENT_NAME, SkillDeclaration, SkillHelpNode, SkillTree,
-    SkillNode, Version, VersionSelector,
+    SkillNode, VariableScope, Variables, Version, VersionSelector,
 };
 pub use user_record::{USER_DOCUMENT_NAME, UserCliIdentity, UserLifecycle, UserRecord};

@@ -272,6 +272,12 @@ try {
                     -Activity 'making deep native build data unavailable at runtime'
             }
         }
+        $Variable = Invoke-OnzoaCapturedProcess `
+            -Executable (Join-Path $DeepRoot 'admin.exe') `
+            -Arguments @('.var', 'ONZOA_USER_HOME') -WorkingDirectory $DeepRoot
+        Assert-DeepPathTest ($Variable.ExitCode -eq 0 -and
+            $Variable.Output.Contains("ONZOA_USER_HOME = $DeepRoot\admin")) `
+            "embedded variable lookup depended on removed sources: $($Variable.Error)"
         $Invocation = Invoke-OnzoaCapturedProcess `
             -Executable (Join-Path $DeepRoot 'admin.exe') `
             -Arguments @('core/helloworld', 'Deep') -WorkingDirectory $DeepRoot

@@ -35,10 +35,11 @@ impl RunWorkspace {
         let skill_path = target
             .skill_path()
             .ok_or_else(|| "Run target requires a non-empty SkillPath".to_owned())?;
+        let tree_id = target.skill_tree_id().ok_or("Run requires a SkillTreeId")?;
         let runs_root = user_home.join(BaseResourceSpace::Run.name());
         ensure_runs_root(&runs_root)?;
         let (run_id, root) = create_run_root(&runs_root)?;
-        let node_directory = match create_node_directory(&root, target.skill_tree_id(), skill_path) {
+        let node_directory = match create_node_directory(&root, tree_id, skill_path) {
             Ok(directory) => directory,
             Err(error) => {
                 let _ = fs::remove_dir_all(&root);
@@ -46,6 +47,10 @@ impl RunWorkspace {
             }
         };
         call.set_working_directory(node_directory);
+        if let Err(error) = call.bind_variables(user_home, tree_id, skill_path, &run_id) {
+            let _ = fs::remove_dir_all(&root);
+            return Err(error);
+        }
 
         let document_path = root.join(RUN_DOCUMENT_NAME);
         let document = match RunDocument::started(&run_id, target, skill_path, call) {
@@ -128,7 +133,7 @@ impl RunDocument {
             run_id: run_id.to_owned(),
             started_at_unix_ms: unix_milliseconds()?,
             target: RunTarget {
-                skill_tree_id: target.skill_tree_id().to_owned(),
+                skill_tree_id: target.skill_tree_id().ok_or("Run requires a SkillTreeId")?.to_owned(),
                 skill_path: skill_path.to_owned(),
                 method: target.method().name(),
             },
@@ -360,6 +365,7 @@ mod tests {
         );
         let target = SkillInvocationTarget::parse("core/release/publish").unwrap();
 
+        fs::create_dir_all(user_home.join("tree/core/release/publish")).unwrap();
         let run = RunWorkspace::start(&user_home, &target, &mut call).unwrap();
         let run_root = run.root.clone();
         let run_id = run_root.file_name().unwrap().to_str().unwrap().to_owned();

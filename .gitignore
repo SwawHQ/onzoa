@@ -15,6 +15,7 @@
 # Keep the project sources, default Core skill tree and Admin rules.
 /admin/*
 !/admin/AGENTS.md
+!/admin/var.toml
 !/admin/tree/
 !/admin/tool/
 

@@ -3,6 +3,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 mod help_tests;
 mod script_tests;
+mod variable_tests;
 
 #[test]
 fn repository_skill_tree_is_valid_and_skills_select_tools_directly() {

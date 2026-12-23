@@ -13,6 +13,7 @@ pub(super) fn invoke(
     target: &SkillInvocationTarget,
     arguments: impl IntoIterator<Item = Vec<u16>>,
 ) -> Result<(), String> {
+    let tree_id = target.skill_tree_id().ok_or("node requires a SkillTreeId")?;
     let skill_path = target
         .skill_path()
         .ok_or_else(|| "node invocation requires a non-empty SkillPath".to_owned())?;
@@ -23,7 +24,7 @@ pub(super) fn invoke(
     let mut call = prepare_call(
         identity.onzoa_root(),
         identity.user_home(),
-        target.skill_tree_id(),
+        tree_id,
         skill_path,
         dynamic_arguments,
     )?;

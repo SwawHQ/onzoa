@@ -1,0 +1,16 @@
+# Admin 用户的默认变量，适用于该用户的所有技能树。
+# 保留 schema，按需取消示例中的注释。修改后下次调用生效。
+schema = "onzoa.var/v1"
+
+# 简写放在第一个 [变量名] 之前。默认导出，PowerShell 脚本可用 $env:PREVIEW_FORMAT 读取 png。
+# PREVIEW_FORMAT = "png"
+# PREVIEW_FILE = "${ONZOA_OUTPUT}/preview.${PREVIEW_FORMAT}"
+
+# 需要说明或关闭导出时，可用完整写法。下面的示例可独立启用。
+# [REPORT_FILE]
+# value = "${ONZOA_OUTPUT}/report.txt"
+# description = "本次运行的报告路径"
+# export = false
+
+# 在仓库根目录运行 .\admin.exe .var 查看变量及其来源。
+# 技能树根和子节点可覆盖同名变量。ONZOA_ 前缀留给内置变量，请勿在此保存凭据。
