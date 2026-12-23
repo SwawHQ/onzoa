@@ -1,5 +1,6 @@
+# Keep the package inside the workspace so rustc uses relative paths across checkouts.
 [package]
-workspace = "../../_"
+workspace = ".."
 name = "onzoa-host"
 version.workspace = true
 edition.workspace = true
@@ -8,11 +9,11 @@ publish = false
 
 [lib]
 name = "onzoa_host"
-path = "lib.rs"
+path = "../../host/_/lib.rs"
 
 [[bin]]
 name = "onzoa-host"
-path = "main.rs"
+path = "../../host/_/main.rs"
 
 [dependencies]
 sha2 = "0.10"

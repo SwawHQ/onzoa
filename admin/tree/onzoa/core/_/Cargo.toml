@@ -1,6 +1,6 @@
 [workspace]
 members = [
-    "../host/_",
+    "host",
     "protocol",
     "../admin/_",
     "../dev/_",
