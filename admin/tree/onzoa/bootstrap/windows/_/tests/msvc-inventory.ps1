@@ -91,10 +91,7 @@ try {
     Assert-MsvcInventoryTest `
         -Condition (
             $null -eq $Record.PSObject.Properties['files'] -and
-            @($Record.criticalFiles).Count -eq
-                @(Get-OnzoaMsvcRequiredPaths `
-                    -ToolVersion $ToolVersion `
-                    -SdkVersion $SdkVersion).Count
+            $null -eq $Record.PSObject.Properties['criticalFiles']
         ) `
         -Message 'MSVC receipt still stores the complete file inventory.'
     Assert-MsvcInventoryTest `
@@ -146,7 +143,7 @@ try {
             -Record $Record `
             -Contract $Contract `
             -MsvcRoot $TestRoot `
-            -ControlledRoot $TestBase)) `
+            -ControlledRoot $TestBase -Full)) `
         -Message 'MSVC inventory accepted compiler corruption.'
 
     Write-Host '[PASS] MSVC inventory test' -ForegroundColor Green

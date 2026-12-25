@@ -83,8 +83,7 @@ try {
     Assert-RustInventoryTest `
         -Condition (
             $null -eq $Record.PSObject.Properties['files'] -and
-            @($Record.criticalFiles).Count -eq
-                @(Get-OnzoaRustRequiredPaths -Contract $Contract).Count
+            $null -eq $Record.PSObject.Properties['criticalFiles']
         ) `
         -Message 'Rust receipt still stores the complete file inventory'
     Assert-RustInventoryTest `
@@ -96,12 +95,14 @@ try {
     $CargoPath = Join-Path $RustRoot 'bin\cargo.exe'
     $CargoOriginal = [IO.File]::ReadAllText($CargoPath)
     [IO.File]::WriteAllText($CargoPath, 'tampered')
+    Assert-RustInventoryTest (Test-OnzoaRustInstallRecord $Record $Contract $RustRoot $ControlledRoot) `
+        'fast selection must not hash the executable'
     Assert-RustInventoryTest `
         -Condition (-not (Test-OnzoaRustInstallRecord `
             -Record $Record `
             -Contract $Contract `
             -RustRoot $RustRoot `
-            -ControlledRoot $ControlledRoot)) `
+            -ControlledRoot $ControlledRoot -Full)) `
         -Message 'Rust file tampering passed the recorded inventory'
     [IO.File]::WriteAllText(
         $CargoPath,

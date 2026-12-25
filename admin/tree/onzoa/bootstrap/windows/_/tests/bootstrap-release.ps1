@@ -234,7 +234,7 @@ try {
             $InvalidLengthManifest = Read-OnzoaJsonFile `
                 -Path $InvalidLengthManifestPath `
                 -Description 'Tool Release manifest test fixture'
-            $InvalidLengthManifest.executable.length = $InvalidLength
+            $InvalidLengthManifest.inventory.totalLength = $InvalidLength
             [IO.File]::WriteAllText(
                 $InvalidLengthManifestPath,
                 (ConvertTo-OnzoaJsonText -Value $InvalidLengthManifest),
@@ -247,7 +247,7 @@ try {
                     -BootstrapRelease $First)
             } catch {
                 $InvalidLengthRejected = $_.Exception.Message.Contains(
-                    'length must be a JSON integer'
+                    'Tool Release inventory is invalid'
                 )
             }
             Assert-BootstrapReleaseTest `
@@ -259,6 +259,21 @@ try {
                 $OriginalManifestBytes
             )
         }
+    }
+
+    try {
+        $Damaged = Read-OnzoaJsonFile $InvalidLengthManifestPath 'inline inventory test'
+        $Damaged.inventory.sha256 = 'f' * 64
+        [IO.File]::WriteAllText($InvalidLengthManifestPath, (ConvertTo-OnzoaJsonText $Damaged))
+        $Rejected = $false
+        try {
+            [void](Publish-OnzoaWindowsBootstrapTools -Context $ToolContext -BootstrapRelease $First)
+        } catch {
+            $Rejected = $_.Exception.Message -like 'Tool Release validation failed:*'
+        }
+        Assert-BootstrapReleaseTest $Rejected 'inline inventory mismatch was not rejected'
+    } finally {
+        [IO.File]::WriteAllBytes($InvalidLengthManifestPath, $OriginalManifestBytes)
     }
 
     $InstalledDev = @($SecondTools | Where-Object {

@@ -63,10 +63,9 @@ fn repository_skill_pins_the_workspace_version_even_with_newer_releases() {
         expected_root.join("onzoa-dev.exe")
     );
     assert_eq!(selected.executable_length(), 6);
-    assert_eq!(
-        selected.executable_sha256(),
-        sha256_file(selected.executable_path()).unwrap()
-    );
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&fs::read(selected.manifest_path()).unwrap()).unwrap();
+    assert_eq!(selected.declared_inventory_sha256(), manifest["inventory"]["sha256"]);
 
     fs::remove_dir_all(onzoa_root).unwrap();
 }
@@ -130,7 +129,7 @@ fn exact_minor_and_major_selectors_choose_only_matching_versions() {
 }
 
 #[test]
-fn corrupt_highest_release_fails_instead_of_falling_back() {
+fn missing_highest_entry_fails_instead_of_falling_back() {
     let onzoa_root = temporary_onzoa_root("corrupt-highest");
     write_release(
         &onzoa_root,
@@ -146,7 +145,7 @@ fn corrupt_highest_release_fails_instead_of_falling_back() {
         "dev.exe",
         b"valid-new",
     );
-    fs::write(corrupt_root.join("dev.exe"), b"evil!-new").unwrap();
+    fs::remove_file(corrupt_root.join("dev.exe")).unwrap();
 
     let installed = InstalledTools::open(&onzoa_root).unwrap();
     let tool = ToolId::parse("onzoa/core/dev").unwrap();
@@ -158,7 +157,6 @@ fn corrupt_highest_release_fails_instead_of_falling_back() {
             "dev.exe",
         )
         .unwrap_err();
-    assert!(error.contains("SHA-256"), "{error}");
     assert!(error.contains("1.1.0"), "{error}");
 
     fs::remove_dir_all(onzoa_root).unwrap();
@@ -352,32 +350,23 @@ fn write_release(
     fs::create_dir_all(&release_root).unwrap();
     let executable_path = release_root.join(executable_name);
     fs::write(&executable_path, executable).unwrap();
-    let sha256 = sha256_file(&executable_path).unwrap();
-    fs::write(
-        release_root.join(TOOL_MANIFEST_NAME),
-        format!(
-            concat!(
-                "{{\n",
-                "  \"schema\": \"onzoa.tool/v1\",\n",
-                "  \"tool\": \"{}\",\n",
-                "  \"version\": \"{}\",\n",
-                "  \"platformTargetId\": \"{}\",\n",
-                "  \"executable\": {{\n",
-                "    \"name\": \"{}\",\n",
-                "    \"length\": {},\n",
-                "    \"sha256\": \"{}\"\n",
-                "  }}\n",
-                "}}\n"
-            ),
-            tool,
-            version,
-            PLATFORM_TARGET_ID,
-            executable_name,
-            executable.len(),
-            sha256
-        ),
-    )
-    .unwrap();
+    let sha256 = format!("{:x}", Sha256::digest(executable));
+    let length = executable.len();
+    let record = format!(
+        "onzoa.file-inventory/v1\npath={}:{executable_name}\nkind=4:file\ntarget=0:\nlength={}:{length}\nsha256=64:{sha256}\n",
+        executable_name.len(), length.to_string().len()
+    );
+    let digest = format!("{:x}", Sha256::digest(record.as_bytes()));
+    let manifest = serde_json::json!({
+        "schema": "onzoa.tool/v3", "tool": tool, "version": version,
+        "platformTargetId": PLATFORM_TARGET_ID,
+        "executables": { (executable_name): executable_name },
+        "inventory": {
+            "schema": "onzoa.file-inventory/v1", "fileCount": 1,
+            "totalLength": executable.len(), "sha256": digest
+        }
+    });
+    fs::write(release_root.join(TOOL_MANIFEST_NAME), manifest.to_string()).unwrap();
     release_root
 }
 

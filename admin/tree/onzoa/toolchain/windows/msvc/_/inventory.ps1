@@ -4,96 +4,6 @@
 . (Join-Path $PSScriptRoot 'payload.ps1')
 . (Join-Path $PSScriptRoot 'recipe.ps1')
 
-function Get-OnzoaMsvcFileRecords {
-    param(
-        [Parameter(Mandatory = $true)][string]$MsvcRoot,
-        [Parameter(Mandatory = $true)][string]$ControlledRoot
-    )
-
-    $MsvcRoot = Get-OnzoaFullPath -Path $MsvcRoot
-    $Prefix = $MsvcRoot.TrimEnd('\', '/') +
-        [IO.Path]::DirectorySeparatorChar
-    $Records = [Collections.Generic.List[object]]::new()
-    foreach ($Item in Get-OnzoaTreeFileItems `
-        -Root $MsvcRoot `
-        -ControlledRoot $ControlledRoot `
-        -Description 'MSVC installation') {
-        $FullPath = Get-OnzoaFullPath -Path $Item.FullName
-        if (($Item.Attributes -band
-            [IO.FileAttributes]::ReparsePoint) -ne 0) {
-            throw "MSVC installation cannot contain a reparse point: $FullPath"
-        }
-        if ($Item.Length -lt 0 -or $Item.Length -gt 4GB) {
-            throw "MSVC installed file is oversized: $FullPath"
-        }
-        if (-not $FullPath.StartsWith(
-            $Prefix,
-            [StringComparison]::OrdinalIgnoreCase
-        )) {
-            throw "MSVC inventory escaped its root: $FullPath"
-        }
-        $RelativePath = $FullPath.Substring($Prefix.Length)
-        [void](Resolve-OnzoaChildPath `
-            -Root $MsvcRoot `
-            -RelativePath $RelativePath `
-            -Description 'MSVC inventory file')
-        $Records.Add([pscustomobject][ordered]@{
-            path = $RelativePath
-            kind = 'file'
-            target = ''
-            length = [long]$Item.Length
-            sha256 = Get-OnzoaFileSha256 -Path $FullPath
-        })
-    }
-    return Sort-OnzoaPathRecords -Records $Records.ToArray()
-}
-
-function Get-OnzoaMsvcFileRecord {
-    param(
-        [Parameter(Mandatory = $true)][string]$MsvcRoot,
-        [Parameter(Mandatory = $true)][string]$ControlledRoot,
-        [Parameter(Mandatory = $true)][string]$RelativePath
-    )
-
-    $MsvcRoot = Assert-OnzoaPathInsideRoot `
-        -Path $MsvcRoot `
-        -Root $ControlledRoot `
-        -Activity 'validating an MSVC installation'
-    [void](Assert-OnzoaControlledRoot `
-        -Root $MsvcRoot `
-        -Description 'MSVC installation root')
-    $Path = Resolve-OnzoaChildPath `
-        -Root $MsvcRoot `
-        -RelativePath $RelativePath `
-        -Description 'MSVC critical file'
-    $Path = Assert-OnzoaPathInsideRoot `
-        -Path $Path `
-        -Root $ControlledRoot `
-        -Activity 'validating an MSVC critical file'
-    $Item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
-    if ($Item.PSIsContainer -or
-        ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or
-        $Item.Length -le 0 -or $Item.Length -gt 4GB) {
-        throw "MSVC critical file is invalid: $RelativePath"
-    }
-    $Prefix = $MsvcRoot.TrimEnd('\', '/') +
-        [IO.Path]::DirectorySeparatorChar
-    $FullPath = Get-OnzoaFullPath -Path $Item.FullName
-    if (-not $FullPath.StartsWith(
-        $Prefix,
-        [StringComparison]::OrdinalIgnoreCase
-    )) {
-        throw "MSVC critical file escaped its root: $FullPath"
-    }
-    return [pscustomobject][ordered]@{
-        path = $FullPath.Substring($Prefix.Length)
-        kind = 'file'
-        target = ''
-        length = [long]$Item.Length
-        sha256 = Get-OnzoaFileSha256 -Path $FullPath
-    }
-}
-
 function ConvertTo-OnzoaMsvcPayloadRecord {
     param([Parameter(Mandatory = $true)][object]$Payload)
 
@@ -154,8 +64,8 @@ function New-OnzoaMsvcInstallRecord {
         }
         [Array]::Sort($SortedPayloads, $PayloadComparison)
     }
-    $Files = @(Get-OnzoaMsvcFileRecords `
-        -MsvcRoot $MsvcRoot `
+    $Files = @(Get-OnzoaPayloadFileRecords `
+        -Root $MsvcRoot `
         -ControlledRoot $ControlledRoot)
     if ($Files.Count -eq 0) {
         throw 'MSVC installation inventory cannot be empty.'
@@ -163,10 +73,7 @@ function New-OnzoaMsvcInstallRecord {
     $RequiredPaths = Get-OnzoaMsvcRequiredPaths `
         -ToolVersion ([string]$Versions.ToolVersion) `
         -SdkVersion ([string]$Versions.SdkVersion)
-    $CriticalFiles = @(Select-OnzoaRequiredFileRecords `
-        -Records $Files `
-        -RequiredPaths $RequiredPaths `
-        -Description 'MSVC installation')
+    Assert-OnzoaToolchainPaths $MsvcRoot $ControlledRoot $RequiredPaths -Full
     return [pscustomobject][ordered]@{
         schema = 'onzoa.bootstrap.msvc-install/v3'
         definitionId = Get-OnzoaMsvcDefinitionId -Contract $Contract
@@ -188,7 +95,6 @@ function New-OnzoaMsvcInstallRecord {
         inventory = Get-OnzoaFileInventorySummary `
             -Records $Files `
             -Description 'MSVC installation'
-        criticalFiles = $CriticalFiles
     }
 }
 
@@ -208,7 +114,7 @@ function Test-OnzoaMsvcInstallRecord {
             -Expected @(
                 'schema', 'definitionId', 'productLine', 'license', 'manifest',
                 'toolPackageVersion', 'toolVersion', 'sdkPackageId',
-                'sdkVersion', 'payloads', 'inventory', 'criticalFiles'
+                'sdkVersion', 'payloads', 'inventory'
             ) `
             -Description 'MSVC install record'
         Assert-OnzoaObjectFields `
@@ -289,29 +195,11 @@ function Test-OnzoaMsvcInstallRecord {
         $RequiredPaths = Get-OnzoaMsvcRequiredPaths `
             -ToolVersion ([string]$Record.toolVersion) `
             -SdkVersion ([string]$Record.sdkVersion)
-        $RecordedCriticalFiles = @($Record.criticalFiles)
-        if ($RecordedCriticalFiles.Count -ne $RequiredPaths.Count) {
-            throw 'MSVC critical file record count is invalid.'
-        }
-        $SelectedCriticalFiles = @(Select-OnzoaRequiredFileRecords `
-            -Records $RecordedCriticalFiles `
-            -RequiredPaths $RequiredPaths `
-            -Description 'MSVC critical files')
-        for ($Index = 0; $Index -lt $RequiredPaths.Count; $Index++) {
-            $Actual = Get-OnzoaMsvcFileRecord `
-                -MsvcRoot $MsvcRoot `
-                -ControlledRoot $ControlledRoot `
-                -RelativePath $RequiredPaths[$Index]
-            if (-not (Test-OnzoaFileInventoryRecordEqual `
-                -Left $SelectedCriticalFiles[$Index] `
-                -Right $Actual)) {
-                throw "MSVC critical file differs: $($RequiredPaths[$Index])"
-            }
-        }
+        Assert-OnzoaToolchainPaths $MsvcRoot $ControlledRoot $RequiredPaths -Full:$Full
         if ($Full) {
             $ActualSummary = Get-OnzoaFileInventorySummary `
-                -Records @(Get-OnzoaMsvcFileRecords `
-                    -MsvcRoot $MsvcRoot `
+                -Records @(Get-OnzoaPayloadFileRecords `
+                    -Root $MsvcRoot `
                     -ControlledRoot $ControlledRoot) `
                 -Description 'MSVC installation'
             if ([long]$ActualSummary.fileCount -ne

@@ -36,14 +36,51 @@ function Get-OnzoaTreeFileItems {
         ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
         throw "$Description root must be a regular directory: $Root"
     }
-    $ManifestPath = Join-Path $Root 'onzoa.payload.json'
-    foreach ($File in Get-OnzoaTreeFileItemsInternal -Root $Root) {
-        if ($File.FullName -ceq $ManifestPath) {
-            [void](Assert-OnzoaRegularFile -Path $File.FullName -Description 'payload manifest')
-            continue
+    Get-OnzoaTreeFileItemsInternal -Root $Root
+}
+
+function Get-OnzoaPayloadFileRecords {
+    param(
+        [Parameter(Mandatory = $true)][string]$Root,
+        [Parameter(Mandatory = $true)][string]$ControlledRoot
+    )
+
+    $Root = Get-OnzoaFullPath -Path $Root
+    $Prefix = $Root.TrimEnd('\', '/') +
+        [IO.Path]::DirectorySeparatorChar
+    $Records = [Collections.Generic.List[object]]::new()
+    foreach ($Item in Get-OnzoaTreeFileItems `
+        -Root $Root `
+        -ControlledRoot $ControlledRoot `
+        -Description 'Payload installation') {
+        $FullPath = Get-OnzoaFullPath -Path $Item.FullName
+        if (($Item.Attributes -band
+            [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "Payload installation cannot contain a reparse point: $FullPath"
         }
-        $File
+        if ($Item.Length -lt 0 -or $Item.Length -gt 4GB) {
+            throw "Payload installed file is oversized: $FullPath"
+        }
+        if (-not $FullPath.StartsWith(
+            $Prefix,
+            [StringComparison]::OrdinalIgnoreCase
+        )) {
+            throw "Payload inventory escaped its root: $FullPath"
+        }
+        $RelativePath = $FullPath.Substring($Prefix.Length)
+        [void](Resolve-OnzoaChildPath `
+            -Root $Root `
+            -RelativePath $RelativePath `
+            -Description 'Payload inventory file')
+        $Records.Add([pscustomobject][ordered]@{
+            path = $RelativePath
+            kind = 'file'
+            target = ''
+            length = [long]$Item.Length
+            sha256 = Get-OnzoaFileSha256 -Path $FullPath
+        })
     }
+    return Sort-OnzoaPathRecords -Records $Records.ToArray()
 }
 
 function Sort-OnzoaPathRecords {
@@ -193,50 +230,22 @@ function Assert-OnzoaFileInventorySummary {
         throw "$Description is invalid."
     }
 }
-function Select-OnzoaRequiredFileRecords {
+
+function Assert-OnzoaToolchainPaths {
     param(
-        [Parameter(Mandatory = $true)][object[]]$Records,
+        [Parameter(Mandatory = $true)][string]$Root,
+        [Parameter(Mandatory = $true)][string]$ControlledRoot,
         [Parameter(Mandatory = $true)][string[]]$RequiredPaths,
-        [Parameter(Mandatory = $true)][string]$Description
+        [switch]$Full
     )
 
-    $ByPath = [Collections.Generic.Dictionary[string, object]]::new(
-        [StringComparer]::OrdinalIgnoreCase
-    )
-    foreach ($Record in $Records) {
-        Assert-OnzoaFileInventoryRecord `
-            -Record $Record `
-            -Description "$Description file record"
-        if ($ByPath.ContainsKey([string]$Record.path)) {
-            throw "$Description contains a duplicate path: $($Record.path)"
+    $Root = Assert-OnzoaPathInsideRoot $Root $ControlledRoot 'checking the toolchain root'
+    foreach ($Relative in $RequiredPaths) {
+        if (-not $Full -and -not $Relative.EndsWith('.exe', [StringComparison]::Ordinal)) {
+            continue
         }
-        $ByPath.Add([string]$Record.path, $Record)
+        $Path = Resolve-OnzoaChildPath $Root $Relative 'toolchain file'
+        $Path = Assert-OnzoaPathInsideRoot $Path $Root 'checking a toolchain file'
+        [void](Assert-OnzoaRegularFile -Path $Path -Description 'Toolchain file' -MaximumBytes 4GB)
     }
-    $Selected = [Collections.Generic.List[object]]::new()
-    foreach ($RequiredPath in $RequiredPaths) {
-        $Record = $null
-        if (-not $ByPath.TryGetValue($RequiredPath, [ref]$Record)) {
-            throw "$Description required file is missing: $RequiredPath"
-        }
-        $Selected.Add($Record)
-    }
-    return [object[]]$Selected.ToArray()
-}
-
-function Test-OnzoaFileInventoryRecordEqual {
-    param(
-        [Parameter(Mandatory = $true)][object]$Left,
-        [Parameter(Mandatory = $true)][object]$Right
-    )
-
-    return (
-        ([string]$Left.path).Equals(
-            [string]$Right.path,
-            [StringComparison]::OrdinalIgnoreCase
-        ) -and
-        [string]$Left.kind -ceq [string]$Right.kind -and
-        [string]$Left.target -ceq [string]$Right.target -and
-        [long]$Left.length -eq [long]$Right.length -and
-        [string]$Left.sha256 -ceq [string]$Right.sha256
-    )
 }

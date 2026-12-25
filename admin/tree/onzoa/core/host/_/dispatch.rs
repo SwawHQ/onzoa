@@ -17,7 +17,7 @@ pub(crate) struct PreparedToolCall {
     platform_target_id: String,
     executable_name: String,
     executable_length: u64,
-    executable_sha256: String,
+    declared_inventory_sha256: String,
 }
 
 impl PreparedToolCall {
@@ -38,7 +38,7 @@ impl PreparedToolCall {
             platform_target_id: PLATFORM_TARGET_ID.to_owned(),
             executable_name: "probe.exe".to_owned(),
             executable_length: 0,
-            executable_sha256: "0".repeat(64),
+            declared_inventory_sha256: "0".repeat(64),
         }
     }
 
@@ -103,8 +103,8 @@ impl PreparedToolCall {
         self.executable_length
     }
 
-    pub(crate) fn executable_sha256(&self) -> &str {
-        &self.executable_sha256
+    pub(crate) fn declared_inventory_sha256(&self) -> &str {
+        &self.declared_inventory_sha256
     }
 }
 
@@ -143,6 +143,6 @@ pub(crate) fn prepare_call(
         platform_target_id: release.platform_target_id().to_owned(),
         executable_name,
         executable_length: release.executable_length(),
-        executable_sha256: release.executable_sha256().to_owned(),
+        declared_inventory_sha256: release.declared_inventory_sha256().to_owned(),
     })
 }

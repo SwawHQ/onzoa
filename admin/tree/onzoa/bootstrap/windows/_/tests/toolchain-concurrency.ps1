@@ -59,9 +59,10 @@ try {
     foreach ($Release in @($Installed.Rust, $Installed.Msvc)) {
         $MatchingRoots = @(Get-ChildItem -LiteralPath $Context.PayloadRoot -Directory -Force |
             Where-Object {
-                $Path = Join-Path $_.FullName 'onzoa.payload.json'
-                [IO.File]::Exists($Path) -and
-                    (Read-OnzoaJsonFile $Path 'payload').payloadId -ceq $Release.Manifest.payload.payloadId
+                $_.Name -cmatch '^[a-f0-9]{7,12}$' -and
+                    $Release.Manifest.payload.payloadId.StartsWith($_.Name, [StringComparison]::Ordinal) -and
+                    (Get-OnzoaPayloadLocatorIdentity $_.FullName $Context $Contract.PlatformTargetId) -ceq
+                        $Release.Manifest.payload.payloadId
             })
         Assert-ToolchainConcurrencyTest ($MatchingRoots.Count -eq 1) 'duplicate payload'
     }

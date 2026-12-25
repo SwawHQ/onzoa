@@ -64,11 +64,13 @@ function Test-FirstCorePublication {
             -Arguments @("onzoa/core/$Product/_make") -WorkingDirectory $DeepRoot -TimeoutSeconds 1800
         Assert-DeepPathTest ($Result.ExitCode -eq 0) "first $Product publication failed: $($Result.Error)"
         $Manifest = [IO.File]::ReadAllText((Join-Path $Root 'onzoa.tool.json')) | ConvertFrom-Json
-        Assert-DeepPathTest ($Manifest.schema -ceq 'onzoa.tool/v1' -and
+        Assert-DeepPathTest ($Manifest.schema -ceq 'onzoa.tool/v3' -and
             $Manifest.tool -ceq "onzoa/core/$Product" -and $Manifest.version -ceq $Version -and
             $Manifest.platformTargetId -ceq $Release.PlatformTargetId -and
-            $Manifest.executable.name -ceq $Expected.Name -and
-            $Manifest.executable.sha256 -ceq $Expected.Sha256 -and
+            $Manifest.inventory.fileCount -eq 1 -and
+            $Manifest.executables.($Expected.Name) -ceq $Expected.Name -and
+            $null -eq $Manifest.PSObject.Properties['criticalFiles'] -and
+            $Manifest.inventory.totalLength -eq $Expected.Length -and
             (Get-OnzoaFileSha256 -Path (Join-Path $Root $Expected.Name)) -ceq $Expected.Sha256) `
             "invalid first $Product publication"
     } finally {

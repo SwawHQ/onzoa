@@ -233,6 +233,8 @@ try {
             $ConcurrentCalls.Count) {
         throw 'Concurrent Skill invocations did not create one Run per call.'
     }
+    $HelloRelease = $PublishedTools | Where-Object { $_.ToolId -ceq $HelloworldContract.ToolId }
+    $HelloManifest = Read-OnzoaJsonFile $HelloRelease.ManifestPath 'Helloworld manifest'
     foreach ($Run in $ConcurrentRuns) {
         $RunRecordPath = Join-Path $Run.FullName 'run.json'
         $RunNodePath = Join-Path $Run.FullName 'core\helloworld'
@@ -240,7 +242,10 @@ try {
             -LiteralPath $RunRecordPath `
             -Raw | ConvertFrom-Json
         if ([string]$Run.Name -cnotmatch '^[a-f0-9]{32}$' -or
-            [string]$RunRecord.schema -cne 'onzoa.run/v1' -or
+            [string]$RunRecord.schema -cne 'onzoa.run/v2' -or
+            $RunRecord.toolRelease.declaredInventorySha256 -cne $HelloManifest.inventory.sha256 -or
+            $RunRecord.toolRelease.executableLength -ne $HelloRelease.Length -or
+            $null -ne $RunRecord.toolRelease.PSObject.Properties['executableSha256'] -or
             [string]$RunRecord.runId -cne [string]$Run.Name -or
             [string]$RunRecord.target.skillTreeId -cne 'core' -or
             [string]$RunRecord.target.skillPath -cne 'helloworld' -or

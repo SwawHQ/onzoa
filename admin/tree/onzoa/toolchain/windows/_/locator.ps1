@@ -8,7 +8,8 @@ $script:OnzoaToolchainLocatorMaximumLength = 12
 function Get-OnzoaPayloadLocatorIdentity {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
-        [Parameter(Mandatory = $true)][object]$Context
+        [Parameter(Mandatory = $true)][object]$Context,
+        [Parameter(Mandatory = $true)][string]$PlatformTargetId
     )
 
     $Path = Assert-OnzoaPathInsideRoot `
@@ -23,32 +24,21 @@ function Get-OnzoaPayloadLocatorIdentity {
         ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
         throw "Bootstrap toolchain locator is not a regular directory: $Path"
     }
-    $MetadataPath = Join-Path $Path 'onzoa.payload.json'
-    try {
-        $Metadata = Read-OnzoaJsonFile `
-            -Path $MetadataPath `
-            -Description 'Bootstrap toolchain locator metadata' `
-            -MaximumBytes 16KB
-    } catch {
-        throw (
-            "Bootstrap toolchain locator metadata is missing or corrupt at " +
-            "'$Path'. " +
-            $_.Exception.Message
-        )
+    # Only a complete inventory can identify an occupied slot.
+    $Files = @(Get-OnzoaPayloadFileRecords -Root $Path -ControlledRoot $Context.PayloadRoot)
+    $Inventory = Get-OnzoaFileInventorySummary -Records $Files -Description 'tool payload'
+    $Id = Get-OnzoaPayloadId $PlatformTargetId $Inventory.sha256
+    if (-not $Id.StartsWith($Item.Name, [StringComparison]::Ordinal)) {
+        throw "Payload full inventory does not match locator: $Path"
     }
-    $IdProperty = $Metadata.PSObject.Properties['payloadId']
-    if ($null -eq $IdProperty -or
-        [string]$IdProperty.Value -cnotmatch '\A[a-f0-9]{64}\z' -or
-        -not ([string]$IdProperty.Value).StartsWith([IO.Path]::GetFileName($Path), [StringComparison]::Ordinal)) {
-        throw "Bootstrap toolchain locator has no valid complete identity: $Path"
-    }
-    return [string]$IdProperty.Value
+    return $Id
 }
 
 function Get-OnzoaPayloadSelection {
     param(
         [Parameter(Mandatory = $true)][object]$Context,
-        [Parameter(Mandatory = $true)][string]$PayloadId
+        [Parameter(Mandatory = $true)][string]$PayloadId,
+        [Parameter(Mandatory = $true)][string]$PlatformTargetId
     )
 
     if ($PayloadId -cnotmatch '\A[a-f0-9]{64}\z') {
@@ -78,7 +68,8 @@ function Get-OnzoaPayloadSelection {
             -Activity 'selecting a Bootstrap toolchain locator'
         $ExistingId = Get-OnzoaPayloadLocatorIdentity `
             -Path $Path `
-            -Context $Context
+            -Context $Context `
+            -PlatformTargetId $PlatformTargetId
         if ($null -eq $ExistingId) {
             if ($null -eq $FirstAvailable) {
                 $FirstAvailable = [pscustomobject][ordered]@{

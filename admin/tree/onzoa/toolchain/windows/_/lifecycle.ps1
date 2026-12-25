@@ -41,16 +41,6 @@ function Publish-OnzoaToolchainComponent {
     $Target = Get-OnzoaToolchainReleasePath $Context $Contract $Name
     $Platform = $Contract.PlatformTargetId
     $Id = Get-OnzoaPayloadId $Platform $Record.inventory.sha256
-    $Physical = [ordered]@{
-        schema = 'onzoa.tool-payload/v1'
-        payloadId = $Id
-        platformTargetId = $Platform
-        inventory = $Record.inventory
-    }
-    $Path = Join-Path $Stage 'onzoa.payload.json'
-    if (Test-OnzoaPathExists $Path) { throw "Reserved payload member: $Path" }
-    Write-OnzoaTextAtomic -Path $Path -Content (ConvertTo-OnzoaJsonText $Physical) `
-        -ControlledRoot $Context.StageRoot
     Assert-OnzoaToolchainRecord $Name $Record $Contract $Stage $Context.StageRoot -Full
     [void](Assert-OnzoaNativeTreePathBudget -Root $Stage -Description 'Staged payload')
     [void](Assert-OnzoaPathInsideRoot $Context.PayloadRoot $Context.OnzoaRoot 'opening payload pool')
@@ -58,18 +48,15 @@ function Publish-OnzoaToolchainComponent {
     $Lock = Enter-OnzoaFileLock -Path (Join-Path $Context.PayloadRoot '.payload.lock') `
         -ControlledRoot $Context.ToolsRoot -TimeoutSeconds 1800
     try {
-        $Slot = Get-OnzoaPayloadSelection $Context $Id
+        $Slot = Get-OnzoaPayloadSelection $Context $Id $Platform
+        $ComponentName = $Name
         if (Test-OnzoaPathExists $Slot.Path) {
-            $Existing = Read-OnzoaPayloadManifest $Slot.Path $Platform $Id
-            if ($Existing.inventory.fileCount -ne $Record.inventory.fileCount -or
-                $Existing.inventory.totalLength -ne $Record.inventory.totalLength) {
-                throw "Inconsistent payload summary: $($Slot.Path)"
-            }
-            Assert-OnzoaToolchainRecord $Name $Record $Contract $Slot.Path $Context.PayloadRoot -Full
+            # Selection already hashed the entire tree. Check the component bindings too.
+            Assert-OnzoaToolchainRecord $Name $Record $Contract $Slot.Path $Context.PayloadRoot
         } else {
             $ValidatePayload = {
                 param($Candidate)
-                [void](Read-OnzoaPayloadManifest $Candidate $Platform $Id)
+                Assert-OnzoaToolchainRecord $ComponentName $Record $Contract $Candidate $Context.OnzoaRoot
                 return $true
             }
             Publish-OnzoaInstallDirectory -StagedPath $Stage -TargetPath $Slot.Path `
@@ -90,7 +77,6 @@ function Publish-OnzoaToolchainComponent {
         try {
             Write-OnzoaTextAtomic -Path (Join-Path $Temp 'onzoa.tool.json') `
                 -Content (ConvertTo-OnzoaJsonText $Logical) -ControlledRoot $Context.ToolsRoot
-            $ComponentName = $Name
             $ValidateRelease = {
                 param($Candidate)
                 [void](Read-OnzoaToolchainRelease $Context $Contract $ComponentName $Candidate)

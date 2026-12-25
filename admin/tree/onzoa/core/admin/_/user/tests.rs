@@ -3,7 +3,6 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use sha2::{Digest, Sha256};
 use onzoa_protocol::{SkillTree, UserLifecycle, UserRecord};
 
 use super::UserId;
@@ -338,12 +337,16 @@ fn write_host_release(onzoa_root: &Path, version: &str) {
     fs::create_dir_all(&release).unwrap();
     let executable = b"host";
     fs::write(release.join("onzoa-host.exe"), executable).unwrap();
-    let sha256 = format!("{:x}", Sha256::digest(executable));
     fs::write(
         release.join("onzoa.tool.json"),
         format!(
-            "{{\"schema\":\"onzoa.tool/v1\",\"tool\":\"onzoa/core/host\",\"version\":\"{version}\",\"platformTargetId\":\"{PLATFORM_TARGET_ID}\",\"executable\":{{\"name\":\"onzoa-host.exe\",\"length\":{},\"sha256\":\"{sha256}\"}}}}\n",
-            executable.len()
+            r#"{{
+                "schema":"onzoa.tool/v3","tool":"onzoa/core/host","version":"{version}",
+                "platformTargetId":"{PLATFORM_TARGET_ID}",
+                "executables":{{"onzoa-host.exe":"onzoa-host.exe"}},
+                "inventory":{{"schema":"onzoa.file-inventory/v1","fileCount":1,"totalLength":4,
+                    "sha256":"cab997ffb603ba87a33a1b6a0910de8a8f996f6aa4392d84b1dc995778414699"}}
+            }}"#
         ),
     )
     .unwrap();

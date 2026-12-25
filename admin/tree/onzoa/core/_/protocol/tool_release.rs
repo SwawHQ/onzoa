@@ -1,6 +1,4 @@
-use std::ffi::OsStr;
-use std::fs::{self, File};
-use std::io::Read;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
@@ -15,8 +13,8 @@ use files::*;
 
 pub const TOOL_MANIFEST_NAME: &str = "onzoa.tool.json";
 
-const TOOL_SCHEMA: &str = "onzoa.tool/v1";
-const MAXIMUM_MANIFEST_BYTES: u64 = 16 * 1024;
+const TOOL_SCHEMA: &str = "onzoa.tool/v3";
+const MAXIMUM_MANIFEST_BYTES: u64 = 1024 * 1024;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct InstalledTools {
@@ -67,7 +65,7 @@ impl InstalledTools {
         assert_regular_directory(&platform_root, "tool platform directory")?;
 
         let (version, release_root) = select_version(&platform_root, version_selector)?;
-        validate_release(
+        payload::resolve(
             &self.root,
             tool,
             version,
@@ -89,7 +87,7 @@ pub struct ResolvedToolRelease {
     manifest_path: PathBuf,
     executable_path: PathBuf,
     executable_length: u64,
-    executable_sha256: String,
+    declared_inventory_sha256: String,
 }
 
 impl ResolvedToolRelease {
@@ -109,7 +107,7 @@ impl ResolvedToolRelease {
         &self.root
     }
 
-    /// Physical file tree. For v1 this equals the logical version directory.
+    /// Physical file tree. For inline releases this equals the logical version directory.
     pub fn payload_root(&self) -> &Path {
         &self.payload_root
     }
@@ -130,27 +128,9 @@ impl ResolvedToolRelease {
         self.executable_length
     }
 
-    pub fn executable_sha256(&self) -> &str {
-        &self.executable_sha256
+    pub fn declared_inventory_sha256(&self) -> &str {
+        &self.declared_inventory_sha256
     }
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct ToolManifest {
-    schema: String,
-    tool: String,
-    version: String,
-    platform_target_id: String,
-    executable: ExecutableRecord,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ExecutableRecord {
-    name: String,
-    length: u64,
-    sha256: String,
 }
 
 fn select_version(
@@ -203,144 +183,6 @@ fn select_version(
                 platform_root.display()
             )
         })
-}
-
-fn validate_release(
-    tools_root: &Path,
-    expected_tool: &ToolId,
-    expected_version: Version,
-    expected_platform_target_id: &str,
-    expected_executable_name: &str,
-    release_root: PathBuf,
-) -> Result<ResolvedToolRelease, String> {
-    assert_regular_directory(&release_root, "Tool Release root")?;
-    let manifest_path = release_root.join(TOOL_MANIFEST_NAME);
-    let encoded = read_manifest(&manifest_path, payload::MAXIMUM_RELEASE_BYTES)?;
-    #[derive(Deserialize)]
-    struct Header {
-        schema: String,
-    }
-    let header: Header = serde_json::from_slice(&encoded).map_err(|e| e.to_string())?;
-    if header.schema == "onzoa.tool/v2" {
-        return payload::resolve(
-            tools_root,
-            expected_tool,
-            expected_version,
-            expected_platform_target_id,
-            expected_executable_name,
-            release_root,
-            &encoded,
-        );
-    }
-    if encoded.len() as u64 > MAXIMUM_MANIFEST_BYTES {
-        return Err("v1 Tool Release manifest is oversized".into());
-    }
-    let manifest: ToolManifest = serde_json::from_slice(&encoded).map_err(|e| e.to_string())?;
-
-    if manifest.schema != TOOL_SCHEMA {
-        return Err(format!(
-            "unsupported Tool Release schema '{}' in '{}'; expected '{TOOL_SCHEMA}'",
-            manifest.schema,
-            manifest_path.display()
-        ));
-    }
-    let manifest_tool = ToolId::parse(manifest.tool)?;
-    if &manifest_tool != expected_tool {
-        return Err(format!(
-            "Tool Release manifest tool '{}' does not match selected tool '{}' in '{}'",
-            manifest_tool,
-            expected_tool,
-            manifest_path.display()
-        ));
-    }
-    let manifest_version = Version::parse(&manifest.version)?;
-    if manifest_version != expected_version {
-        return Err(format!(
-            "Tool Release manifest version '{}' does not match selected version '{}' in '{}'",
-            manifest_version,
-            expected_version,
-            manifest_path.display()
-        ));
-    }
-    assert_safe_segment(&manifest.platform_target_id, "manifest PlatformTargetId")?;
-    if manifest.platform_target_id != expected_platform_target_id {
-        return Err(format!(
-            "Tool Release manifest PlatformTargetId '{}' does not match selected target '{}' in '{}'",
-            manifest.platform_target_id,
-            expected_platform_target_id,
-            manifest_path.display()
-        ));
-    }
-    assert_safe_segment(&manifest.executable.name, "manifest executable name")?;
-    if manifest.executable.name != expected_executable_name {
-        return Err(format!(
-            "Tool Release manifest executable '{}' does not match selected executable '{}' in '{}'",
-            manifest.executable.name,
-            expected_executable_name,
-            manifest_path.display()
-        ));
-    }
-    validate_release_members(&release_root, &manifest.executable.name)?;
-    if !is_lowercase_sha256(&manifest.executable.sha256) {
-        return Err(format!(
-            "Tool Release manifest contains an invalid executable SHA-256: {}",
-            manifest_path.display()
-        ));
-    }
-
-    let executable_path = release_root.join(&manifest.executable.name);
-    let executable_metadata = assert_regular_file(&executable_path, "Tool Release executable")?;
-    if executable_metadata.len() != manifest.executable.length {
-        return Err(format!(
-            "Tool Release executable length does not match its manifest: {}",
-            executable_path.display()
-        ));
-    }
-    let executable_sha256 = sha256_file(&executable_path)?;
-    if executable_sha256 != manifest.executable.sha256 {
-        return Err(format!(
-            "Tool Release executable SHA-256 does not match its manifest: {}",
-            executable_path.display()
-        ));
-    }
-
-    Ok(ResolvedToolRelease {
-        tool: manifest_tool,
-        version: manifest_version,
-        platform_target_id: manifest.platform_target_id,
-        payload_root: release_root.clone(),
-        metadata: None,
-        root: release_root,
-        manifest_path,
-        executable_path,
-        executable_length: executable_metadata.len(),
-        executable_sha256,
-    })
-}
-
-fn validate_release_members(release_root: &Path, executable_name: &str) -> Result<(), String> {
-    let mut member_count = 0_usize;
-    let mut has_manifest = false;
-    let mut has_executable = false;
-    for entry in fs::read_dir(release_root).map_err(|error| {
-        format!(
-            "cannot enumerate Tool Release '{}': {error}",
-            release_root.display()
-        )
-    })? {
-        let entry = entry.map_err(|error| format!("cannot enumerate Tool Release: {error}"))?;
-        member_count += 1;
-        let name = entry.file_name();
-        has_manifest |= name == OsStr::new(TOOL_MANIFEST_NAME);
-        has_executable |= name == OsStr::new(executable_name);
-    }
-    if member_count != 2 || !has_manifest || !has_executable {
-        return Err(format!(
-            "Tool Release membership is invalid: {}",
-            release_root.display()
-        ));
-    }
-    Ok(())
 }
 
 fn read_manifest(path: &Path, limit: u64) -> Result<Vec<u8>, String> {

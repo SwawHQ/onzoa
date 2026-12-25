@@ -1,29 +1,5 @@
 use super::*;
 
-pub(super) fn sha256_file(path: &Path) -> Result<String, String> {
-    let mut file = File::open(path).map_err(|error| {
-        format!(
-            "cannot open Tool Release executable '{}': {error}",
-            path.display()
-        )
-    })?;
-    let mut digest = Sha256::new();
-    let mut buffer = [0_u8; 64 * 1024];
-    loop {
-        let count = file.read(&mut buffer).map_err(|error| {
-            format!(
-                "cannot hash Tool Release executable '{}': {error}",
-                path.display()
-            )
-        })?;
-        if count == 0 {
-            break;
-        }
-        digest.update(&buffer[..count]);
-    }
-    Ok(format!("{:x}", digest.finalize()))
-}
-
 pub(super) fn assert_regular_directory(path: &Path, description: &str) -> Result<(), String> {
     let metadata = fs::symlink_metadata(path)
         .map_err(|error| format!("cannot inspect {description} '{}': {error}", path.display()))?;

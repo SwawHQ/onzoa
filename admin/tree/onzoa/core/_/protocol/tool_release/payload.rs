@@ -1,9 +1,6 @@
 use super::*;
 use serde::de::{MapAccess, Visitor};
-use std::collections::{BTreeMap, HashSet};
-
-pub(super) const MAXIMUM_RELEASE_BYTES: u64 = 1024 * 1024;
-const PAYLOAD_MANIFEST: &str = "onzoa.payload.json";
+use std::collections::BTreeMap;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -12,12 +9,18 @@ struct Release {
     tool: String,
     version: String,
     platform_target_id: String,
-    payload: Reference,
+    inventory: Inventory,
+    #[serde(default, deserialize_with = "reference")]
+    payload: Option<Reference>,
     #[serde(deserialize_with = "entries")]
     executables: BTreeMap<String, String>,
-    critical_files: Vec<CriticalFile>,
     #[serde(default, deserialize_with = "metadata")]
     metadata: Option<serde_json::Map<String, serde_json::Value>>,
+}
+
+// An omitted reference selects inline storage. Explicit null is malformed.
+fn reference<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<Reference>, D::Error> {
+    Reference::deserialize(input).map(Some)
 }
 
 fn metadata<'de, D: serde::Deserializer<'de>>(
@@ -58,25 +61,6 @@ struct Reference {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct CriticalFile {
-    path: String,
-    length: u64,
-    sha256: String,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Payload {
-    schema: String,
-    payload_id: String,
-    platform_target_id: String,
-    inventory: Inventory,
-    #[serde(default)]
-    hint: String,
-}
-
-#[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Inventory {
     schema: String,
@@ -92,10 +76,10 @@ pub(super) fn payload_id(platform: &str, inventory: &str) -> String {
     format!("{:x}", Sha256::digest(input.as_bytes()))
 }
 
-fn locate(tools: &Path, reference: &Reference, platform: &str) -> Result<PathBuf, String> {
-    if !is_lowercase_sha256(&reference.payload_id)
-        || !(7..=12).contains(&reference.locator.len())
+fn locate(tools: &Path, reference: &Reference, release: &Release) -> Result<PathBuf, String> {
+    if !(7..=12).contains(&reference.locator.len())
         || !reference.payload_id.starts_with(&reference.locator)
+        || reference.payload_id != payload_id(&release.platform_target_id, &release.inventory.sha256)
     {
         return Err("invalid payload reference".into());
     }
@@ -103,27 +87,22 @@ fn locate(tools: &Path, reference: &Reference, platform: &str) -> Result<PathBuf
     assert_regular_directory(&pool, "payload pool")?;
     let root = find_exact_child(&pool, &reference.locator, "payload directory")?;
     assert_regular_directory(&root, "payload directory")?;
-    let path = find_exact_child(&root, PAYLOAD_MANIFEST, "payload manifest")?;
-    let manifest: Payload = serde_json::from_slice(&read_manifest(&path, MAXIMUM_MANIFEST_BYTES)?)
-        .map_err(|e| format!("invalid payload manifest: {e}"))?;
-    let inventory = &manifest.inventory;
-    if manifest.schema != "onzoa.tool-payload/v1"
-        || manifest.platform_target_id != platform
-        || manifest.payload_id != reference.payload_id
-        || manifest.payload_id != payload_id(platform, &inventory.sha256)
-        || inventory.schema != "onzoa.file-inventory/v1"
-        || !(1..=200_000).contains(&inventory.file_count)
-        || inventory.total_length == 0
-        || !is_lowercase_sha256(&inventory.sha256)
-        || manifest.hint.encode_utf16().count() > 256
-    {
-        return Err(format!("invalid Tool Release payload: {}", root.display()));
-    }
     Ok(root)
 }
 
+fn validate_inventory(inventory: &Inventory) -> Result<(), String> {
+    if inventory.schema != "onzoa.file-inventory/v1"
+        || !(1..=200_000).contains(&inventory.file_count)
+        || inventory.total_length == 0
+        || !is_lowercase_sha256(&inventory.sha256)
+    {
+        return Err("invalid Tool Release inventory".into());
+    }
+    Ok(())
+}
+
 fn valid_path(path: &str) -> bool {
-    !path.eq_ignore_ascii_case(PAYLOAD_MANIFEST)
+    !path.eq_ignore_ascii_case(TOOL_MANIFEST_NAME)
         && path.split('/').all(|segment| {
             let stem = segment.split('.').next().unwrap().trim_end().to_ascii_lowercase();
             !segment.is_empty()
@@ -139,27 +118,15 @@ fn valid_path(path: &str) -> bool {
         })
 }
 
-fn executable(root: &Path, release: &Release, name: &str) -> Result<(PathBuf, String, u64), String> {
-    let mut files = BTreeMap::new();
-    let mut seen = HashSet::new();
-    for file in &release.critical_files {
-        if !valid_path(&file.path)
-            || !is_lowercase_sha256(&file.sha256)
-            || !seen.insert(file.path.to_lowercase())
-        {
-            return Err(format!("invalid or duplicate critical file '{}'", file.path));
-        }
-        files.insert(file.path.as_str(), file);
-    }
+fn executable(root: &Path, release: &Release, name: &str) -> Result<(PathBuf, u64), String> {
     for (key, relative) in &release.executables {
         assert_safe_segment(key, "executable name")?;
-        if !files.contains_key(relative.as_str()) {
-            return Err(format!("undeclared critical file for '{key}'"));
+        if !valid_path(relative) {
+            return Err(format!("invalid executable path for '{key}'"));
         }
     }
     let relative = release.executables.get(name)
-        .ok_or_else(|| format!("missing executable '{name}'"))?;
-    let file = files[relative.as_str()];
+        .ok_or_else(|| format!("Tool Release does not match selected executable '{name}'"))?;
     let mut current = root.to_owned();
     let mut parts = relative.split('/').peekable();
     while let Some(part) = parts.next() {
@@ -169,10 +136,10 @@ fn executable(root: &Path, release: &Release, name: &str) -> Result<(PathBuf, St
         }
     }
     let metadata = assert_regular_file(&current, "payload executable")?;
-    if metadata.len() != file.length || sha256_file(&current)? != file.sha256 {
-        return Err(format!("payload executable integrity failure: {}", current.display()));
+    if metadata.len() == 0 {
+        return Err(format!("empty Tool Release executable: {}", current.display()));
     }
-    Ok((current, file.sha256.clone(), file.length))
+    Ok((current, metadata.len()))
 }
 
 pub(super) fn resolve(
@@ -182,27 +149,42 @@ pub(super) fn resolve(
     platform: &str,
     name: &str,
     root: PathBuf,
-    encoded: &[u8],
 ) -> Result<ResolvedToolRelease, String> {
-    if tool.as_str() == "onzoa/core/host" {
-        return Err("Host requires an inline v1 Tool Release".into());
-    }
+    assert_regular_directory(&root, "Tool Release root")?;
     let manifest_path = find_exact_child(&root, TOOL_MANIFEST_NAME, "Tool Release manifest")?;
-    if fs::read_dir(&root).map_err(|e| e.to_string())?.count() != 1 {
-        return Err("invalid v2 Tool Release membership".into());
+    let encoded = read_manifest(&manifest_path, MAXIMUM_MANIFEST_BYTES)?;
+    let release: Release = serde_json::from_slice(&encoded)
+        .map_err(|e| format!("invalid Tool Release '{}': {e}", manifest_path.display()))?;
+    if release.schema != TOOL_SCHEMA {
+        return Err(format!("unsupported Tool Release schema '{}'", release.schema));
     }
-    let release: Release = serde_json::from_slice(encoded)
-        .map_err(|e| format!("invalid v2 Tool Release: {e}"))?;
-    if release.schema != "onzoa.tool/v2"
-        || release.tool != tool.as_str()
-        || release.version != version.to_string()
+    if release.tool != tool.as_str() || release.version != version.to_string()
         || release.platform_target_id != platform
     {
-        return Err("v2 Tool Release identity mismatch".into());
+        return Err(format!("Tool Release does not match selected tool '{tool}' {version} for {platform}"));
     }
-    let payload_root = locate(tools, &release.payload, platform)?;
-    let (executable_path, executable_sha256, executable_length) =
-        executable(&payload_root, &release, name)?;
+    validate_inventory(&release.inventory)?;
+    if tool.as_str() == "onzoa/core/host"
+        && (release.payload.is_some() || release.inventory.file_count != 1
+            || release.executables.len() != 1 || name != "onzoa-host.exe"
+            || release.executables.get(name).map(String::as_str) != Some(name))
+    {
+        return Err("Host requires an inline onzoa-host.exe".into());
+    }
+    let payload_root = if let Some(reference) = &release.payload {
+        if fs::read_dir(&root).map_err(|e| e.to_string())?.count() != 1 {
+            return Err(format!("detached Tool Release membership is invalid: {}", root.display()));
+        }
+        locate(tools, reference, &release)?
+    } else {
+        if release.inventory.file_count == 1
+            && fs::read_dir(&root).map_err(|e| e.to_string())?.count() != 2
+        {
+            return Err(format!("inline Tool Release membership is invalid: {}", root.display()));
+        }
+        root.clone()
+    };
+    let (executable_path, executable_length) = executable(&payload_root, &release, name)?;
     Ok(ResolvedToolRelease {
         tool: tool.clone(),
         version,
@@ -213,6 +195,6 @@ pub(super) fn resolve(
         manifest_path,
         executable_path,
         executable_length,
-        executable_sha256,
+        declared_inventory_sha256: release.inventory.sha256,
     })
 }

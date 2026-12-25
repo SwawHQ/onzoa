@@ -62,54 +62,6 @@ function Get-OnzoaRustFileRecords {
     return Sort-OnzoaPathRecords -Records $Records.ToArray()
 }
 
-function Get-OnzoaRustFileRecord {
-    param(
-        [Parameter(Mandatory = $true)][string]$RustRoot,
-        [Parameter(Mandatory = $true)][string]$ControlledRoot,
-        [Parameter(Mandatory = $true)][string]$RelativePath
-    )
-
-    $RustRoot = Assert-OnzoaPathInsideRoot `
-        -Path $RustRoot `
-        -Root $ControlledRoot `
-        -Activity 'validating a Rust installation'
-    [void](Assert-OnzoaControlledRoot `
-        -Root $RustRoot `
-        -Description 'Rust installation root')
-    $Path = Resolve-OnzoaChildPath `
-        -Root $RustRoot `
-        -RelativePath $RelativePath `
-        -Description 'Rust critical file'
-    [void](Assert-OnzoaPathInsideRoot `
-        -Path (Split-Path -Path $Path -Parent) `
-        -Root $ControlledRoot `
-        -Activity 'validating a Rust critical file')
-    $Item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
-    if ($Item.PSIsContainer) {
-        throw "Rust critical file is a directory: $RelativePath"
-    }
-    $Prefix = $RustRoot.TrimEnd('\', '/') +
-        [IO.Path]::DirectorySeparatorChar
-    $FullPath = Get-OnzoaFullPath -Path $Item.FullName
-    if (-not $FullPath.StartsWith(
-        $Prefix,
-        [StringComparison]::OrdinalIgnoreCase
-    )) {
-        throw "Rust critical file escaped its root: $FullPath"
-    }
-    $ActualRelativePath = $FullPath.Substring($Prefix.Length)
-    $Shape = Get-OnzoaRustFileShape `
-        -Item $Item `
-        -RelativePath $ActualRelativePath
-    return [pscustomobject][ordered]@{
-        path = $ActualRelativePath
-        kind = [string]$Shape.kind
-        target = [string]$Shape.target
-        length = [long]$Shape.length
-        sha256 = Get-OnzoaFileSha256 -Path $FullPath
-    }
-}
-
 function New-OnzoaRustInstallRecord {
     param(
         [Parameter(Mandatory = $true)][object]$Contract,
@@ -122,10 +74,7 @@ function New-OnzoaRustInstallRecord {
         -RustRoot $RustRoot `
         -ControlledRoot $ControlledRoot)
     $RequiredPaths = Get-OnzoaRustRequiredPaths -Contract $Contract
-    $CriticalFiles = @(Select-OnzoaRequiredFileRecords `
-        -Records $Files `
-        -RequiredPaths $RequiredPaths `
-        -Description 'Rust installation')
+    Assert-OnzoaToolchainPaths $RustRoot $ControlledRoot $RequiredPaths -Full
     return [pscustomobject][ordered]@{
         schema = 'onzoa.bootstrap.rust-install/v3'
         definitionId = Get-OnzoaRustDefinitionId -Contract $Contract
@@ -143,7 +92,6 @@ function New-OnzoaRustInstallRecord {
         inventory = Get-OnzoaFileInventorySummary `
             -Records $Files `
             -Description 'Rust installation'
-        criticalFiles = $CriticalFiles
     }
 }
 
@@ -163,7 +111,7 @@ function Test-OnzoaRustInstallRecord {
             -Expected @(
                 'schema', 'definitionId', 'declaredToolchain',
                 'toolchainName', 'profile', 'host', 'rustupInit',
-                'probe', 'inventory', 'criticalFiles'
+                'probe', 'inventory'
             ) `
             -Description 'Rust install record'
         Assert-OnzoaObjectFields `
@@ -209,25 +157,7 @@ function Test-OnzoaRustInstallRecord {
             -Summary $Record.inventory `
             -Description 'Rust inventory summary'
         $RequiredPaths = Get-OnzoaRustRequiredPaths -Contract $Contract
-        $RecordedCriticalFiles = @($Record.criticalFiles)
-        if ($RecordedCriticalFiles.Count -ne $RequiredPaths.Count) {
-            throw 'Rust critical file record count is invalid.'
-        }
-        $SelectedCriticalFiles = @(Select-OnzoaRequiredFileRecords `
-            -Records $RecordedCriticalFiles `
-            -RequiredPaths $RequiredPaths `
-            -Description 'Rust critical files')
-        for ($Index = 0; $Index -lt $RequiredPaths.Count; $Index++) {
-            $Actual = Get-OnzoaRustFileRecord `
-                -RustRoot $RustRoot `
-                -ControlledRoot $ControlledRoot `
-                -RelativePath $RequiredPaths[$Index]
-            if (-not (Test-OnzoaFileInventoryRecordEqual `
-                -Left $SelectedCriticalFiles[$Index] `
-                -Right $Actual)) {
-                throw "Rust critical file differs: $($RequiredPaths[$Index])"
-            }
-        }
+        Assert-OnzoaToolchainPaths $RustRoot $ControlledRoot $RequiredPaths -Full:$Full
         if ($Full) {
             $ActualSummary = Get-OnzoaFileInventorySummary `
                 -Records @(Get-OnzoaRustFileRecords `

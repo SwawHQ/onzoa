@@ -4,7 +4,19 @@
 . (Join-Path $PSScriptRoot 'builder\filesystem.ps1')
 . (Join-Path $PSScriptRoot 'products.ps1')
 
-$script:OnzoaToolSchema = 'onzoa.tool/v1'
+. (Join-Path (& (Join-Path $PSScriptRoot 'toolchain-root.ps1')) '_\manifest.ps1')
+
+function Get-OnzoaInlineInventory {
+    param([string]$Name, [long]$Length, [string]$Sha256)
+    $Record = [pscustomobject]@{
+        path = $Name
+        kind = 'file'
+        target = ''
+        length = $Length
+        sha256 = $Sha256
+    }
+    return Get-OnzoaFileInventorySummary -Records @($Record) -Description 'inline tool'
+}
 
 function Assert-OnzoaToolDirectory {
     param(
@@ -81,28 +93,6 @@ function Initialize-OnzoaCanonicalToolDirectory {
         -Description $Description
 }
 
-function Assert-OnzoaToolExecutableLength {
-    param(
-        [Parameter(Mandatory = $true)]$Value,
-        [Parameter(Mandatory = $true)][string]$ManifestPath
-    )
-
-    if (($Value -isnot [int]) -and ($Value -isnot [long])) {
-        throw (
-            'Tool Release manifest executable length must be a JSON integer: ' +
-            $ManifestPath
-        )
-    }
-    $Length = [long]$Value
-    if ($Length -le 0) {
-        throw (
-            'Tool Release manifest executable length must be positive: ' +
-            $ManifestPath
-        )
-    }
-    return $Length
-}
-
 function Read-OnzoaToolRelease {
     param(
         [Parameter(Mandatory = $true)][string]$ReleaseRoot,
@@ -136,22 +126,9 @@ function Read-OnzoaToolRelease {
     }
 
     $ManifestPath = Join-Path $ReleaseRoot 'onzoa.tool.json'
-    $Manifest = Read-OnzoaJsonFile `
-        -Path $ManifestPath `
-        -Description 'Tool Release manifest'
-    Assert-OnzoaObjectFields `
-        -Value $Manifest `
-        -Expected @(
-            'schema', 'tool', 'version', 'platformTargetId', 'executable'
-        ) `
-        -Description 'Tool Release manifest'
-    Assert-OnzoaObjectFields `
-        -Value $Manifest.executable `
-        -Expected @('name', 'length', 'sha256') `
-        -Description 'Tool Release executable record'
-    $ManifestExecutableLength = Assert-OnzoaToolExecutableLength `
-        -Value $Manifest.executable.length `
-        -ManifestPath $ManifestPath
+    $Manifest = Read-OnzoaToolManifest -Path $ManifestPath
+    $Binary = [string]$Contract.ProductBinary
+    Assert-OnzoaObjectFields $Manifest.executables @($Binary) 'Tool Release executables'
     $ExecutablePath = Resolve-OnzoaChildPath `
         -Root $ReleaseRoot `
         -RelativePath ([string]$Contract.ProductBinary) `
@@ -161,15 +138,14 @@ function Read-OnzoaToolRelease {
         -Description 'Tool Release executable' `
         -MaximumBytes ([long]$Contract.MaximumBytes)
     $Sha256 = Get-OnzoaFileSha256 -Path $ExecutablePath
-    if ([string]$Manifest.schema -cne $script:OnzoaToolSchema -or
-        [string]$Manifest.tool -cne [string]$Contract.ToolId -or
-        [string]$Manifest.version -cne [string]$Contract.ToolVersion -or
-        [string]$Manifest.platformTargetId -cne
-            [string]$Contract.PlatformTargetId -or
-        [string]$Manifest.executable.name -cne
-            [string]$Contract.ProductBinary -or
-        $ManifestExecutableLength -ne [long]$Executable.Length -or
-        [string]$Manifest.executable.sha256 -cne $Sha256 -or
+    $Inventory = Get-OnzoaInlineInventory $Binary $Executable.Length $Sha256
+    if ($Manifest.tool -cne $Contract.ToolId -or
+        $Manifest.version -cne $Contract.ToolVersion -or
+        $Manifest.platformTargetId -cne $Contract.PlatformTargetId -or
+        $Manifest.executables.$Binary -isnot [string] -or $Manifest.executables.$Binary -cne $Binary -or
+        $Manifest.inventory.fileCount -ne 1 -or
+        $Manifest.inventory.totalLength -ne $Inventory.totalLength -or
+        $Manifest.inventory.sha256 -cne $Inventory.sha256 -or
         [long]$SourceArtifact.Length -ne [long]$Executable.Length -or
         [string]$SourceArtifact.Sha256 -cne $Sha256) {
         throw "Tool Release validation failed: $ReleaseRoot"
@@ -304,16 +280,14 @@ function Publish-OnzoaWindowsToolArtifacts {
                     $Sha256 -cne [string]$SourceArtifact.Sha256) {
                     throw "Staged tool executable is corrupt: $Destination"
                 }
+                $Binary = [string]$Contract.ProductBinary
                 $Manifest = [ordered]@{
                     schema = $script:OnzoaToolSchema
                     tool = [string]$Contract.ToolId
                     version = $Version
                     platformTargetId = [string]$Contract.PlatformTargetId
-                    executable = [ordered]@{
-                        name = [string]$Contract.ProductBinary
-                        length = [long]$Executable.Length
-                        sha256 = $Sha256
-                    }
+                    executables = [ordered]@{ $Binary = $Binary }
+                    inventory = Get-OnzoaInlineInventory $Binary $Executable.Length $Sha256
                 }
                 [IO.File]::WriteAllText(
                     (Join-Path $StageRoot 'onzoa.tool.json'),

@@ -109,9 +109,13 @@ $Context = New-OnzoaWindowsBootstrapContext -DataRepo $DataRepo
 $Installed = Get-OnzoaBootstrapToolchain $Context $PlatformContract -ReadOnly
 $WriteTimes = @{}
 foreach ($Release in @($Installed.Rust, $Installed.Msvc)) {
+    Assert-MainTest ($Release.Manifest.schema -ceq 'onzoa.tool/v3' -and
+        -not (Test-Path -LiteralPath (Join-Path $Release.PayloadRoot 'onzoa.payload.json'))) `
+        'expected a v3 manifest and a plain payload tree'
+    $Entry = $Release.Manifest.executables.PSObject.Properties | Select-Object -First 1
     foreach ($Path in @(
         (Join-Path $Release.Root 'onzoa.tool.json'),
-        (Join-Path $Release.PayloadRoot 'onzoa.payload.json')
+        (Join-Path $Release.PayloadRoot $Entry.Value)
     )) {
         $WriteTimes[$Path] = [IO.File]::GetLastWriteTimeUtc($Path)
     }

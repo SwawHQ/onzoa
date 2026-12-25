@@ -217,8 +217,13 @@ try {
     [IO.File]::Delete($Unexpected)
 
     foreach ($Case in @(
-        @{ Root = $RustRoot; File = 'onzoa.payload.json'; Field = 'platformTargetId'; Value = 'wrong' }
-        @{ Root = $RustRoot; File = 'onzoa.payload.json'; Field = 'payloadId'; Value = ('f' * 64) }
+        @{ Root = $Rust.Root; File = 'onzoa.tool.json'; Field = 'platformTargetId'; Value = 'wrong' }
+        @{ Root = $Rust.Root; File = 'onzoa.tool.json'; Field = 'payload'; Value = @{
+            locator = $Rust.Manifest.payload.locator; payloadId = ('f' * 64)
+        } }
+        @{ Root = $Rust.Root; File = 'onzoa.tool.json'; Field = 'inventory'; Value = @{
+            schema = 'onzoa.file-inventory/v1'; fileCount = 4; totalLength = 100; sha256 = ('f' * 64)
+        } }
         @{ Root = $Rust.Root; File = 'onzoa.tool.json'; Field = 'version'; Value = '2.3.4' }
         @{ Root = $Rust.Root; File = 'onzoa.tool.json'; Field = 'executables'; Value = @{ 'cargo.exe' = '../cargo.exe' } }
     )) {
@@ -232,7 +237,9 @@ try {
         [IO.File]::WriteAllBytes($Path, $Original)
     }
 
-    $Extra = Join-Path $RustRoot 'extra.txt'
+    # A stale sidecar is an unexpected file, not an inventory exclusion.
+    $Extra = Join-Path $RustRoot 'onzoa.payload.json'
+    Assert-ToolchainTest (-not (Test-Path -LiteralPath $Extra)) 'unexpected sidecar manifest'
     [IO.File]::WriteAllText($Extra, 'unexpected')
     Assert-ToolchainTest ($null -ne (Get-OnzoaValidToolchain $Context $Contract)) 'fast check scanned all files'
     Assert-ToolchainTest (-not (Test-OnzoaToolchainFullInventory $Context $Contract)) 'audit missed an extra file'
@@ -251,22 +258,16 @@ try {
     Assert-ToolchainTest ($Rejected -and -not [IO.Directory]::Exists($NextTarget)) `
         'published a new version against a damaged payload'
     [IO.File]::Delete($Extra)
-    [IO.File]::Delete((Join-Path $Next 'onzoa.payload.json'))
     $NextRelease = Publish-OnzoaToolchainComponent $Context $Contract rust $RustRecord $Next
     Assert-ToolchainTest ($NextRelease.PayloadRoot -ceq $RustRoot) 'unchanged payload was duplicated'
     Assert-ToolchainTest ((Get-OnzoaValidToolchain $Context $Contract).MsvcRoot -ceq $MsvcRoot) 'MSVC moved'
 
-    [IO.File]::AppendAllText(
-        (Join-Path $MsvcRoot (
-            "VC\Tools\MSVC\$ToolVersion\bin\Hostx64\x64\cl.exe"
-        )),
-        'damage'
-    )
-    Assert-ToolchainTest `
-        -Condition ($null -eq (Get-OnzoaValidToolchain `
-            -Context $Context `
-            -Contract $Contract)) `
-        -Message 'split toolchain accepted component corruption'
+    $Compiler = Join-Path $MsvcRoot "VC\Tools\MSVC\$ToolVersion\bin\Hostx64\x64\cl.exe"
+    [IO.File]::AppendAllText($Compiler, 'damage')
+    Assert-ToolchainTest ($null -ne (Get-OnzoaValidToolchain $Context $Contract)) 'fast check hashed cl.exe'
+    Assert-ToolchainTest (-not (Test-OnzoaToolchainFullInventory $Context $Contract)) 'audit missed damage'
+    [IO.File]::Delete($Compiler)
+    Assert-ToolchainTest ($null -eq (Get-OnzoaValidToolchain $Context $Contract)) 'accepted missing compiler'
 
     $Rejected = $false
     try { [void](Get-OnzoaBootstrapToolchain $Context $Contract) } catch { $Rejected = $true }

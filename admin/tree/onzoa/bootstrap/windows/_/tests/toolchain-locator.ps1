@@ -12,22 +12,6 @@ function Assert-ToolchainLocatorTest {
     }
 }
 
-function Write-ToolchainLocatorIdentity {
-    param(
-        [Parameter(Mandatory = $true)][string]$Path,
-        [Parameter(Mandatory = $true)][string]$PayloadId
-    )
-
-    [void][IO.Directory]::CreateDirectory($Path)
-    [IO.File]::WriteAllText(
-        (Join-Path $Path 'onzoa.payload.json'),
-        (ConvertTo-OnzoaJsonText -Value ([ordered]@{
-            payloadId = $PayloadId
-        })),
-        [Text.UTF8Encoding]::new($false)
-    )
-}
-
 $WindowsRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $RepositoryRoot = & (Join-Path $WindowsRoot 'root.ps1')
 . (Join-Path $WindowsRoot 'builder\context.ps1')
@@ -42,82 +26,52 @@ $TestRoot = New-OnzoaWindowsTestRunRoot -DataRepo $DataRepo
 try {
     $Context = New-OnzoaWindowsBootstrapContext -DataRepo (Join-Path $TestRoot 'data.repo')
 
-    $PayloadId = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
-    $Selection = Get-OnzoaPayloadSelection `
-        -Context $Context `
-        -PayloadId $PayloadId
-    Assert-ToolchainLocatorTest `
-        -Condition ([string]$Selection.Locator -ceq 'aaaaaaa') `
-        -Message 'an empty store did not choose seven hexadecimal characters'
+    $Platform = 'x86_64-pc-windows-msvc'
+    $Fixture = Join-Path $Context.OnzoaRoot 'fixture'
+    [void][IO.Directory]::CreateDirectory($Fixture)
+    [IO.File]::WriteAllText((Join-Path $Fixture 'file'), 'sample')
+    $Files = @(Get-OnzoaPayloadFileRecords $Fixture $Context.OnzoaRoot)
+    $Inventory = Get-OnzoaFileInventorySummary $Files 'sample'
+    $PayloadId = Get-OnzoaPayloadId $Platform $Inventory.sha256
+    $Short = $PayloadId.Substring(0, 7)
+    $Selection = Get-OnzoaPayloadSelection $Context $PayloadId $Platform
+    Assert-ToolchainLocatorTest ($Selection.Locator -ceq $Short) 'expected a seven-digit locator'
+    [IO.Directory]::Move($Fixture, $Selection.Path)
 
-    $CollidingId = 'aaaaaaab00000000000000000000000000000000000000000000000000000000'
-    Write-ToolchainLocatorIdentity `
-        -Path (Join-Path $Context.PayloadRoot 'aaaaaaa') `
-        -PayloadId $CollidingId
-    $Selection = Get-OnzoaPayloadSelection `
-        -Context $Context `
-        -PayloadId $PayloadId
-    Assert-ToolchainLocatorTest `
-        -Condition ([string]$Selection.Locator -ceq 'aaaaaaaa') `
-        -Message 'a complete-ID collision did not grow the locator'
+    $Other = $Short + ('a' * 57)
+    $Collision = Get-OnzoaPayloadSelection $Context $Other $Platform
+    Assert-ToolchainLocatorTest ($Collision.Locator -ceq $Other.Substring(0, 8)) 'collision did not grow locator'
 
-    Write-ToolchainLocatorIdentity `
-        -Path ([string]$Selection.Path) `
-        -PayloadId $PayloadId
-    Remove-OnzoaControlledPathWithRetry `
-        -Path (Join-Path $Context.PayloadRoot 'aaaaaaa') `
-        -ControlledRoot $Context.OnzoaRoot `
-        -Activity 'preparing locator reuse coverage'
-    $Reused = Get-OnzoaPayloadSelection `
-        -Context $Context `
-        -PayloadId $PayloadId
-    Assert-ToolchainLocatorTest `
-        -Condition ([string]$Reused.Locator -ceq 'aaaaaaaa') `
-        -Message 'an existing complete identity was not reused'
+    $Long = $PayloadId.Substring(0, 8)
+    $LongPath = Join-Path $Context.PayloadRoot $Long
+    [IO.Directory]::Move($Selection.Path, $LongPath)
+    $Reused = Get-OnzoaPayloadSelection $Context $PayloadId $Platform
+    Assert-ToolchainLocatorTest ($Reused.Locator -ceq $Long) 'existing longer locator was not reused'
 
-    $MalformedId = 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'
-    $MalformedRoot = Join-Path $Context.PayloadRoot 'ccccccc'
-    [void][IO.Directory]::CreateDirectory($MalformedRoot)
-    [IO.File]::WriteAllText(
-        (Join-Path $MalformedRoot 'onzoa.payload.json'),
-        '{}',
-        [Text.UTF8Encoding]::new($false)
-    )
-    $MalformedRejected = $false
+    [IO.File]::AppendAllText((Join-Path $LongPath 'file'), 'damage')
+    $Rejected = $false
     try {
-        [void](Get-OnzoaPayloadSelection `
-            -Context $Context `
-            -PayloadId $MalformedId)
+        [void](Get-OnzoaPayloadSelection $Context $PayloadId $Platform)
     } catch {
-        $MalformedRejected = $_.Exception.Message -like (
-            'Bootstrap toolchain locator has no valid complete identity*'
-        )
+        $Rejected = $_.Exception.Message -like '*full inventory does not match locator*'
     }
-    Assert-ToolchainLocatorTest `
-        -Condition $MalformedRejected `
-        -Message 'malformed locator metadata was treated as an available slot'
+    Assert-ToolchainLocatorTest $Rejected 'damaged payload treated as an available slot'
 
-    $ExhaustedId = 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd'
-    for ($Length = 7; $Length -le 12; $Length++) {
-        $Locator = $ExhaustedId.Substring(0, $Length)
-        $OtherId = $Locator + 'e' + ('0' * (63 - $Length))
-        Write-ToolchainLocatorIdentity `
-            -Path (Join-Path $Context.PayloadRoot $Locator) `
-            -PayloadId $OtherId
+    # Model all six occupied prefixes locally, without relying on real digest collisions.
+    & {
+        function Get-OnzoaPayloadLocatorIdentity {
+            param($Path, $Context, $PlatformTargetId)
+            $Prefix = [IO.Path]::GetFileName($Path)
+            return $Prefix.PadRight(64, 'e')
+        }
+        $Rejected = $false
+        try {
+            [void](Get-OnzoaPayloadSelection $Context ('d' * 64) $Platform)
+        } catch {
+            $Rejected = $_.Exception.Message -like '*collision exhausted prefixes 7 through 12*'
+        }
+        Assert-ToolchainLocatorTest $Rejected 'locator selection exceeded its 12-character bound'
     }
-    $ExhaustionRejected = $false
-    try {
-        [void](Get-OnzoaPayloadSelection `
-            -Context $Context `
-            -PayloadId $ExhaustedId)
-    } catch {
-        $ExhaustionRejected = $_.Exception.Message -like (
-            'Bootstrap toolchain locator collision exhausted prefixes 7 through 12*'
-        )
-    }
-    Assert-ToolchainLocatorTest `
-        -Condition $ExhaustionRejected `
-        -Message 'locator selection exceeded its 12-character bound'
 
     Write-Host '[PASS] Windows Bootstrap toolchain locator' `
         -ForegroundColor Green
