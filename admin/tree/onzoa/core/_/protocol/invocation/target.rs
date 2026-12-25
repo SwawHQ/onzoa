@@ -13,6 +13,7 @@ pub enum InvocationMethod {
     Tree(SubtreeMode),
     Help,
     Var,
+    SyncCheck,
     Plan,
 }
 
@@ -25,6 +26,7 @@ impl InvocationMethod {
             Self::Tree(SubtreeMode::NoStructure) => "tree.no-structure",
             Self::Help => "help",
             Self::Var => "var",
+            Self::SyncCheck => "sync/check",
             Self::Plan => "plan",
         }
     }
@@ -44,59 +46,47 @@ impl SkillInvocationTarget {
                 "Skill invocation target must be a canonical relative path: {value}"
             ));
         }
-        let mut segments: Vec<_> = value.split('/').collect();
-
-        let method = match segments.last().copied() {
-            Some(".tree") => {
-                segments.pop();
-                InvocationMethod::Tree(SubtreeMode::Declared)
-            }
-            Some(".tree.parent-success") => {
-                segments.pop();
-                InvocationMethod::Tree(SubtreeMode::ParentSuccess)
-            }
-            Some(".tree.no-structure") => {
-                segments.pop();
-                InvocationMethod::Tree(SubtreeMode::NoStructure)
-            }
-            Some(".var") => {
-                segments.pop();
-                InvocationMethod::Var
-            }
-            Some(".help") => {
-                segments.pop();
-                InvocationMethod::Help
-            }
-            Some(".plan") => {
-                segments.pop();
-                InvocationMethod::Plan
-            }
-            Some(segment) if segment.starts_with('.') => {
+        let segments: Vec<_> = value.split('/').collect();
+        let start = segments
+            .iter()
+            .position(|part| part.starts_with('.'))
+            .unwrap_or(segments.len());
+        let (scope, selector) = segments.split_at(start);
+        let method = match selector {
+            [] => InvocationMethod::Node,
+            [".tree"] => InvocationMethod::Tree(SubtreeMode::Declared),
+            [".tree.parent-success"] => InvocationMethod::Tree(SubtreeMode::ParentSuccess),
+            [".tree.no-structure"] => InvocationMethod::Tree(SubtreeMode::NoStructure),
+            [".var"] => InvocationMethod::Var,
+            [".sync", "check"] => InvocationMethod::SyncCheck,
+            [".help"] => InvocationMethod::Help,
+            [".plan"] => InvocationMethod::Plan,
+            _ => {
                 return Err(format!(
-                    "unknown Host invocation method '{segment}' in Skill invocation target"
+                    "unknown Host invocation method '{}' in Skill invocation target",
+                    selector.join("/")
                 ));
             }
-            _ => InvocationMethod::Node,
         };
-        if segments.is_empty() && method == InvocationMethod::Var {
+        let user_scope = matches!(method, InvocationMethod::Var | InvocationMethod::SyncCheck);
+        if scope.is_empty() && user_scope {
             return Ok(Self {
                 skill_tree_id: None,
                 skill_path: None,
                 method,
             });
         }
-        if segments.is_empty() {
+        let Some((&skill_tree_id, segments)) = scope.split_first() else {
             return Err(format!(
                 "Skill invocation target must contain a SkillTreeId: {value}"
             ));
-        }
-        if segments.len() < 2 && !matches!(method, InvocationMethod::Help | InvocationMethod::Var) {
+        };
+        if segments.is_empty() && !user_scope && method != InvocationMethod::Help {
             return Err(format!(
                 "Skill invocation target must contain a non-empty SkillPath: {value}"
             ));
         }
 
-        let skill_tree_id = segments.remove(0);
         assert_safe_segment(skill_tree_id, "SkillTreeId")?;
         let skill_path = if segments.is_empty() {
             None
@@ -159,6 +149,9 @@ mod tests {
             ("core/.var", None, InvocationMethod::Var),
             ("core/dev/.var", Some("dev"), InvocationMethod::Var),
             ("core/.help", None, InvocationMethod::Help),
+            ("core/.sync/check", None, InvocationMethod::SyncCheck),
+            ("core/admin/.sync/check", Some("admin"), InvocationMethod::SyncCheck),
+            ("core/a.b/c/.sync/check", Some("a.b/c"), InvocationMethod::SyncCheck),
             (
                 "core/helloworld/.plan",
                 Some("helloworld"),
@@ -173,11 +166,17 @@ mod tests {
     }
 
     #[test]
-    fn user_variable_scope_needs_no_tree() {
-        let target = SkillInvocationTarget::parse(".var").unwrap();
-        assert_eq!(target.method(), InvocationMethod::Var);
-        assert_eq!(target.skill_tree_id(), None);
-        assert_eq!(target.skill_path(), None);
+    fn user_methods_need_no_tree() {
+        for (source, method) in [
+            (".var", InvocationMethod::Var),
+            (".sync/check", InvocationMethod::SyncCheck),
+        ] {
+            let target = SkillInvocationTarget::parse(source).unwrap();
+            assert_eq!(target.method(), method);
+            assert_eq!(target.skill_tree_id(), None);
+            assert_eq!(target.skill_path(), None);
+            assert_eq!(source, format!(".{}", method.name()));
+        }
     }
 
     #[test]
@@ -188,6 +187,19 @@ mod tests {
             "core",
             "core/.tree",
             "core/.plan",
+            ".help",
+            ".sync",
+            ".sync/check/core",
+            "core/.sync",
+            "core/.sync/check/",
+            "core/.sync//check",
+            "core/.sync/check/.help",
+            "core/.sync/verify",
+            "core/.sync/Check",
+            "core//.sync/check",
+            "core/.var/.sync/check",
+            "core/.myskill/abc",
+            "core/../.sync/check",
             "Core/helloworld",
             "core/Hello",
             "_make/hello",

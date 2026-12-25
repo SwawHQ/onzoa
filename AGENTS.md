@@ -36,8 +36,8 @@
 - **技能执行范围**：本次技能执行所选的一个技能节点或技能子树。当前支持单节点执行，子树执行设计见 [Core 待定规则](admin/tree/onzoa/core/_/AGENTS.md#open)。
 - **工作流（Workflow）**：使用者对明确声明父子执行顺序或节点显式依赖的技能子树的称呼。
 - **技能执行依赖**：计划用于技能子树执行的前置关系，包括可由执行模式调整的结构顺序和各模式都必须遵守的显式依赖。
-- **技能调用目标（Skill invocation target）**：用户 CLI 提交给 Host 的规范相对路径，形式为 `<SkillTreeId>/<SkillPath>`、`<SkillTreeId>/<SkillPath>/<显式 InvocationMethod 选择器>`，以及技能树根的 `<SkillTreeId>/.help`、`<SkillTreeId>/.var` 和用户级 `.var`；Host 按 SkillTreeId 选择调用用户自己的技能树。省略选择器时使用隐式 `node` 方法执行目标技能节点；显式选择器由 Host 在最后一个路径段识别，不属于 SkillPath，也不对应技能树中的真实目录。
-- **调用方法（Invocation Method）**：Host 为技能调用目标解释的控制面方法。当前执行由隐式 `node` 提供，技能树速览由显式 `/.help` 提供，变量查询由显式 `.var` 提供。
+- **技能调用目标（Skill invocation target）**：用户 CLI 提交给 Host 的规范相对路径，形式为 `<SkillTreeId>/<SkillPath>`、`<SkillTreeId>/<SkillPath>/<显式 InvocationMethod 选择器>`，以及技能树根的 `<SkillTreeId>/.help`、`<SkillTreeId>/.var`、`<SkillTreeId>/.sync/check` 和用户级 `.var`、`.sync/check`。Host 按 SkillTreeId 选择调用用户自己的技能树。省略选择器时使用隐式 `node` 方法执行目标技能节点。首个以点号开头的路径段及其后所有段共同组成显式选择器，不属于 SkillPath，也不对应技能树中的真实目录。
+- **调用方法（Invocation Method）**：Host 为技能调用目标解释的控制面方法。当前执行由隐式 `node` 提供，技能树速览由显式 `/.help` 提供，变量查询由显式 `.var` 提供，已安装工具的只读检查由显式 `.sync/check` 提供。
 - **变量（Variable）**：Host 为当前用户、技能树或技能节点解析的具名字符串。内置定义来自编译时嵌入的 [var.toml](admin/tree/onzoa/core/_/protocol/var.toml)。用户可在 UserHome、技能树根及节点的可选 `var.toml` 声明自定义变量。变量可用同名 `${NAME}` 占位符引用，并按声明传入工具进程环境。
 - **技能声明（Skill declaration）**：技能节点中规范名为 `skill.toml`、由人类维护的版本化 TOML 文件，直接声明工具选择与固定参数，可按版本声明本节点技能实现目录中的脚本。
 - **技能帮助文档（Skill help document）**：技能树根或技能节点目录中可选的人类维护 Markdown 文件，为 `/.help` 提供展示信息。

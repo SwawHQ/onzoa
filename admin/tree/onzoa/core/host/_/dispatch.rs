@@ -1,7 +1,7 @@
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
-use onzoa_protocol::{InstalledTools, SkillTree, VariableScope};
+use onzoa_protocol::{InstalledTools, ResolvedToolRelease, SkillDeclaration, SkillTree, VariableScope};
 
 pub(crate) const PLATFORM_TARGET_ID: &str = "x86_64-pc-windows-msvc";
 
@@ -108,6 +108,18 @@ impl PreparedToolCall {
     }
 }
 
+pub(crate) fn select_tool(
+    tools: &InstalledTools,
+    declaration: &SkillDeclaration,
+) -> Result<ResolvedToolRelease, String> {
+    tools.select(
+        declaration.tool(),
+        declaration.version(),
+        PLATFORM_TARGET_ID,
+        declaration.executable(),
+    )
+}
+
 pub(crate) fn prepare_call(
     onzoa_root: &Path,
     user_home: &Path,
@@ -119,12 +131,7 @@ pub(crate) fn prepare_call(
     let node = skill_tree.find(skill_path)?;
     let declaration = node.declaration();
     let tools = InstalledTools::open(onzoa_root)?;
-    let release = tools.select(
-        declaration.tool(),
-        declaration.version(),
-        PLATFORM_TARGET_ID,
-        declaration.executable(),
-    )?;
+    let release = select_tool(&tools, declaration)?;
 
     let mut arguments: Vec<OsString> = declaration.arguments().iter().map(OsString::from).collect();
     if let Some(script) = node.script_path() {

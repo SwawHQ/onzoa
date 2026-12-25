@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 mod document;
 mod help;
 mod variable;
+mod visit;
 pub use variable::{VariableScope, Variables};
 
 use crate::filesystem::find_exact_child;
@@ -49,10 +50,7 @@ impl SkillTree {
 
     pub fn open_named(user_home: impl AsRef<Path>, tree_id: &str) -> Result<Self, String> {
         assert_safe_segment(tree_id, "SkillTreeId")?;
-        let user_home = user_home.as_ref();
-        assert_regular_directory(user_home, "UserHome")?;
-        let trees_dir = find_exact_child(user_home, "tree", "Skill trees directory")?;
-        assert_regular_directory(&trees_dir, "Skill trees directory")?;
+        let trees_dir = trees_directory(user_home.as_ref())?;
         let label = if tree_id == "core" { "Core Skill Tree" } else { "Skill Tree" };
         let root = find_exact_child(&trees_dir, tree_id, label)?;
         assert_regular_directory(&root, label)?;
@@ -94,6 +92,13 @@ impl SkillTree {
             declaration,
         })
     }
+}
+
+fn trees_directory(user_home: &Path) -> Result<PathBuf, String> {
+    assert_regular_directory(user_home, "UserHome")?;
+    let trees = find_exact_child(user_home, "tree", "Skill trees directory")?;
+    assert_regular_directory(&trees, "Skill trees directory")?;
+    Ok(trees)
 }
 
 fn resolve_script(
