@@ -2,7 +2,7 @@
   "schema": "onzoa.bootstrap.windows/v5",
   "platformTargetId": "x86_64-pc-windows-msvc",
   "rust": {
-    "releaseVersion": "1.97.1",
+    "releaseVersion": "1.97.2",
     "toolchain": "1.97.1",
     "profile": "minimal",
     "rustupInit": {

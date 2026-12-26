@@ -82,15 +82,13 @@ jobs:
           $ErrorActionPreference = 'Stop'
           & .\admin\tree\onzoa\bootstrap\windows\_\tests\inventory-cross-runtime.ps1
 
-      - name: Verify bounded native paths and toolchain locators
+      - name: Verify bounded native paths and concurrent toolchain preparation
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
           $dataRepo = Join-Path $PWD 'data.repo'
           & .\admin\tree\onzoa\bootstrap\windows\_\tests\path-budget.ps1
           & .\admin\tree\onzoa\bootstrap\windows\_\tests\process.ps1 `
-            -DataRepo $dataRepo
-          & .\admin\tree\onzoa\bootstrap\windows\_\tests\toolchain-locator.ps1 `
             -DataRepo $dataRepo
           & .\admin\tree\onzoa\bootstrap\windows\_\tests\toolchain-concurrency.ps1 `
             -DataRepo $dataRepo

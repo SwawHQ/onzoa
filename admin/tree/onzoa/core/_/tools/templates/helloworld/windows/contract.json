@@ -1,7 +1,7 @@
 {
   "package": "onzoa-helloworld",
   "tool": "onzoa/templates/helloworld",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "buildArtifact": "onzoa-helloworld.exe",
   "artifact": "helloworld.exe",
   "maximumBytes": 16777216,

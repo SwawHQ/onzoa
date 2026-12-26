@@ -50,7 +50,6 @@ function New-OnzoaWindowsBootstrapContext {
         BootstrapReleaseRoot = $Roots.BootstrapReleaseRoot
         BuildRoot = $Roots.BuildRoot
         ToolsRoot = $ToolsRoot
-        PayloadRoot = Join-Path $ToolsRoot '_'
         StageRoot = $Roots.StageRoot
         CacheRoot = $Roots.CacheRoot
         LockRoot = $Roots.LockRoot

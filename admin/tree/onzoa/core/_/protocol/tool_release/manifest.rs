@@ -10,17 +10,10 @@ struct Release {
     version: String,
     platform_target_id: String,
     inventory: Inventory,
-    #[serde(default, deserialize_with = "reference")]
-    payload: Option<Reference>,
     #[serde(deserialize_with = "entries")]
     executables: BTreeMap<String, String>,
     #[serde(default, deserialize_with = "metadata")]
     metadata: Option<serde_json::Map<String, serde_json::Value>>,
-}
-
-// An omitted reference selects inline storage. Explicit null is malformed.
-fn reference<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<Reference>, D::Error> {
-    Reference::deserialize(input).map(Some)
 }
 
 fn metadata<'de, D: serde::Deserializer<'de>>(
@@ -55,39 +48,11 @@ fn entries<'de, D: serde::Deserializer<'de>>(
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Reference {
-    locator: String,
-    payload_id: String,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Inventory {
     schema: String,
     file_count: u64,
     total_length: u64,
     sha256: String,
-}
-
-pub(super) fn payload_id(platform: &str, inventory: &str) -> String {
-    let input = format!(
-        "onzoa.tool-payload/v1\nplatformTargetId={platform}\ninventory.sha256={inventory}"
-    );
-    format!("{:x}", Sha256::digest(input.as_bytes()))
-}
-
-fn locate(tools: &Path, reference: &Reference, release: &Release) -> Result<PathBuf, String> {
-    if !(7..=12).contains(&reference.locator.len())
-        || !reference.payload_id.starts_with(&reference.locator)
-        || reference.payload_id != payload_id(&release.platform_target_id, &release.inventory.sha256)
-    {
-        return Err("invalid payload reference".into());
-    }
-    let pool = find_exact_child(tools, "_", "payload pool")?;
-    assert_regular_directory(&pool, "payload pool")?;
-    let root = find_exact_child(&pool, &reference.locator, "payload directory")?;
-    assert_regular_directory(&root, "payload directory")?;
-    Ok(root)
 }
 
 fn validate_inventory(inventory: &Inventory) -> Result<(), String> {
@@ -130,12 +95,12 @@ fn executable(root: &Path, release: &Release, name: &str) -> Result<(PathBuf, u6
     let mut current = root.to_owned();
     let mut parts = relative.split('/').peekable();
     while let Some(part) = parts.next() {
-        current = find_exact_child(&current, part, "payload path")?;
+        current = find_exact_child(&current, part, "tool entry path")?;
         if parts.peek().is_some() {
-            assert_regular_directory(&current, "payload path")?;
+            assert_regular_directory(&current, "tool entry path")?;
         }
     }
-    let metadata = assert_regular_file(&current, "payload executable")?;
+    let metadata = assert_regular_file(&current, "tool executable")?;
     if metadata.len() == 0 {
         return Err(format!("empty Tool Release executable: {}", current.display()));
     }
@@ -143,7 +108,6 @@ fn executable(root: &Path, release: &Release, name: &str) -> Result<(PathBuf, u6
 }
 
 pub(super) fn resolve(
-    tools: &Path,
     tool: &ToolId,
     version: Version,
     platform: &str,
@@ -165,32 +129,23 @@ pub(super) fn resolve(
     }
     validate_inventory(&release.inventory)?;
     if tool.as_str() == "onzoa/core/host"
-        && (release.payload.is_some() || release.inventory.file_count != 1
+        && (release.inventory.file_count != 1
             || release.executables.len() != 1 || name != "onzoa-host.exe"
             || release.executables.get(name).map(String::as_str) != Some(name))
     {
         return Err("Host requires an inline onzoa-host.exe".into());
     }
-    let payload_root = if let Some(reference) = &release.payload {
-        if fs::read_dir(&root).map_err(|e| e.to_string())?.count() != 1 {
-            return Err(format!("detached Tool Release membership is invalid: {}", root.display()));
-        }
-        locate(tools, reference, &release)?
-    } else {
-        if release.inventory.file_count == 1
-            && fs::read_dir(&root).map_err(|e| e.to_string())?.count() != 2
-        {
-            return Err(format!("inline Tool Release membership is invalid: {}", root.display()));
-        }
-        root.clone()
-    };
-    let (executable_path, executable_length) = executable(&payload_root, &release, name)?;
+    if release.inventory.file_count == 1
+        && fs::read_dir(&root).map_err(|e| e.to_string())?.count() != 2
+    {
+        return Err(format!("Tool Release membership is invalid: {}", root.display()));
+    }
+    let (executable_path, executable_length) = executable(&root, &release, name)?;
     Ok(ResolvedToolRelease {
         tool: tool.clone(),
         version,
         platform_target_id: release.platform_target_id,
         root,
-        payload_root,
         metadata: release.metadata,
         manifest_path,
         executable_path,

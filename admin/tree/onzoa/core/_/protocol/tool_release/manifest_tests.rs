@@ -1,40 +1,35 @@
 use super::*;
 use serde_json::{Value, json};
 
-const TOOL: &str = "onzoa/toolchain/sample";
-const ID: &str = "4856f575307902a48ac4d07e004f16310a5040e72bfa59d91eb2029d1e4b1ce2";
+const TOOL: &str = "_/sample_x64";
 
 struct Fixture {
     root: PathBuf,
-    logical: PathBuf,
-    physical: PathBuf,
+    directory: PathBuf,
     release: Value,
 }
 
 impl Fixture {
     fn new() -> Self {
-        let root = temporary_onzoa_root("payload");
-        let logical = tool_platform_root(&root, TOOL).join("1.3.0");
-        let physical = root.join("admin/tool/_").join(&ID[..8]);
-        fs::create_dir_all(&logical).unwrap();
-        fs::create_dir_all(physical.join("SDK Tools")).unwrap();
+        let root = temporary_onzoa_root("short");
+        let directory = root.join("admin/tool/_/sample_x64/1.3.0");
+        fs::create_dir_all(directory.join("SDK Tools")).unwrap();
         for name in ["cc.exe", "ld.exe"] {
-            fs::write(physical.join("SDK Tools").join(name), name).unwrap();
+            fs::write(directory.join("SDK Tools").join(name), name).unwrap();
         }
         let release = json!({
             "schema": "onzoa.tool/v3", "tool": TOOL, "version": "1.3.0",
             "platformTargetId": PLATFORM_TARGET_ID,
-            "payload": {"locator": &ID[..8], "payloadId": ID},
             "metadata": {"sdk": "demo"},
             "executables": {"cc.exe":"SDK Tools/cc.exe", "ld.exe":"SDK Tools/ld.exe"},
             "inventory": {"schema":"onzoa.file-inventory/v1", "fileCount":2,
                           "totalLength":12, "sha256":"a".repeat(64)}
         });
-        Self { root, logical, physical, release }
+        Self { root, directory, release }
     }
 
     fn select(&self, name: &str) -> Result<ResolvedToolRelease, String> {
-        fs::write(self.logical.join(TOOL_MANIFEST_NAME), self.release.to_string()).unwrap();
+        fs::write(self.directory.join(TOOL_MANIFEST_NAME), self.release.to_string()).unwrap();
         InstalledTools::open(&self.root)?.select(
             &ToolId::parse(self.release["tool"].as_str().unwrap())?,
             VersionSelector::parse("1.*")?,
@@ -51,19 +46,17 @@ impl Drop for Fixture {
 }
 
 #[test]
-fn selected_payload_has_separate_roots_and_verified_entries() {
+fn short_id_selects_latest_release_and_checks_each_entry() {
     let f = Fixture::new();
-    write_release(&f.root, TOOL, "1.2.0", "cc.exe", b"old");
-    assert_eq!(payload::payload_id(PLATFORM_TARGET_ID, &"a".repeat(64)), ID);
+    fs::create_dir(f.directory.with_file_name("1.2.0")).unwrap();
     for name in ["cc.exe", "ld.exe"] {
         let selected = f.select(name).unwrap();
-        assert_eq!(selected.root(), fs::canonicalize(&f.logical).unwrap());
-        assert_eq!(selected.payload_root(), fs::canonicalize(&f.physical).unwrap());
+        assert_eq!(selected.root(), fs::canonicalize(&f.directory).unwrap());
         assert_eq!(selected.metadata().unwrap()["sdk"], "demo");
         assert_eq!(selected.executable_path().file_name().unwrap(), name);
     }
     assert!(f.select("other.exe").is_err());
-    let cc = f.physical.join("SDK Tools/cc.exe");
+    let cc = f.directory.join("SDK Tools/cc.exe");
     fs::write(&cc, b"badexe").unwrap();
     // Entry selection checks the path, not the installed file contents.
     assert!(f.select("cc.exe").is_ok());
@@ -72,8 +65,6 @@ fn selected_payload_has_separate_roots_and_verified_entries() {
     fs::remove_file(cc).unwrap();
     assert!(f.select("cc.exe").is_err());
     assert!(f.select("ld.exe").is_ok());
-    fs::create_dir(f.logical.join("extra")).unwrap();
-    assert!(f.select("ld.exe").is_err());
 }
 
 #[test]
@@ -83,16 +74,13 @@ fn manifest_inventory_and_all_bindings_are_strict() {
     for (key, value) in [
         ("/version", json!("1.2.0")),
         ("/platformTargetId", json!("other")),
-        ("/payload/locator", json!("abcdef0")),
-        ("/payload/payloadId", json!(format!("{}{}", &ID[..8], "b".repeat(56)))),
         ("/executables/ld.exe", json!("onzoa.tool.json")),
         ("/metadata", json!(null)),
-        ("/inventory/sha256", json!("b".repeat(64))),
+        ("/inventory/sha256", json!("X".repeat(64))),
         ("/inventory/fileCount", json!(0)),
         ("/inventory/totalLength", json!(0)),
         ("/inventory/schema", json!("other")),
         ("/schema", json!("onzoa.tool/v2")),
-        ("/payload", json!(null)),
     ] {
         f.release = original.clone();
         *f.release.pointer_mut(key).unwrap() = value;
@@ -131,15 +119,15 @@ fn inline_release_rejects_legacy_schema_and_inconsistent_inventory() {
 }
 
 #[test]
-fn inline_tree_uses_the_same_entry_map_without_a_payload_reference() {
+fn rejects_detached_manifest_and_malformed_short_addresses() {
     let mut f = Fixture::new();
-    f.release.as_object_mut().unwrap().remove("payload");
-    fs::rename(f.physical.join("SDK Tools"), f.logical.join("SDK Tools")).unwrap();
-    let selected = f.select("cc.exe").unwrap();
-    assert_eq!(selected.root(), selected.payload_root());
-    assert_eq!(selected.executable_path(), selected.root().join("SDK Tools/cc.exe"));
-    f.release["payload"] = json!(null);
-    assert!(f.select("cc.exe").is_err());
+    for value in [json!(null), json!({"locator":"abcdef0","payloadId":"a".repeat(64)})] {
+        f.release["payload"] = value;
+        assert!(f.select("cc.exe").is_err());
+    }
+    for bad in ["_", "_/", "_/MSVC", "_/../a", "_/a/b", "_/nul", "_/.", "_/a\\b", "a/b"] {
+        assert!(ToolId::parse(bad).is_err(), "{bad}");
+    }
 }
 
 #[test]
@@ -152,20 +140,20 @@ fn invalid_paths_are_rejected_even_for_unselected_entries() {
 }
 
 #[test]
-fn host_cannot_use_a_payload() {
+fn host_requires_its_single_fixed_entry() {
     let mut f = Fixture::new();
     f.release["tool"] = json!("onzoa/core/host");
-    f.logical = tool_platform_root(&f.root, "onzoa/core/host").join("1.3.0");
-    fs::create_dir_all(&f.logical).unwrap();
+    f.directory = tool_platform_root(&f.root, "onzoa/core/host").join("1.3.0");
+    fs::create_dir_all(&f.directory).unwrap();
     assert!(f.select("cc.exe").unwrap_err().contains("inline onzoa-host.exe"));
 }
 
 #[cfg(windows)]
 #[test]
-fn payload_subdirectory_cannot_be_a_junction() {
+fn short_release_subdirectory_cannot_be_a_junction() {
     let f = Fixture::new();
     let target = f.root.join("outside");
-    let bin = f.physical.join("SDK Tools");
+    let bin = f.directory.join("SDK Tools");
     fs::rename(&bin, &target).unwrap();
     create_junction(&bin, &target);
     assert!(f.select("cc.exe").is_err());

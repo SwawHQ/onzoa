@@ -54,7 +54,7 @@ function Publish-OnzoaInstallDirectory {
 
     try {
         if (Test-OnzoaPathExists -Path $TargetPath) {
-            throw "Content-addressed $Name target already exists: $TargetPath"
+            throw "Immutable $Name target already exists: $TargetPath"
         }
         Move-OnzoaControlledPathWithRetry `
             -Source $StagedPath `

@@ -18,10 +18,32 @@
         }
     }
 
+    # Resolve the short ToolId directly from a skill, without a toolchain wrapper.
+    $NodeRoot = Join-Path $DeepRoot 'admin\tree\probe\compiler'
+    [void][IO.Directory]::CreateDirectory($NodeRoot)
+    $Declaration = @"
+schema = "onzoa.skill/v2"
+tool = "_/msvc_x64"
+version = "$($Contract.MsvcReleaseVersion)"
+executable = "cl.exe"
+arguments = ["/?"]
+"@
+    [IO.File]::WriteAllText((Join-Path $NodeRoot 'skill.toml'), $Declaration, [Text.UTF8Encoding]::new($false))
+    $Check = Invoke-OnzoaCapturedProcess @Options -Arguments @('probe/compiler/.sync/check')
+    Assert-DeepPathTest ($Check.ExitCode -eq 0 -and $Check.Output.Contains(
+        "[OK] probe/compiler -> _/msvc_x64 $($Contract.MsvcReleaseVersion) cl.exe"
+    )) "short ToolId check failed: $($Check.Error) $($Check.Output)"
+    $Call = Invoke-OnzoaCapturedProcess @Options -Arguments @('probe/compiler')
+    Assert-DeepPathTest ($Call.ExitCode -eq 0 -and $Call.Error -cmatch '^\[RUN\] [a-f0-9]{32}') `
+        "short ToolId invocation failed: $($Call.Error)"
+
     # Remove only the isolated copy of the MSVC release. Rust must still work.
     $Msvc = Get-OnzoaToolchainReleasePath $DeepContext $Contract msvc
     Remove-OnzoaControlledPathWithRetry -Path $Msvc -ControlledRoot $DeepRoot `
         -Activity 'testing Rust without an MSVC release'
+    $Check = Invoke-OnzoaCapturedProcess @Options -Arguments @('probe/compiler/.sync/check')
+    Assert-DeepPathTest ($Check.ExitCode -eq 1 -and $Check.Output.Contains('[FAIL] probe/compiler')) `
+        'short tool resolution must fail after removal'
     foreach ($Node in 'rust/_make', 'rust/verify') {
         $Result = Invoke-OnzoaCapturedProcess @Options -Arguments @("$Prefix/$Node")
         Assert-DeepPathTest ($Result.ExitCode -eq 0 -and $Result.Output -cmatch '^onzoa/toolchain/rust ') `

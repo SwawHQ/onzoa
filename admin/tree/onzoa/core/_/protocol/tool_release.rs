@@ -2,12 +2,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
 
 use crate::{ToolId, Version, VersionSelector, filesystem::find_exact_child};
 
 mod files;
-mod payload;
+mod manifest;
 
 use files::*;
 
@@ -57,16 +56,17 @@ impl InstalledTools {
             platform_root = find_exact_child(&platform_root, segment, "tool identity directory")?;
             assert_regular_directory(&platform_root, "tool identity directory")?;
         }
-        platform_root = find_exact_child(
-            &platform_root,
-            platform_target_id,
-            "tool platform directory",
-        )?;
-        assert_regular_directory(&platform_root, "tool platform directory")?;
+        if !tool.is_short() {
+            platform_root = find_exact_child(
+                &platform_root,
+                platform_target_id,
+                "tool platform directory",
+            )?;
+            assert_regular_directory(&platform_root, "tool platform directory")?;
+        }
 
         let (version, release_root) = select_version(&platform_root, version_selector)?;
-        payload::resolve(
-            &self.root,
+        manifest::resolve(
             tool,
             version,
             platform_target_id,
@@ -82,7 +82,6 @@ pub struct ResolvedToolRelease {
     version: Version,
     platform_target_id: String,
     root: PathBuf,
-    payload_root: PathBuf,
     metadata: Option<serde_json::Map<String, serde_json::Value>>,
     manifest_path: PathBuf,
     executable_path: PathBuf,
@@ -105,11 +104,6 @@ impl ResolvedToolRelease {
 
     pub fn root(&self) -> &Path {
         &self.root
-    }
-
-    /// Physical file tree. For inline releases this equals the logical version directory.
-    pub fn payload_root(&self) -> &Path {
-        &self.payload_root
     }
 
     pub fn metadata(&self) -> Option<&serde_json::Map<String, serde_json::Value>> {

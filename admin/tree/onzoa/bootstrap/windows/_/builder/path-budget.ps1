@@ -113,8 +113,8 @@ function Assert-OnzoaToolchainInstallPathBudget {
         [Parameter(Mandatory = $true)][object]$Contract
     )
 
-    $MaximumLocator = 'f' * $script:OnzoaToolchainLocatorMaximumLength
-    $Platform = $Contract.PlatformTargetId
+    $RustRelease = Join-Path $Context.ToolsRoot (Get-OnzoaToolchainRelativePath $Contract rust)
+    $MsvcRelease = Join-Path $Context.ToolsRoot (Get-OnzoaToolchainRelativePath $Contract msvc)
     $ToolchainName = Get-OnzoaRustToolchainName -Contract $Contract
     $LongestPinnedRustLibrary = 'x' *
         $script:OnzoaPinnedRustLibraryFileLength
@@ -127,18 +127,12 @@ function Assert-OnzoaToolchainInstallPathBudget {
                 "r\toolchains\$ToolchainName"
             )
         ) $RustLibrarySuffix)
-        (Join-Path (
-            Join-Path $Context.PayloadRoot $MaximumLocator
-        ) $RustLibrarySuffix)
+        (Join-Path $RustRelease $RustLibrarySuffix)
         (Join-Path (
             Join-Path $Context.StageRoot 'msvc\publish\m'
         ) $script:OnzoaPinnedMsvcInstalledRelativePath)
         (Join-Path $Context.StageRoot 'msvc\msi')
-        (Join-Path $Context.ToolsRoot "onzoa\toolchain\rust\$Platform\$($Contract.RustReleaseVersion)\onzoa.tool.json")
-        (Join-Path $Context.ToolsRoot "onzoa\toolchain\msvc\$Platform\$($Contract.MsvcReleaseVersion)\onzoa.tool.json")
-        (Join-Path (
-            Join-Path $Context.PayloadRoot $MaximumLocator
-        ) $script:OnzoaPinnedMsvcInstalledRelativePath)
+        (Join-Path $MsvcRelease $script:OnzoaPinnedMsvcInstalledRelativePath)
     )
     [void](Assert-OnzoaNativePathBudget `
         -Paths $Paths `

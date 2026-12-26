@@ -66,9 +66,9 @@ Assert-RootBuildTest `
 
 $Context = New-OnzoaWindowsBootstrapContext -DataRepo (Join-Path $RepositoryRoot 'data.repo')
 $Installed = Get-OnzoaBootstrapToolchain $Context $PlatformContract -ReadOnly
-Assert-RootBuildTest ($Installed.RustRoot -cne $Installed.MsvcRoot) 'toolchains share a slot'
+Assert-RootBuildTest ($Installed.RustRoot -cne $Installed.MsvcRoot) 'toolchain release paths collide'
 Assert-RootBuildTest (-not (Get-ChildItem -LiteralPath $Installed.MsvcRoot -Filter '*.msi')) `
-    'administrative MSI databases leaked into the payload'
+    'administrative MSI databases leaked into the MSVC release'
 
 $ReleasesRoot = Join-Path $RepositoryRoot 'data.repo\windows.release'
 $Release = Read-OnzoaSelectedRelease `

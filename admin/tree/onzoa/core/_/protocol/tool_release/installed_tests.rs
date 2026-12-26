@@ -97,17 +97,17 @@ fn isolated_installed_dev_skill_runs_and_writes_export() {
 }
 
 #[test]
-#[ignore = "requires installed Windows Bootstrap toolchain payloads"]
+#[ignore = "requires installed Windows Bootstrap toolchain releases"]
 fn isolated_installed_toolchain_entries() {
     let root = std::env::var_os("ONZOA_TEST_TOOLCHAIN_ROOT").unwrap();
     let tools = InstalledTools::open(root).unwrap();
     let mut roots = std::collections::HashSet::new();
     for (tool, variable, names) in [
-        ("rust", "ONZOA_TEST_RUST_VERSION", &["cargo.exe", "rustc.exe", "rustdoc.exe"][..]),
-        ("msvc", "ONZOA_TEST_MSVC_VERSION", &["cl.exe", "link.exe", "lib.exe", "rc.exe"][..]),
+        ("onzoa/toolchain/rust", "ONZOA_TEST_RUST_VERSION", &["cargo.exe", "rustc.exe", "rustdoc.exe"][..]),
+        ("_/msvc_x64", "ONZOA_TEST_MSVC_VERSION", &["cl.exe", "link.exe", "lib.exe", "rc.exe"][..]),
     ] {
         let version = std::env::var(variable).unwrap();
-        let id = ToolId::parse(format!("onzoa/toolchain/{tool}")).unwrap();
+        let id = ToolId::parse(tool).unwrap();
         for name in names {
             let selected = tools.select(
                 &id,
@@ -116,9 +116,9 @@ fn isolated_installed_toolchain_entries() {
                 name,
             ).unwrap();
             assert!(selected.metadata().unwrap().contains_key("definitionId"));
-            assert_ne!(selected.root(), selected.payload_root());
-            assert!(selected.executable_path().starts_with(selected.payload_root()));
-            roots.insert(selected.payload_root().to_owned());
+            assert_eq!(selected.tool(), &id);
+            assert!(selected.executable_path().starts_with(selected.root()));
+            roots.insert(selected.root().to_owned());
         }
     }
     assert_eq!(roots.len(), 2);

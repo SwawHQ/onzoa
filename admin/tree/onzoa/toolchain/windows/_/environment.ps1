@@ -28,11 +28,11 @@ function Get-OnzoaToolchainEnvironment {
 
     $RustRoot = Assert-OnzoaPathInsideRoot `
         -Path ([string]$Toolchain.RustRoot) `
-        -Root $Context.PayloadRoot `
+        -Root $Context.ToolsRoot `
         -Activity 'preparing the Rust build environment'
     $MsvcRoot = Assert-OnzoaPathInsideRoot `
         -Path ([string]$Toolchain.MsvcRoot) `
-        -Root $Context.PayloadRoot `
+        -Root $Context.ToolsRoot `
         -Activity 'preparing the MSVC build environment'
     $ToolVersion = [string]$Toolchain.Msvc.Manifest.metadata.toolVersion
     $SdkVersion = [string]$Toolchain.Msvc.Manifest.metadata.sdkVersion

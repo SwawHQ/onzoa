@@ -164,11 +164,9 @@ try {
     $DeepContext = New-OnzoaWindowsBootstrapContext `
         -DataRepo $DeepDataRepo
     foreach ($Component in @($SourceToolchain.Rust, $SourceToolchain.Msvc)) {
-        foreach ($Root in @($Component.Root, $Component.PayloadRoot)) {
-            $Relative = $Root.Substring($SourceContext.ToolsRoot.Length + 1)
-            Copy-DeepPathToolchainFixture -SourceRoot $Root `
-                -DestinationRoot (Join-Path $DeepContext.ToolsRoot $Relative)
-        }
+        $Relative = $Component.Root.Substring($SourceContext.ToolsRoot.Length + 1)
+        Copy-DeepPathToolchainFixture -SourceRoot $Component.Root `
+            -DestinationRoot (Join-Path $DeepContext.ToolsRoot $Relative)
     }
 
     $Results = @(& (Join-Path $DeepRoot 'admin\tree\onzoa\bootstrap\windows\_\main.ps1'))
@@ -260,7 +258,7 @@ try {
         foreach ($MutableRoot in @(
             (Join-Path $DeepRoot 'admin\tree\onzoa'),
             $DeepContext.BuildRoot,
-            $DeepContext.PayloadRoot,
+            (Join-Path $DeepContext.ToolsRoot '_'),
             (Join-Path $DeepContext.ToolsRoot 'onzoa\toolchain'),
             $DeepContext.StageRoot,
             $DeepContext.CacheRoot

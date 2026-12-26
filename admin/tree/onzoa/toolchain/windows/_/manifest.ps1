@@ -12,7 +12,7 @@ function Read-OnzoaToolManifest {
         throw "Expected $script:OnzoaToolSchema at '$Path'. Use a fresh OnzoaRoot or a new release version."
     }
     $Fields = @('schema', 'tool', 'version', 'platformTargetId', 'executables', 'inventory')
-    if ($Toolchain) { $Fields += @('payload', 'metadata') }
+    if ($Toolchain) { $Fields += 'metadata' }
     Assert-OnzoaObjectFields $Manifest $Fields 'Tool Release manifest'
     Assert-OnzoaFileInventorySummary $Manifest.inventory 'Tool Release inventory'
     if ($Manifest.tool -isnot [string] -or $Manifest.version -isnot [string] -or
@@ -22,21 +22,28 @@ function Read-OnzoaToolManifest {
     return $Manifest
 }
 
-function Get-OnzoaPayloadId {
-    param([string]$PlatformTargetId, [string]$InventorySha256)
+function Get-OnzoaToolchainId {
+    param([ValidateSet('rust','msvc')][string]$Name)
 
-    return Get-OnzoaTextSha256 -Value ([string]::Join("`n", @(
-        'onzoa.tool-payload/v1'
-        "platformTargetId=$PlatformTargetId"
-        "inventory.sha256=$InventorySha256"
-    )))
+    if ($Name -ceq 'msvc') { return '_/msvc_x64' }
+    return 'onzoa/toolchain/rust'
+}
+
+function Get-OnzoaToolchainRelativePath {
+    param($Contract, [ValidateSet('rust','msvc')][string]$Name)
+
+    $Id = Get-OnzoaToolchainId $Name
+    $Root = $Id.Replace('/', '\')
+    if (-not $Id.StartsWith('_/')) {
+        $Root = Join-Path $Root $Contract.PlatformTargetId
+    }
+    return Join-Path $Root $Contract.($Name + 'ReleaseVersion')
 }
 
 function Get-OnzoaToolchainReleasePath {
     param($Context, $Contract, [ValidateSet('rust','msvc')][string]$Name)
 
-    $Version = $Contract.($Name + 'ReleaseVersion')
-    $Relative = "onzoa\toolchain\$Name\$($Contract.PlatformTargetId)\$Version"
+    $Relative = Get-OnzoaToolchainRelativePath $Contract $Name
     return Assert-OnzoaPathInsideRoot -Path (Join-Path $Context.ToolsRoot $Relative) `
         -Root $Context.OnzoaRoot -Activity 'locating toolchain release'
 }
@@ -59,7 +66,7 @@ function Get-OnzoaToolchainExecutables {
 }
 
 function New-OnzoaToolchainManifest {
-    param($Contract, $Name, $Record, $Locator, $PayloadId)
+    param($Contract, $Name, $Record)
 
     $Metadata = [ordered]@{}
     foreach ($Property in $Record.PSObject.Properties) {
@@ -69,11 +76,10 @@ function New-OnzoaToolchainManifest {
     }
     return [ordered]@{
         schema = $script:OnzoaToolSchema
-        tool = "onzoa/toolchain/$Name"
+        tool = Get-OnzoaToolchainId $Name
         version = $Contract.($Name + 'ReleaseVersion')
         platformTargetId = $Contract.PlatformTargetId
         inventory = $Record.inventory
-        payload = [ordered]@{ locator = $Locator; payloadId = $PayloadId }
         executables = Get-OnzoaToolchainExecutables $Contract $Name $Record
         metadata = $Metadata
     }
@@ -94,28 +100,17 @@ function Assert-OnzoaToolchainRecord {
 function Read-OnzoaToolchainRelease {
     param($Context, $Contract, $Name, [string]$ReleaseRoot, [switch]$Full)
 
-    $Members = @(Get-ChildItem -LiteralPath $ReleaseRoot -Force -ErrorAction Stop)
-    if ($Members.Count -ne 1 -or $Members[0].Name -cne 'onzoa.tool.json') {
-        throw "Invalid Tool Release members: $ReleaseRoot"
-    }
-    $Manifest = Read-OnzoaToolManifest -Path $Members[0].FullName -Toolchain
-    Assert-OnzoaObjectFields $Manifest.payload @('locator', 'payloadId') 'Payload reference'
-    $Locator = $Manifest.payload.locator
-    $Id = $Manifest.payload.payloadId
-    if ($Manifest.tool -cne "onzoa/toolchain/$Name" -or
+    $ReleaseRoot = Assert-OnzoaPathInsideRoot -Path $ReleaseRoot `
+        -Root $Context.OnzoaRoot -Activity 'reading the toolchain release'
+    [void](Assert-OnzoaControlledRoot -Root $ReleaseRoot -Description 'Tool Release')
+    $Path = Join-Path $ReleaseRoot 'onzoa.tool.json'
+    [void](Assert-OnzoaRegularFile -Path $Path -Description 'Tool Release manifest' -MaximumBytes 1MB)
+    $Manifest = Read-OnzoaToolManifest -Path $Path -Toolchain
+    if ($Manifest.tool -cne (Get-OnzoaToolchainId $Name) -or
         $Manifest.version -cne $Contract.($Name + 'ReleaseVersion') -or
-        $Manifest.platformTargetId -cne $Contract.PlatformTargetId -or
-        $Locator -isnot [string] -or $Locator -cnotmatch '\A[a-f0-9]{7,12}\z' -or
-        $Id -isnot [string] -or $Id -cnotmatch '\A[a-f0-9]{64}\z' -or
-        -not $Id.StartsWith($Locator, [StringComparison]::Ordinal)) {
+        $Manifest.platformTargetId -cne $Contract.PlatformTargetId) {
         throw "Invalid toolchain release identity: $ReleaseRoot"
     }
-    $Root = Assert-OnzoaPathInsideRoot -Path (Join-Path $Context.PayloadRoot $Locator) `
-        -Root $Context.OnzoaRoot -Activity 'reading a toolchain payload'
-    if ($Id -cne (Get-OnzoaPayloadId $Contract.PlatformTargetId $Manifest.inventory.sha256)) {
-        throw "Toolchain inventory does not match payload identity: $Root"
-    }
-    [void](Assert-OnzoaControlledRoot -Root $Root -Description 'toolchain payload')
 
     # Rebuild the domain receipt for the existing recipe and file validators.
     if ($null -ne $Manifest.metadata.PSObject.Properties['inventory']) {
@@ -123,7 +118,7 @@ function Read-OnzoaToolchainRelease {
     }
     $Record = $Manifest.metadata.PSObject.Copy()
     $Record | Add-Member -NotePropertyName inventory -NotePropertyValue $Manifest.inventory
-    Assert-OnzoaToolchainRecord $Name $Record $Contract $Root $Context.PayloadRoot -Full:$Full
+    Assert-OnzoaToolchainRecord $Name $Record $Contract $ReleaseRoot $Context.OnzoaRoot -Full:$Full
     $Entries = Get-OnzoaToolchainExecutables $Contract $Name $Record
     Assert-OnzoaObjectFields $Manifest.executables @($Entries.Keys) 'Toolchain executables'
     foreach ($Entry in $Entries.Keys) {
@@ -134,7 +129,6 @@ function Read-OnzoaToolchainRelease {
     }
     return [pscustomobject]@{
         Root = $ReleaseRoot
-        PayloadRoot = $Root
         Manifest = $Manifest
     }
 }

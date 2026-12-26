@@ -13,5 +13,5 @@ function Format-OnzoaToolchainStatus {
     param($Release, [ValidateSet('ready', 'verified')][string]$Status)
 
     $Manifest = $Release.Manifest
-    return "$($Manifest.tool) $($Manifest.version) $Status $($Manifest.payload.locator)"
+    return "$($Manifest.tool) $($Manifest.version) $Status"
 }

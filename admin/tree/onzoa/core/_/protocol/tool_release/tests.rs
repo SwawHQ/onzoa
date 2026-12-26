@@ -1,5 +1,6 @@
 use super::*;
 use crate::SkillTree;
+use sha2::{Digest, Sha256};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const PLATFORM_TARGET_ID: &str = "x86_64-pc-windows-msvc";
@@ -306,8 +307,8 @@ fn reparse_release_directories_cannot_enter_selection() {
     fs::remove_dir_all(target_home).unwrap();
 }
 
-#[path = "payload_tests.rs"]
-mod payload_tests;
+#[path = "manifest_tests.rs"]
+mod manifest_tests;
 
 #[cfg(windows)]
 #[path = "installed_tests.rs"]

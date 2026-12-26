@@ -26,9 +26,9 @@ try {
     $Make = @(& (Join-Path $ToolchainRoot '_make\_\main.ps1'))
     Assert-ToolchainCommandTest `
         -Condition ($Make.Count -eq 2 -and
-            $Make[0] -cmatch '^onzoa/toolchain/rust \S+ ready [a-f0-9]{7,12}$' -and
-            $Make[1] -cmatch '^onzoa/toolchain/msvc \S+ ready [a-f0-9]{7,12}$') `
-        -Message '_make must report both versions and payload locators'
+            $Make[0] -cmatch '^onzoa/toolchain/rust \S+ ready$' -and
+            $Make[1] -cmatch '^_/msvc_x64 \S+ ready$') `
+        -Message '_make must report both release identities'
     $Success = Invoke-OnzoaCapturedProcess `
         -Executable ([Diagnostics.Process]::GetCurrentProcess().MainModule.FileName) `
         -Arguments @(

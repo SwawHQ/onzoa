@@ -36,10 +36,20 @@ function Get-OnzoaTreeFileItems {
         ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
         throw "$Description root must be a regular directory: $Root"
     }
-    Get-OnzoaTreeFileItemsInternal -Root $Root
+    foreach ($File in Get-OnzoaTreeFileItemsInternal -Root $Root) {
+        # Only the release root's own manifest is outside the program inventory.
+        if ($File.DirectoryName -ieq $Root -and $File.Name -ieq 'onzoa.tool.json') {
+            if ($File.Name -cne 'onzoa.tool.json' -or
+                ($File.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+                throw "Invalid Tool Release manifest: $($File.FullName)"
+            }
+            continue
+        }
+        $File
+    }
 }
 
-function Get-OnzoaPayloadFileRecords {
+function Get-OnzoaToolFileRecords {
     param(
         [Parameter(Mandatory = $true)][string]$Root,
         [Parameter(Mandatory = $true)][string]$ControlledRoot
@@ -52,26 +62,26 @@ function Get-OnzoaPayloadFileRecords {
     foreach ($Item in Get-OnzoaTreeFileItems `
         -Root $Root `
         -ControlledRoot $ControlledRoot `
-        -Description 'Payload installation') {
+        -Description 'Tool installation') {
         $FullPath = Get-OnzoaFullPath -Path $Item.FullName
         if (($Item.Attributes -band
             [IO.FileAttributes]::ReparsePoint) -ne 0) {
-            throw "Payload installation cannot contain a reparse point: $FullPath"
+            throw "Tool installation cannot contain a reparse point: $FullPath"
         }
         if ($Item.Length -lt 0 -or $Item.Length -gt 4GB) {
-            throw "Payload installed file is oversized: $FullPath"
+            throw "Installed tool file is oversized: $FullPath"
         }
         if (-not $FullPath.StartsWith(
             $Prefix,
             [StringComparison]::OrdinalIgnoreCase
         )) {
-            throw "Payload inventory escaped its root: $FullPath"
+            throw "Tool inventory escaped its root: $FullPath"
         }
         $RelativePath = $FullPath.Substring($Prefix.Length)
         [void](Resolve-OnzoaChildPath `
             -Root $Root `
             -RelativePath $RelativePath `
-            -Description 'Payload inventory file')
+            -Description 'Tool inventory file')
         $Records.Add([pscustomobject][ordered]@{
             path = $RelativePath
             kind = 'file'

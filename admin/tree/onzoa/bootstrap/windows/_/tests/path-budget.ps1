@@ -63,7 +63,6 @@ try {
         DataRepo = $DataRepo
         RustupStageRoot = Join-Path $DataRepo 'windows.stage\rustup'
         ToolsRoot = Join-Path $BoundaryRoot 'admin\tool'
-        PayloadRoot = Join-Path $BoundaryRoot 'admin\tool\_'
         StageRoot = Join-Path $DataRepo 'windows.stage'
     }
     Assert-OnzoaToolchainInstallPathBudget `
@@ -71,11 +70,11 @@ try {
         -Contract $Contract
 
     # Only the MSVC install path exceeds the budget for this synthetic root.
-    $MsvcSuffix = "\$('a' * 12)\" +
+    $MsvcSuffix = "\_\msvc_x64\$($Contract.MsvcReleaseVersion)\" +
         'Windows Kits\10\Include\10.0.28000.0\cppwinrt\winrt\impl\' +
         'windows.applicationmodel.appointments.appointmentsprovider.0.h'
     $LongContext = $Context.PSObject.Copy()
-    $LongContext.PayloadRoot = 'C:\' + ('x' * (241 - 3 - $MsvcSuffix.Length))
+    $LongContext.ToolsRoot = 'C:\' + ('x' * (241 - 3 - $MsvcSuffix.Length))
     $InstallRejected = $false
     try {
         Assert-OnzoaToolchainInstallPathBudget `

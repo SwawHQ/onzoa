@@ -64,7 +64,7 @@ function New-OnzoaMsvcInstallRecord {
         }
         [Array]::Sort($SortedPayloads, $PayloadComparison)
     }
-    $Files = @(Get-OnzoaPayloadFileRecords `
+    $Files = @(Get-OnzoaToolFileRecords `
         -Root $MsvcRoot `
         -ControlledRoot $ControlledRoot)
     if ($Files.Count -eq 0) {
@@ -198,7 +198,7 @@ function Test-OnzoaMsvcInstallRecord {
         Assert-OnzoaToolchainPaths $MsvcRoot $ControlledRoot $RequiredPaths -Full:$Full
         if ($Full) {
             $ActualSummary = Get-OnzoaFileInventorySummary `
-                -Records @(Get-OnzoaPayloadFileRecords `
+                -Records @(Get-OnzoaToolFileRecords `
                     -Root $MsvcRoot `
                     -ControlledRoot $ControlledRoot) `
                 -Description 'MSVC installation'

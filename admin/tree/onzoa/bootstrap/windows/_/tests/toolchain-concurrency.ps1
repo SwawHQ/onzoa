@@ -55,16 +55,11 @@ try {
     $Context = New-OnzoaWindowsBootstrapContext -DataRepo $DataRepo
     $Contract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $WindowsRoot 'contract.json')
-    $Installed = Get-OnzoaBootstrapToolchain $Context $Contract -ReadOnly
+    $Installed = Get-OnzoaBootstrapToolchain $Context $Contract -ReadOnly -Full
     foreach ($Release in @($Installed.Rust, $Installed.Msvc)) {
-        $MatchingRoots = @(Get-ChildItem -LiteralPath $Context.PayloadRoot -Directory -Force |
-            Where-Object {
-                $_.Name -cmatch '^[a-f0-9]{7,12}$' -and
-                    $Release.Manifest.payload.payloadId.StartsWith($_.Name, [StringComparison]::Ordinal) -and
-                    (Get-OnzoaPayloadLocatorIdentity $_.FullName $Context $Contract.PlatformTargetId) -ceq
-                        $Release.Manifest.payload.payloadId
-            })
-        Assert-ToolchainConcurrencyTest ($MatchingRoots.Count -eq 1) 'duplicate payload'
+        $Entry = $Release.Manifest.executables.PSObject.Properties | Select-Object -First 1
+        Assert-ToolchainConcurrencyTest ([IO.File]::Exists((Join-Path $Release.Root $Entry.Value))) `
+            'missing entry in concurrently prepared Tool Release'
     }
 
     Write-Host '[PASS] Windows Bootstrap concurrent toolchain _make' `

@@ -52,10 +52,14 @@ pub struct ToolId(String);
 impl ToolId {
     pub fn parse(value: impl Into<String>) -> Result<Self, String> {
         let value = value.into();
+        if let Some(name) = value.strip_prefix("_/") {
+            assert_safe_segment(name, "short tool name")?;
+            return Ok(Self(value));
+        }
         let segments: Vec<_> = value.split('/').collect();
         if segments.len() != 3 {
             return Err(format!(
-                "tool must contain exactly Publisher/Group/Tool: {value}"
+                "expected Publisher/Group/Tool or _/Name: {value}"
             ));
         }
         for segment in segments {
@@ -66,6 +70,10 @@ impl ToolId {
 
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+
+    pub fn is_short(&self) -> bool {
+        self.0.starts_with("_/")
     }
 
     pub fn segments(&self) -> impl Iterator<Item = &str> {
