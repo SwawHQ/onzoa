@@ -1,5 +1,5 @@
 schema = "onzoa.skill/v2"
 tool = "onzoa/core/dev"
-version = "0.1.1"
+version = "0.1.2"
 executable = "onzoa-dev.exe"
 arguments = ["dev/bun/mode"]

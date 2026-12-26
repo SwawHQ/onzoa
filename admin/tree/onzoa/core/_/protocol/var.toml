@@ -13,6 +13,10 @@ builtin = true
 description = "当前用户主目录"
 builtin = true
 
+[ONZOA_CWD]
+description = "本次调用启动用户 CLI 时的工作目录绝对路径，供工具解析调用者传入的相对路径"
+builtin = true
+
 [ONZOA_TREE_ID]
 description = "当前技能树名称"
 builtin = true

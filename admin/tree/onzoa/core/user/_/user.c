@@ -5,10 +5,15 @@ static OnzoaUserIdentity onzoa_identity;
 
 __declspec(noreturn) void onzoa_user_cli_main(void)
 {
+    static WCHAR caller_cwd[ONZOA_MAX_PATH_UNITS];
+    DWORD cwd_units = GetCurrentDirectoryW(ONZOA_MAX_PATH_UNITS, caller_cwd);
     int argument_count = 0;
     WCHAR **arguments;
     HANDLE pipe;
 
+    if (cwd_units == 0U || cwd_units >= ONZOA_MAX_PATH_UNITS) {
+        ONZOA_FAIL("[ERROR] Cannot capture caller working directory.\r\n");
+    }
     if (!onzoa_initialize_identity(&onzoa_identity)) {
         ONZOA_FAIL("[ERROR] User CLI is not installed in OnzoaRoot.\r\n");
     }
@@ -32,6 +37,7 @@ __declspec(noreturn) void onzoa_user_cli_main(void)
     if (!onzoa_send_request(
             pipe,
             &onzoa_identity,
+            caller_cwd,
             argument_count - 1,
             arguments + 1
         )) {

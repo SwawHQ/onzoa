@@ -7,6 +7,7 @@
 ```powershell
 .\admin.exe .var
 .\admin.exe .var ONZOA_USER_HOME
+.\admin.exe .var ONZOA_CWD
 .\admin.exe onzoa/.var ONZOA_TREE
 .\admin.exe onzoa/core/host/_make/.var ONZOA_OUTPUT
 ```
@@ -15,6 +16,14 @@
 查询不会创建 Run，也不会启动工具。运行前的 `<RunId>` 是预览标记。没有指定技能树或节点时，还会看到 `<SkillTreeId>` 或 `<SkillPath>`。
 
 [内置声明](var.toml) 随 Host 编译。修改用户或技能树中的声明后，下一次调用会重新读取。
+
+## 调用目录和工具工作目录
+
+假设从 `E:\packages` 启动用户 CLI，`ONZOA_CWD` 的值就是 `E:\packages`。切换目录后再次调用，同一个驻留 Host 也会收到新的路径。
+在 `skill.toml` 的固定参数中可以写 `${ONZOA_CWD}`，PowerShell 脚本可用 `$env:ONZOA_CWD` 读取。
+
+工具启动时的当前目录为 `ONZOA_WORK`，每次运行都有独立的节点工作目录。
+CLI 原样转交动态参数。工具若约定相对输入路径以调用目录为准，可用 `Join-Path $env:ONZOA_CWD '.\mytool'` 解析，得到 `E:\packages\mytool`。
 
 ## 给一组技能设置默认值
 

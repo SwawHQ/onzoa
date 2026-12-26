@@ -18,11 +18,11 @@ function Test-OnzoaHostEndpointIsolation {
     }
     $Suffix = '{0:x16}-{1}' -f [uint64]$Hash, $UserId
 
-    # Block both older layouts before cold start. Inbound-only pipes reject
+    # Block older endpoints before cold start. Inbound-only pipes reject
     # a CLI attempting to connect to a legacy duplex endpoint.
     $Legacy = [Collections.Generic.List[IDisposable]]::new()
     try {
-        foreach ($Version in 'v3', 'v4') {
+        foreach ($Version in 'v3', 'v4', 'v5') {
             $Legacy.Add([Threading.Mutex]::new($false, "Local\onzoa-host-$Version-$Suffix"))
             $Legacy.Add([IO.Pipes.NamedPipeServerStream]::new(
                 "onzoa-$Version-$Suffix", [IO.Pipes.PipeDirection]::In, 1
@@ -35,7 +35,7 @@ function Test-OnzoaHostEndpointIsolation {
             -TimeoutSeconds 30
         if ($Help.ExitCode -ne 0 -or $Help.Output -cnotmatch '^core ' -or
             -not [string]::IsNullOrEmpty($Help.Error)) {
-            throw "Host cold start failed with occupied v3 and v4 endpoints: $($Help.Error)"
+            throw "Host cold start failed with occupied v3, v4 and v5 endpoints: $($Help.Error)"
         }
     } finally {
         foreach ($Handle in $Legacy) { $Handle.Dispose() }

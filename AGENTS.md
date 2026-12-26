@@ -16,7 +16,7 @@
 - **用户 CLI**：Bootstrap Release 中通用文件名为 `user.exe`、安装后位于 `<OnzoaRoot>/<UserId>.exe` 的小型 console executable；它从自身文件名确定 UserId，读取该用户的 Host 版本指针，冷启动 Admin 用户共享的 Host Tool Release，并以本机命名管道转发一次批处理技能调用。它不解析技能树或工具清单；除固定身份 `onzoa/core/host` 外不得选择或启动其他工具。对已建立 Run 的调用，它把 Host 的独立 RunId 响应帧显示为标准错误上的 `[RUN] <RunId>`，不把该行混入工具标准输出。Windows Bootstrap 把它初始安装为 `<OnzoaRoot>/admin.exe`，Admin Tool 在创建普通用户时以相同字节安装对应 `<UserId>.exe`。
 - **Onzoa Host**：名为 `onzoa-host.exe`、ToolId 固定为 `onzoa/core/host` 的共享工具。每个 Host 进程只服务一个 Onzoa 用户，负责解析技能调用、读取帮助和监督工具执行。启动条件和批处理协议见 [Host 规则](admin/tree/onzoa/core/host/_/AGENTS.md)。
 - **Host 版本指针**：位于 `<UserHome>/host/current.<PlatformTargetId>` 的普通 UTF-8 文本文件，只保存一个无预发布或构建后缀的精确 `MAJOR.MINOR.PATCH` 版本号并以换行结尾；它只选择同一 OnzoaRoot 中固定 ToolId `onzoa/core/host`、固定 PlatformTargetId 与固定 executable 名称的已验证 Tool Release，不保存路径、不解析技能树、不允许模糊版本。原子替换该文件只影响后续冷启动，已经运行的 Host 进程继续使用启动时的版本。
-- **批处理技能调用**：用户 CLI 向对应 Host 一次性提交一个技能调用目标与动态参数。
+- **批处理技能调用**：用户 CLI 向对应 Host 一次性提交一个技能调用目标、动态参数与本次 CLI 启动时的工作目录。Host 通过内置变量 `ONZOA_CWD` 提供该目录，工具进程的当前目录仍为节点工作目录 `ONZOA_WORK`。
 - **Admin 用户（Admin User）**：OnzoaRoot 中固定且最先存在的管理用户；其 UserId 固定为 `admin`，UserHome 固定为 `<OnzoaRoot>/admin/`，源码检出另在 `tree/onzoa/` 保存项目源码。Admin 用户的运行目录包含 `tree/` 技能树目录、`tool/` 共享工具库、`host/` Host 版本指针根，并在管理其他 Onzoa 用户时使用 `user.lock`。Admin UserHome 持续存在，不得整体替换或删除。
 - **Bootstrap**：无需已编译 Onzoa 即可运行，自动准备宿主平台声明的便携构建环境，并在无需用户预装、配置或交互干预的情况下编译出 Onzoa 核心的启动构建流程。
 - **PlatformTargetId**：Bootstrap 平台目标的文件系统安全标识；当前 Windows Bootstrap 使用 Rust 平台目标三元组 `x86_64-pc-windows-msvc` 作为 PlatformTargetId。

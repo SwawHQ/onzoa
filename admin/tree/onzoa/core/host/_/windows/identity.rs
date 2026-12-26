@@ -9,8 +9,8 @@ use onzoa_protocol::{
     InstalledTools, ToolId, UserLifecycle, UserRecord, Version, VersionSelector,
 };
 
-// The data/ layout used v3 endpoints with the same root and UserId.
-const ENDPOINT_VERSION: u16 = 5;
+// A v5 resident Host expects requests without the caller's working directory.
+const ENDPOINT_VERSION: u16 = 6;
 const REPARSE_POINT: u32 = 0x400;
 const HOST_TOOL_ID: &str = "onzoa/core/host";
 const HOST_EXECUTABLE: &str = "onzoa-host.exe";

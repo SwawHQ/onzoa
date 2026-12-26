@@ -211,15 +211,18 @@ static void onzoa_put_utf16(BYTE **position, const WCHAR *value, DWORD units)
 BOOL onzoa_send_request(
     HANDLE pipe,
     const OnzoaUserIdentity *identity,
+    const WCHAR *caller_cwd,
     int argument_count,
     WCHAR **arguments
 )
 {
     DWORD user_id_units = onzoa_length(identity->user_id);
     DWORD user_home_units = onzoa_length(identity->user_home);
-    SIZE_T payload_size = 12U +
+    DWORD cwd_units = onzoa_length(caller_cwd);
+    SIZE_T payload_size = 16U +
         (SIZE_T)user_id_units * 2U +
-        (SIZE_T)user_home_units * 2U;
+        (SIZE_T)user_home_units * 2U +
+        (SIZE_T)cwd_units * 2U;
     BYTE header[ONZOA_HEADER_BYTES] = {
         (BYTE)'O', (BYTE)'N', (BYTE)'Z', (BYTE)'O',
         (BYTE)ONZOA_PROTOCOL_VERSION, 0U,
@@ -250,6 +253,7 @@ BOOL onzoa_send_request(
     position = payload;
     onzoa_put_utf16(&position, identity->user_id, user_id_units);
     onzoa_put_utf16(&position, identity->user_home, user_home_units);
+    onzoa_put_utf16(&position, caller_cwd, cwd_units);
     onzoa_put_u32(&position, (DWORD)argument_count);
     for (index = 0; index < argument_count; ++index) {
         onzoa_put_utf16(

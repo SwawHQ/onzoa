@@ -97,7 +97,7 @@ fn invoke(pipe: &mut File, identity: &HostIdentity) -> Result<(), String> {
     let target_text = String::from_utf16(&target_units)
         .map_err(|_| "Host Skill invocation target is not valid UTF-16".to_owned())?;
     let target = SkillInvocationTarget::parse(&target_text)?;
-    invocation::invoke(pipe, identity, &target, arguments)
+    invocation::invoke(pipe, identity, &target, &request.caller_cwd, arguments)
 }
 
 fn last_error(activity: &str) -> String {

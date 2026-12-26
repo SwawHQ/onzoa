@@ -11,6 +11,7 @@ pub(super) fn invoke(
     pipe: &mut File,
     identity: &HostIdentity,
     target: &SkillInvocationTarget,
+    caller_cwd: &str,
     arguments: impl IntoIterator<Item = Vec<u16>>,
 ) -> Result<(), String> {
     let tree_id = target.skill_tree_id().ok_or("node requires a SkillTreeId")?;
@@ -28,7 +29,7 @@ pub(super) fn invoke(
         skill_path,
         dynamic_arguments,
     )?;
-    let run = RunWorkspace::start(identity.user_home(), target, &mut call)?;
+    let run = RunWorkspace::start(identity.user_home(), caller_cwd, target, &mut call)?;
     if let Err(error) = wire::write_run_id(pipe, run.run_id()) {
         return match run.fail(&error) {
             Ok(()) => Err(error),

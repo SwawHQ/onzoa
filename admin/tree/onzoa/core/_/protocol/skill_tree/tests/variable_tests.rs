@@ -1,7 +1,9 @@
 use super::*;
 
+const CALLER_CWD: &str = r"D:\资料 空格\${LABEL}";
+
 fn resolve(home: &Path) -> Result<Variables, String> {
-    VariableScope::load(home, Some("demo"), Some("one/two"), Some("abc"))?.resolve()
+    VariableScope::load(home, CALLER_CWD, Some("demo"), Some("one/two"), Some("abc"))?.resolve()
 }
 
 #[test]
@@ -26,6 +28,10 @@ fn variables_are_scoped_and_late_bound() {
     assert!(values.0["LABEL"].description.is_empty());
     assert!(!values.0["LOCAL"].export);
     assert_eq!(values.0["ONZOA_SKILL_PATH"].value, "one/two");
+    let cwd = &values.0["ONZOA_CWD"];
+    assert!(cwd.export && cwd.expression.is_none());
+    assert_eq!(cwd.value, CALLER_CWD);
+    assert_eq!(values.expand_argument("${ONZOA_CWD}").unwrap(), CALLER_CWD);
     assert_eq!(Path::new(&values.0["ONZOA_SKILL"].value), node);
     assert_eq!(Path::new(&values.0["ONZOA_WORK"].value), home.join("run/abc/demo/one/two"));
     assert_eq!(values.expand_argument("a=${PAIR} ${LOCAL}").unwrap(), "a=node / shared shared");
@@ -73,6 +79,7 @@ fn invalid_definitions_are_rejected_and_never_read_the_environment() {
     let file = node.join("var.toml");
     for body in [
         "ONZOA_ROOT = 'fake'",
+        "ONZOA_CWD = 'fake'",
         "x = 'lowercase'",
         "X = 12",
         "X = true",

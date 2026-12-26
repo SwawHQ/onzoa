@@ -112,6 +112,7 @@ pub(super) fn validate_layer(directory: &Path) -> Result<(), String> {
 impl VariableScope {
     pub fn load(
         home: &Path,
+        caller_cwd: &str,
         tree_id: Option<&str>,
         skill_path: Option<&str>,
         run_id: Option<&str>,
@@ -129,6 +130,7 @@ impl VariableScope {
                 "ONZOA_ROOT" => home.parent().and_then(Path::to_str),
                 "ONZOA_USER_ID" => home.file_name().and_then(|v| v.to_str()),
                 "ONZOA_USER_HOME" => home.to_str(),
+                "ONZOA_CWD" => Some(caller_cwd),
                 "ONZOA_TREE_ID" => Some(tree_id.unwrap_or("<SkillTreeId>")),
                 "ONZOA_SKILL_PATH" => Some(skill_path.unwrap_or("<SkillPath>")),
                 "ONZOA_RUN_ID" => Some(run_id.unwrap_or("<RunId>")),

@@ -47,10 +47,22 @@ description = "节点"
             throw "Variable query failed at $($Case[0]): $($Query.Error) $($Query.Output)"
         }
     }
+    # The same resident Host must use each request's directory, including literal placeholders.
+    $Caller = Join-Path $TestRoot '调用 目录 ${BASE}'
+    [void][IO.Directory]::CreateDirectory($Caller)
+    foreach ($Directory in $TestRoot, $Caller) {
+        $Options.WorkingDirectory = $Directory
+        $Query = Invoke-OnzoaCapturedProcess @Options -Arguments @('.var', 'ONZOA_CWD')
+        if ($Query.ExitCode -ne 0 -or $Query.Error -or
+            ($Query.Output -split '\r?\n')[0] -cne "ONZOA_CWD = $Directory") {
+            throw "Unexpected caller directory: $($Query.Output) $($Query.Error)"
+        }
+    }
     $Preview = Invoke-OnzoaCapturedProcess @Options -Arguments @('sample/group/probe/.var')
     $Unknown = Invoke-OnzoaCapturedProcess @Options -Arguments @('.var', 'PATH')
     $Help = Invoke-OnzoaCapturedProcess @Options -Arguments @('sample/.help', '4')
     if ($Preview.ExitCode -ne 0 -or -not $Preview.Output.Contains('节点') -or
+        -not $Preview.Output.Contains("ONZOA_CWD = $Caller") -or
         -not $Preview.Output.Contains('run\<RunId>\sample\group\probe\output') -or
         $Unknown.ExitCode -ne 1 -or $Unknown.Output -or $Help.ExitCode -ne 0 -or
         @(Get-ChildItem $Runs -Directory).Count -ne $Count) {
@@ -63,9 +75,10 @@ description = "节点"
         'if ($env:SUFFIX -or $env:ONZOA_WORK -ne $PWD.Path) { exit 8 }'
         'if ($env:ONZOA_USER_ID -cne "admin" -or $env:ONZOA_TREE_ID -cne "sample") { exit 9 }'
         'if ($env:ONZOA_OUTPUT -ne (Join-Path $PWD "output")) { exit 10 }'
+        'if ($env:ONZOA_CWD -cne $args[1] -or $env:ONZOA_CWD -eq $PWD.Path) { exit 11 }'
         '[Console]::Write("$env:GREETING|$env:ONZOA_RUN_ID|$($args[0])")'
     ), [Text.UTF8Encoding]::new($true))
-    $Call = Invoke-OnzoaCapturedProcess @Options -Arguments @('sample/group/probe', '${BASE}')
+    $Call = Invoke-OnzoaCapturedProcess @Options -Arguments @('sample/group/probe', '${BASE}', $Caller)
     $Id = [regex]::Match($Call.Error, '^\[RUN\] ([a-f0-9]{32})$')
     if ($Call.ExitCode -ne 0 -or -not $Id.Success -or
         $Call.Output -cne ('node branch|' + $Id.Groups[1].Value + '|${BASE}')) {
@@ -79,14 +92,14 @@ description = "节点"
         'tool = "onzoa/templates/helloworld"'
         ('version = "{0}"' -f $HelloworldVersion)
         'executable = "helloworld.exe"'
-        'arguments = ["${GREETING}"]'
+        'arguments = ["${GREETING} at ${ONZOA_CWD}"]'
     ), $Utf8)
     $Result = Invoke-OnzoaCapturedProcess @Options -Arguments @('sample/group/greet')
-    if ($Result.ExitCode -ne 0 -or $Result.Output -cne 'Hello, group branch!') {
+    if ($Result.ExitCode -ne 0 -or $Result.Output -cne "Hello, group branch at $Caller!") {
         throw "Invalid fixed argument: $($Result.Output) $($Result.Error)"
     }
     $Record = Get-Content (Join-Path $Runs ($Result.Error.Substring(6) + '\run.json')) -Raw | ConvertFrom-Json
-    if ((-join [char[]]$Record.argumentsUtf16[0]) -cne 'group branch') {
+    if ((-join [char[]]$Record.argumentsUtf16[0]) -cne "group branch at $Caller") {
         throw 'Run record did not preserve expanded arguments'
     }
     [IO.File]::WriteAllText($NodeVars, $Header + @'

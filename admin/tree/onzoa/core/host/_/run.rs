@@ -29,6 +29,7 @@ pub(crate) struct RunWorkspace {
 impl RunWorkspace {
     pub(crate) fn start(
         user_home: &Path,
+        caller_cwd: &str,
         target: &SkillInvocationTarget,
         call: &mut PreparedToolCall,
     ) -> Result<Self, String> {
@@ -47,7 +48,7 @@ impl RunWorkspace {
             }
         };
         call.set_working_directory(node_directory);
-        if let Err(error) = call.bind_variables(user_home, tree_id, skill_path, &run_id) {
+        if let Err(error) = call.bind_variables(user_home, caller_cwd, tree_id, skill_path, &run_id) {
             let _ = fs::remove_dir_all(&root);
             return Err(error);
         }
@@ -366,7 +367,7 @@ mod tests {
         let target = SkillInvocationTarget::parse("core/release/publish").unwrap();
 
         fs::create_dir_all(user_home.join("tree/core/release/publish")).unwrap();
-        let run = RunWorkspace::start(&user_home, &target, &mut call).unwrap();
+        let run = RunWorkspace::start(&user_home, r"D:\input", &target, &mut call).unwrap();
         let run_root = run.root.clone();
         let run_id = run_root.file_name().unwrap().to_str().unwrap().to_owned();
         assert_eq!(run_id.len(), 32);

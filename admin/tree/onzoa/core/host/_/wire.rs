@@ -1,4 +1,5 @@
 use std::io::{Read, Write};
+use std::path::Path;
 
 pub(crate) const KIND_REQUEST: u16 = 1;
 pub(crate) const KIND_STDOUT: u16 = 2;
@@ -9,7 +10,7 @@ pub(crate) const KIND_RUN_ID: u16 = 6;
 const KIND_UTF8_STDOUT: u16 = 7;
 
 const MAGIC: [u8; 4] = *b"ONZO";
-const VERSION: u16 = 3;
+const VERSION: u16 = 4;
 const HEADER_BYTES: usize = 12;
 pub(crate) const MAXIMUM_PAYLOAD_BYTES: usize = 256 * 1024;
 const MAXIMUM_ARGUMENTS: usize = 64;
@@ -19,6 +20,7 @@ const MAXIMUM_STRING_UNITS: usize = 32 * 1024;
 pub(crate) struct Request {
     pub(crate) user_id: Vec<u16>,
     pub(crate) user_home: Vec<u16>,
+    pub(crate) caller_cwd: String,
     pub(crate) arguments: Vec<Vec<u16>>,
 }
 
@@ -30,6 +32,11 @@ pub(crate) fn read_request(reader: &mut impl Read) -> Result<Request, String> {
     let mut cursor = PayloadCursor::new(&payload);
     let user_id = cursor.read_utf16("UserId", false)?;
     let user_home = cursor.read_utf16("UserHome", false)?;
+    let caller_cwd = String::from_utf16(&cursor.read_utf16("caller working directory", false)?)
+        .map_err(|_| "Host request caller working directory is not valid UTF-16")?;
+    if caller_cwd.contains('\0') || !Path::new(&caller_cwd).is_absolute() {
+        return Err("Host request requires an absolute caller working directory".into());
+    }
     let argument_count = cursor.read_u32("argument count")? as usize;
     if argument_count == 0 || argument_count > MAXIMUM_ARGUMENTS {
         return Err(format!(
@@ -44,6 +51,7 @@ pub(crate) fn read_request(reader: &mut impl Read) -> Result<Request, String> {
     Ok(Request {
         user_id,
         user_home,
+        caller_cwd,
         arguments,
     })
 }
@@ -185,13 +193,17 @@ mod tests {
         }
     }
 
-    fn request_frame() -> Vec<u8> {
+    const CWD: &str = if cfg!(windows) { r"D:\调用 目录" } else { "/调用 目录" };
+
+    fn request_frame(cwd: &str, arguments: &[&str]) -> Vec<u8> {
         let mut payload = Vec::new();
         append_utf16(&mut payload, "admin");
         append_utf16(&mut payload, r"D:\onzoa\admin");
-        payload.extend_from_slice(&2_u32.to_le_bytes());
-        append_utf16(&mut payload, "core/helloworld");
-        append_utf16(&mut payload, "Onzoa");
+        append_utf16(&mut payload, cwd);
+        payload.extend_from_slice(&(arguments.len() as u32).to_le_bytes());
+        for argument in arguments {
+            append_utf16(&mut payload, argument);
+        }
 
         let mut frame = Vec::new();
         frame.extend_from_slice(&MAGIC);
@@ -203,14 +215,16 @@ mod tests {
     }
 
     #[test]
-    fn request_preserves_utf16_arguments() {
-        let request = read_request(&mut request_frame().as_slice()).unwrap();
+    fn request_preserves_caller_cwd_and_utf16_arguments() {
+        let frame = request_frame(CWD, &["core/helloworld", "Onzoa"]);
+        let request = read_request(&mut frame.as_slice()).unwrap();
 
         assert_eq!(
             request,
             Request {
                 user_id: "admin".encode_utf16().collect(),
                 user_home: r"D:\onzoa\admin".encode_utf16().collect(),
+                caller_cwd: CWD.into(),
                 arguments: vec![
                     "core/helloworld".encode_utf16().collect(),
                     "Onzoa".encode_utf16().collect(),
@@ -220,13 +234,24 @@ mod tests {
     }
 
     #[test]
-    fn protocol_generation_is_three() {
-        assert_eq!(VERSION, 3);
+    fn rejects_previous_protocol_without_caller_cwd() {
+        let mut frame = request_frame(CWD, &[".var"]);
+        frame[4..6].copy_from_slice(&3_u16.to_le_bytes());
+        assert!(read_request(&mut frame.as_slice()).unwrap_err().contains("version"));
+    }
+
+    #[test]
+    fn rejects_missing_relative_or_nul_containing_caller_cwd() {
+        for cwd in ["", "relative", "D:relative", &format!("{CWD}\0suffix")] {
+            let frame = request_frame(cwd, &[".var"]);
+            let error = read_request(&mut frame.as_slice()).unwrap_err();
+            assert!(error.contains("caller working directory"), "{error}");
+        }
     }
 
     #[test]
     fn trailing_bytes_are_rejected() {
-        let mut frame = request_frame();
+        let mut frame = request_frame(CWD, &[".var"]);
         let length = u32::from_le_bytes(frame[8..12].try_into().unwrap()) + 1;
         frame[8..12].copy_from_slice(&length.to_le_bytes());
         frame.push(0);
@@ -240,18 +265,7 @@ mod tests {
 
     #[test]
     fn empty_dynamic_argument_is_preserved() {
-        let mut frame = request_frame();
-        let payload_length = u32::from_le_bytes(frame[8..12].try_into().unwrap());
-        frame[8..12].copy_from_slice(&(payload_length + 4).to_le_bytes());
-        let argument_count_position = 12
-            + 4
-            + "admin".encode_utf16().count() * 2
-            + 4
-            + r"D:\onzoa\admin".encode_utf16().count() * 2;
-        frame[argument_count_position..argument_count_position + 4]
-            .copy_from_slice(&3_u32.to_le_bytes());
-        frame.extend_from_slice(&0_u32.to_le_bytes());
-
+        let frame = request_frame(CWD, &["core/helloworld", "Onzoa", ""]);
         let request = read_request(&mut frame.as_slice()).unwrap();
         assert_eq!(request.arguments[2], Vec::<u16>::new());
     }

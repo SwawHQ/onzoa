@@ -13,4 +13,5 @@ schema = "onzoa.var/v1"
 # export = false
 
 # 在仓库根目录运行 .\admin.exe .var 查看变量及其来源。
+# 内置变量在 tree/onzoa/core/_/protocol/var.toml 声明，使用示例见同目录 var.zh-CN.md。
 # 技能树根和子节点可覆盖同名变量。ONZOA_ 前缀留给内置变量，请勿在此保存凭据。

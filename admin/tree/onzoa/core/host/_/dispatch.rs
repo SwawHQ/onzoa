@@ -45,11 +45,14 @@ impl PreparedToolCall {
     pub(crate) fn bind_variables(
         &mut self,
         home: &Path,
+        caller_cwd: &str,
         tree_id: &str,
         path: &str,
         run_id: &str,
     ) -> Result<(), String> {
-        let variables = VariableScope::load(home, Some(tree_id), Some(path), Some(run_id))?.resolve()?;
+        let variables = VariableScope::load(
+            home, caller_cwd, Some(tree_id), Some(path), Some(run_id),
+        )?.resolve()?;
         // Script paths and caller arguments are opaque, including non-Unicode UTF-16.
         for arg in &mut self.arguments[..self.fixed_count] {
             let literal = arg.to_str().ok_or("invalid fixed Skill argument")?;

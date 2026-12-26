@@ -10,6 +10,7 @@ pub(super) fn invoke(
     pipe: &mut File,
     identity: &HostIdentity,
     target: &SkillInvocationTarget,
+    caller_cwd: &str,
     arguments: impl IntoIterator<Item = Vec<u16>>,
 ) -> Result<(), String> {
     let mut args = arguments.into_iter();
@@ -24,6 +25,7 @@ pub(super) fn invoke(
 
     let variables = VariableScope::load(
         identity.user_home(),
+        caller_cwd,
         target.skill_tree_id(),
         target.skill_path(),
         None,

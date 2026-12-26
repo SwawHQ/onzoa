@@ -8,8 +8,8 @@
 #define ONZOA_MAX_ARGUMENTS 64U
 #define ONZOA_MAX_PAYLOAD_BYTES (256U * 1024U)
 #define ONZOA_HEADER_BYTES 12U
-#define ONZOA_PROTOCOL_VERSION 3U
-#define ONZOA_ENDPOINT_VERSION L"v5"
+#define ONZOA_PROTOCOL_VERSION 4U
+#define ONZOA_ENDPOINT_VERSION L"v6"
 #define ONZOA_KIND_REQUEST 1U
 #define ONZOA_KIND_STDOUT 2U
 #define ONZOA_KIND_STDERR 3U
@@ -30,6 +30,7 @@ HANDLE onzoa_connect(const OnzoaUserIdentity *identity);
 BOOL onzoa_send_request(
     HANDLE pipe,
     const OnzoaUserIdentity *identity,
+    const WCHAR *caller_cwd,
     int argument_count,
     WCHAR **arguments
 );
