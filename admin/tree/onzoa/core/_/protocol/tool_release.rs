@@ -8,6 +8,7 @@ use crate::{ToolId, Version, VersionSelector, filesystem::find_exact_child};
 mod files;
 mod manifest;
 
+pub use manifest::ToolManifest;
 use files::*;
 
 pub const TOOL_MANIFEST_NAME: &str = "onzoa.tool.json";
@@ -131,52 +132,42 @@ fn select_version(
     platform_root: &Path,
     selector: VersionSelector,
 ) -> Result<(Version, PathBuf), String> {
-    let mut candidates = Vec::new();
-    for entry in fs::read_dir(platform_root).map_err(|error| {
-        format!(
-            "cannot enumerate tool platform directory '{}': {error}",
-            platform_root.display()
-        )
-    })? {
-        let entry = entry.map_err(|error| format!("cannot enumerate tool versions: {error}"))?;
-        let path = entry.path();
-        let metadata = fs::symlink_metadata(&path).map_err(|error| {
-            format!(
-                "cannot inspect Tool Release '{}': {error}",
-                path.display()
-            )
-        })?;
-        if metadata_is_reparse(&metadata) || !metadata.is_dir() {
-            return Err(format!(
-                "tool platform directory contains a non-regular release directory: {}",
-                path.display()
-            ));
+    let missing = || format!(
+        "no installed Tool Release matches version '{selector}' in '{}'",
+        platform_root.display()
+    );
+    let version = if let VersionSelector::Exact(version) = selector {
+        version
+    } else {
+        let mut best = None;
+        for entry in fs::read_dir(platform_root)
+            .map_err(|e| format!("cannot enumerate '{}': {e}", platform_root.display()))?
+        {
+            let entry = entry.map_err(|e| format!("cannot enumerate tool versions: {e}"))?;
+            let Some(version) = entry.file_name().to_str().and_then(|s| Version::parse(s).ok()) else {
+                continue;
+            };
+            if selector.matches(version) && best.is_none_or(|v| version > v)
+                && !entry.file_type().map_err(|e| e.to_string())?.is_file()
+            {
+                best = Some(version);
+            }
         }
-        let name = entry
-            .file_name()
-            .to_str()
-            .ok_or_else(|| "Tool Release version directory name is not Unicode".to_owned())?
-            .to_owned();
-        let version = Version::parse(&name).map_err(|error| {
-            format!(
-                "invalid Tool Release version directory '{}': {error}",
-                path.display()
-            )
-        })?;
-        if selector.matches(version) {
-            candidates.push((version, path));
+        best.ok_or_else(missing)?
+    };
+    // Validate only the selected version. Never fall back when its contents are invalid.
+    let path = platform_root.join(version.to_string());
+    let metadata = fs::symlink_metadata(&path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            missing()
+        } else {
+            format!("cannot inspect Tool Release '{}': {error}", path.display())
         }
+    })?;
+    if metadata_is_reparse(&metadata) || !metadata.is_dir() {
+        return Err(format!("non-regular release directory: {}", path.display()));
     }
-
-    candidates
-        .into_iter()
-        .max_by_key(|(version, _)| *version)
-        .ok_or_else(|| {
-            format!(
-                "no installed Tool Release matches version '{selector}' in '{}'",
-                platform_root.display()
-            )
-        })
+    Ok((version, path))
 }
 
 fn read_manifest(path: &Path, limit: u64) -> Result<Vec<u8>, String> {

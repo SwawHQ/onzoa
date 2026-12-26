@@ -1,9 +1,9 @@
-use std::fs::{self, File, OpenOptions};
-use std::io;
+use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
+use crate::filesystem::{is_contended, open_exclusive};
 use super::layout::{find_named_entry, require_exact_path};
 
 const LOCK_FILE_NAME: &str = "user.lock";
@@ -88,43 +88,6 @@ fn resolve_lock_path(admin_home: &Path) -> Result<PathBuf, String> {
     };
     require_exact_path(&actual, &expected, "Onzoa User lifecycle lock")?;
     Ok(actual)
-}
-
-#[cfg(windows)]
-fn open_exclusive(path: &Path) -> io::Result<File> {
-    use std::os::windows::fs::OpenOptionsExt;
-
-    use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
-
-    OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .share_mode(0)
-        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-        .open(path)
-}
-
-#[cfg(not(windows))]
-fn open_exclusive(path: &Path) -> io::Result<File> {
-    let file = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .open(path)?;
-    file.try_lock()?;
-    Ok(file)
-}
-
-fn is_contended(error: &io::Error) -> bool {
-    #[cfg(windows)]
-    {
-        matches!(error.raw_os_error(), Some(32 | 33))
-    }
-    #[cfg(not(windows))]
-    {
-        error.kind() == io::ErrorKind::WouldBlock
-    }
 }
 
 fn require_regular_directory(path: &Path, description: &str) -> Result<(), String> {

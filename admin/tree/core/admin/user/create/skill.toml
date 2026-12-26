@@ -1,5 +1,5 @@
 schema = "onzoa.skill/v2"
 tool = "onzoa/core/admin"
-version = "0.1.2"
+version = "0.1.4"
 executable = "onzoa-admin.exe"
 arguments = ["user", "create"]

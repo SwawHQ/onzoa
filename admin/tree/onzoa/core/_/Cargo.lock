@@ -261,7 +261,7 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "onzoa-admin"
-version = "0.1.2"
+version = "0.1.4"
 dependencies = [
  "serde",
  "sha2",
@@ -271,7 +271,7 @@ dependencies = [
 
 [[package]]
 name = "onzoa-host"
-version = "0.1.2"
+version = "0.1.4"
 dependencies = [
  "serde",
  "serde_json",
@@ -283,7 +283,7 @@ dependencies = [
 
 [[package]]
 name = "onzoa-protocol"
-version = "0.1.2"
+version = "0.1.4"
 dependencies = [
  "serde",
  "serde_json",
@@ -293,7 +293,7 @@ dependencies = [
 
 [[package]]
 name = "onzoa-dev"
-version = "0.1.2"
+version = "0.1.4"
 dependencies = [
  "serde",
  "serde_json",
@@ -303,7 +303,7 @@ dependencies = [
 
 [[package]]
 name = "onzoa-helloworld"
-version = "0.1.2"
+version = "0.1.4"
 
 [[package]]
 name = "syn"

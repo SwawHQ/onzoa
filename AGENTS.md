@@ -8,7 +8,7 @@
 
 - **OnzoaRoot**：Onzoa 实例的根目录；在源码检出中为仓库根，复制发布后为可独立运行的实例目录根，直接保存用户 CLI（`<OnzoaRoot>/<UserId>.exe`）、UserHome（`<OnzoaRoot>/<UserId>/`）及其发布运行资源。源码检出中，Onzoa 自身源码和 Stage-0 Bootstrap 随 Admin 用户的 `onzoa` 技能树维护。
 - **data.repo**：源码仓库专用的 Bootstrap 数据目录，固定为 `<OnzoaRoot>/data.repo`。
-- **Admin Tool**：名为 `onzoa-admin.exe`、负责用户创建与生命周期管理的内置工具，目标中还负责安装工具；Windows Bootstrap 从完整且已验证的 Bootstrap Release 初始安装该 executable 的 Tool Release，不再调用旧 `seed` 操作。当前已实现 `admin/user/create`，但尚未实现 Onzoa 用户授权；包括普通用户在内的任何当前本机会话调用方只要其技能树选择该工具，均不会被工具特殊拒绝。
+- **Admin Tool**：名为 `onzoa-admin.exe`、负责用户创建、生命周期管理和本地工具安装的内置工具；Windows Bootstrap 从完整且已验证的 Bootstrap Release 初始安装该 executable 的 Tool Release，不再调用旧 `seed` 操作。当前支持 `admin/user/create` 和 `admin/tool/sync`，尚未实现 Onzoa 用户授权；包括普通用户在内的任何当前本机会话调用方只要其技能树选择该工具，均不会被工具特殊拒绝。
 - **Onzoa 用户（User）**：由 Admin Tool 创建和管理的 Onzoa 内部逻辑运行身份；它不是 Windows/Linux 用户账户或操作系统安全主体，同一操作系统用户可以拥有多个 Onzoa 用户。固定 Admin 用户是管理根，其他 Onzoa 用户均由 Admin Tool 创建；当前 Onzoa 用户之间没有访问权限隔离。
 - **UserId**：Admin Tool 为一个普通用户验证的文件系统名称，最多 16 个字符；同时用作 `<OnzoaRoot>/<UserId>.exe` 的文件名和 `<OnzoaRoot>/<UserId>/` UserHome 的目录名。`admin` 固定属于 Admin 用户，不得作为普通 UserId。
 - **UserHome**：与一个 Onzoa 用户唯一绑定的目录根，固定为 `<OnzoaRoot>/<UserId>/`。普通用户的初始 UserHome 由 Admin Tool 建立，包含 `user.json`、创建时复制的 `tree/core/` Core 技能树快照和 `host/` Host 版本指针根；基础资源空间仍按需建立。
@@ -36,7 +36,7 @@
 - **技能执行范围**：本次技能执行所选的一个技能节点或技能子树。当前支持单节点执行，子树执行设计见 [Core 待定规则](admin/tree/onzoa/core/_/AGENTS.md#open)。
 - **工作流（Workflow）**：使用者对明确声明父子执行顺序或节点显式依赖的技能子树的称呼。
 - **技能执行依赖**：计划用于技能子树执行的前置关系，包括可由执行模式调整的结构顺序和各模式都必须遵守的显式依赖。
-- **技能调用目标（Skill invocation target）**：用户 CLI 提交给 Host 的规范相对路径，形式为 `<SkillTreeId>/<SkillPath>`、`<SkillTreeId>/<SkillPath>/<显式 InvocationMethod 选择器>`，以及技能树根的 `<SkillTreeId>/.help`、`<SkillTreeId>/.var`、`<SkillTreeId>/.sync/check` 和用户级 `.var`、`.sync/check`。Host 按 SkillTreeId 选择调用用户自己的技能树。省略选择器时使用隐式 `node` 方法执行目标技能节点。首个以点号开头的路径段及其后所有段共同组成显式选择器，不属于 SkillPath，也不对应技能树中的真实目录。
+- **技能调用目标（Skill invocation target）**：用户 CLI 提交给 Host 的规范相对路径，形式为 `<SkillTreeId>/<SkillPath>`、`<SkillTreeId>/<SkillPath>/<显式 InvocationMethod 选择器>`，以及技能树根的 `<SkillTreeId>/.help`、`<SkillTreeId>/.var`、`<SkillTreeId>/.sync/check` 和用户级 `.var`、`.sync/check`。Host 按 SkillTreeId 选择调用用户自己的技能树。省略选择器时使用隐式 `node` 方法执行目标技能节点。首个以点号开头的路径段及其后所有段共同组成显式选择器，不属于 SkillPath，也不对应技能树中的真实目录。单独的 `.sync <本地目录>` 是 `core/admin/tool/sync <本地目录>` 的简写，使用调用用户的 Core 技能声明，按普通 `node` 方法建立 Run。
 - **调用方法（Invocation Method）**：Host 为技能调用目标解释的控制面方法。当前执行由隐式 `node` 提供，技能树速览由显式 `/.help` 提供，变量查询由显式 `.var` 提供，已安装工具的只读检查由显式 `.sync/check` 提供。
 - **变量（Variable）**：Host 为当前用户、技能树或技能节点解析的具名字符串。内置定义来自编译时嵌入的 [var.toml](admin/tree/onzoa/core/_/protocol/var.toml)。用户可在 UserHome、技能树根及节点的可选 `var.toml` 声明自定义变量。变量可用同名 `${NAME}` 占位符引用，并按声明传入工具进程环境。
 - **技能声明（Skill declaration）**：技能节点中规范名为 `skill.toml`、由人类维护的版本化 TOML 文件，直接声明工具选择与固定参数，可按版本声明本节点技能实现目录中的脚本。
@@ -44,7 +44,7 @@
 - **工具（Tool）**：以 ToolId 标识、按平台和精确版本发布的程序。Admin、Dev 等内置工具提供技能实现。Onzoa Host 是内部工具，用户 CLI 只能通过 Host 版本指针选择它。
 - **工具库（Tool Library）**：位于 `<OnzoaRoot>/admin/tool/` 的共享目录，保存所有用户可选择的已安装 Tool Release。
 - **ToolId**：工具声明和清单使用同一身份。标准形式为 `<Publisher>/<Group>/<Tool>`，例如 `onzoa/core/admin`。对路径长度敏感的工具可用短形式 `_/<Name>`，例如 `_/msvc_x64`。短名在工具库内独占，名称须能区分需要共存的平台。两种形式均使用规范小写文件系统名称，`_` 仅作为短形式的固定首段。
-- **Tool Release**：标准工具安装在 `<OnzoaRoot>/admin/tool/<Publisher>/<Group>/<Tool>/<PlatformTargetId>/<Version>/`，短名工具安装在 `<OnzoaRoot>/admin/tool/_/<Name>/<Version>/`。两种目录都原位保存程序文件及唯一的 `onzoa.tool.json`，按 `onzoa.tool/v3` 声明 ToolId、平台、精确版本、相对入口和文件树摘要。`Version` 是不含预发布或构建后缀的 `MAJOR.MINOR.PATCH` 语义化版本。Host 使用固定标准 ToolId `onzoa/core/host`。Windows Bootstrap 负责从完整且已验证的 Bootstrap Release 初始安装本次构建的 Tool Release；开发树的 `core/host/_make`、`core/admin/_make` 和 `core/dev/_make` 可从各自已验证的候选文件发布对应 Tool Release，不切换任何指针。运行时安装目标由 Admin Tool 拥有。
+- **Tool Release**：标准工具安装在 `<OnzoaRoot>/admin/tool/<Publisher>/<Group>/<Tool>/<PlatformTargetId>/<Version>/`，短名工具安装在 `<OnzoaRoot>/admin/tool/_/<Name>/<Version>/`。两种目录都原位保存程序文件及唯一的 `onzoa.tool.json`，按 `onzoa.tool/v3` 声明 ToolId、平台、精确版本、相对入口和文件树摘要。`Version` 是不含预发布或构建后缀的 `MAJOR.MINOR.PATCH` 语义化版本。Host 使用固定标准 ToolId `onzoa/core/host`。Windows Bootstrap 负责从完整且已验证的 Bootstrap Release 初始安装本次构建的 Tool Release；开发树的 `core/host/_make`、`core/admin/_make` 和 `core/dev/_make` 可从各自已验证的候选文件发布对应 Tool Release，不切换任何指针。运行时安装由 Admin Tool 拥有。
 - **Resource**：在一个资源空间内通过目录树寻址找到、由技能读取或写入的对象。
 - **资源空间**：一个 Onzoa 用户中具有独立文件系统根、事实来源、生命周期与写入权限边界的一组 Resource；不得简称为含义过宽的 `Space`。资源空间保存被工具读取或写入的数据，不保存 executable 绑定；技能树目录、技能树与 Tool Release 根均不属于资源空间。
 - **基础资源空间**：Core 协议保留规范名称 `runtime` 的运行（发布）、`run` 的运行记录和节点工作目录、`export` 和 `context` 工具专用上下文记录空间；对应根分别为 `<UserHome>/runtime/`、`<UserHome>/run/`、`<UserHome>/export/` 和 `<UserHome>/context/`，需要时才建立。结构化日志预计归入对应 Run，但其通道和落盘协议尚未定义；`tree` 不是基础资源空间。
@@ -81,7 +81,7 @@
 - 已停用 `REPO-014`，技能树 Help 由 [CORE-010](admin/tree/onzoa/core/_/AGENTS.md#accepted) 约束。
 
 - 待办：验证并实现 `onzoa` 脱离 `swaw-kit` 父目录和源码树后仍可独立构建、测试、打包与发布；完成前不得将其表述为当前能力。
-- `admin.exe core/.help [depth] [--language en|zh|zh-CN]` 已形成不建立 Run 的技能树速览，`admin.exe core/admin/user/create alice` 与随后 `alice.exe core/helloworld [recipient]` 已形成普通用户创建及单节点 Run 调用闭环；这些只证明帮助读取、UserHome、用户 CLI、Host 版本指针、Core 技能树快照、单节点运行记录和工作目录可被建立、恢复与执行。工具自身 `--help`、结构化日志、重播、资源空间 Resource 验证、Onzoa 用户授权、工具安装、技能组合及用户删除、升级仍未实现，不得由这些样例外推为完整系统。
+- `admin.exe core/.help [depth] [--language en|zh|zh-CN]` 已形成不建立 Run 的技能树速览，`admin.exe core/admin/user/create alice` 与随后 `alice.exe core/helloworld [recipient]` 已形成普通用户创建及单节点 Run 调用闭环；这些只证明帮助读取、UserHome、用户 CLI、Host 版本指针、Core 技能树快照、单节点运行记录和工作目录可被建立、恢复与执行。工具自身 `--help`、结构化日志、重播、资源空间 Resource 验证、Onzoa 用户授权、远程工具安装、技能组合及用户删除、升级仍未实现，不得由这些样例外推为完整系统。
 - 迁移时可参考旧仓库 `swaw-kit` 的 `_lib/proj/`，构建与运行不使用该目录。
 
 ## Agent 工作约束

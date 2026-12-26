@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use onzoa_protocol::{InstalledTools, ToolId, SkillTree, Version, VersionSelector};
 
 use super::UserId;
+pub(super) use crate::filesystem::find_named_entry;
 
 const ADMIN_USER_ID: &str = "admin";
 const HOST_TOOL_ID: &str = "onzoa/core/host";
@@ -178,34 +179,6 @@ pub(super) fn copy_tree(source: &Path, target: &Path, depth: usize) -> Result<()
         }
     }
     Ok(())
-}
-
-pub(super) fn find_named_entry(parent: &Path, expected: &str) -> Result<Option<PathBuf>, String> {
-    let mut result = None;
-    for entry in fs::read_dir(parent)
-        .map_err(|error| format!("cannot enumerate '{}': {error}", parent.display()))?
-    {
-        let entry =
-            entry.map_err(|error| format!("cannot enumerate '{}': {error}", parent.display()))?;
-        let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
-            continue;
-        };
-        if name.eq_ignore_ascii_case(expected) {
-            if name != expected {
-                return Err(format!(
-                    "non-canonical name '{name}'; expected '{expected}': {}",
-                    entry.path().display()
-                ));
-            }
-            if result.replace(entry.path()).is_some() {
-                return Err(format!(
-                    "ambiguous entries named '{expected}' in '{}'",
-                    parent.display()
-                ));
-            }
-        }
-    }
-    Ok(result)
 }
 
 pub(super) fn require_regular_directory(path: &Path, description: &str) -> Result<(), String> {

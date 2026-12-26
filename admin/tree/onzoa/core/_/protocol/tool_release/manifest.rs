@@ -2,7 +2,7 @@ use super::*;
 use serde::de::{MapAccess, Visitor};
 use std::collections::BTreeMap;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Release {
     schema: String,
@@ -46,7 +46,7 @@ fn entries<'de, D: serde::Deserializer<'de>>(
     input.deserialize_map(Entries)
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Inventory {
     schema: String,
@@ -84,12 +84,6 @@ fn valid_path(path: &str) -> bool {
 }
 
 fn executable(root: &Path, release: &Release, name: &str) -> Result<(PathBuf, u64), String> {
-    for (key, relative) in &release.executables {
-        assert_safe_segment(key, "executable name")?;
-        if !valid_path(relative) {
-            return Err(format!("invalid executable path for '{key}'"));
-        }
-    }
     let relative = release.executables.get(name)
         .ok_or_else(|| format!("Tool Release does not match selected executable '{name}'"))?;
     let mut current = root.to_owned();
@@ -107,6 +101,86 @@ fn executable(root: &Path, release: &Release, name: &str) -> Result<(PathBuf, u6
     Ok((current, metadata.len()))
 }
 
+fn read_release(root: &Path) -> Result<Release, String> {
+    assert_regular_directory(root, "Tool Release root")?;
+    let manifest_path = find_exact_child(root, TOOL_MANIFEST_NAME, "Tool Release manifest")?;
+    let encoded = read_manifest(&manifest_path, MAXIMUM_MANIFEST_BYTES)?;
+    let release: Release = serde_json::from_slice(&encoded)
+        .map_err(|e| format!("invalid Tool Release '{}': {e}", manifest_path.display()))?;
+    if release.schema != TOOL_SCHEMA {
+        return Err(format!("unsupported Tool Release schema '{}'", release.schema));
+    }
+    validate_inventory(&release.inventory)?;
+    if release.executables.is_empty() {
+        return Err("Tool Release has no executable".into());
+    }
+    for (key, relative) in &release.executables {
+        assert_safe_segment(key, "executable name")?;
+        if !valid_path(relative) {
+            return Err(format!("invalid executable path for '{key}'"));
+        }
+    }
+    let host = "onzoa-host.exe";
+    if release.tool == "onzoa/core/host"
+        && (release.inventory.file_count != 1
+            || release.executables.len() != 1
+            || release.executables.get(host).map(String::as_str) != Some(host))
+    {
+        return Err("Host requires an inline onzoa-host.exe".into());
+    }
+    if release.inventory.file_count == 1
+        && fs::read_dir(root).map_err(|e| e.to_string())?.count() != 2
+    {
+        return Err(format!("Tool Release membership is invalid: {}", root.display()));
+    }
+    Ok(release)
+}
+
+/// A local release before publication. Admin separately verifies the complete file inventory.
+#[derive(Eq, PartialEq)]
+pub struct ToolManifest {
+    tool: ToolId,
+    version: Version,
+    release: Release,
+}
+
+impl ToolManifest {
+    pub fn read_for_install(root: &Path, platform: &str) -> Result<Self, String> {
+        assert_safe_segment(platform, "PlatformTargetId")?;
+        let release = read_release(root)?;
+        if release.platform_target_id != platform {
+            return Err(format!("expected platform {platform}, found {}", release.platform_target_id));
+        }
+        let tool = ToolId::parse(&release.tool)?;
+        let version = Version::parse(&release.version)?;
+        for name in release.executables.keys() {
+            executable(root, &release, name)?;
+        }
+        Ok(Self { tool, version, release })
+    }
+
+    pub fn tool(&self) -> &ToolId {
+        &self.tool
+    }
+
+    pub fn version(&self) -> Version {
+        self.version
+    }
+
+    pub fn inventory(&self) -> (u64, u64, &str) {
+        let inv = &self.release.inventory;
+        (inv.file_count, inv.total_length, &inv.sha256)
+    }
+
+    pub fn relative_path(&self) -> PathBuf {
+        let mut path: PathBuf = self.tool.segments().collect();
+        if !self.tool.is_short() {
+            path.push(&self.release.platform_target_id);
+        }
+        path.join(self.version.to_string())
+    }
+}
+
 pub(super) fn resolve(
     tool: &ToolId,
     version: Version,
@@ -114,32 +188,13 @@ pub(super) fn resolve(
     name: &str,
     root: PathBuf,
 ) -> Result<ResolvedToolRelease, String> {
-    assert_regular_directory(&root, "Tool Release root")?;
-    let manifest_path = find_exact_child(&root, TOOL_MANIFEST_NAME, "Tool Release manifest")?;
-    let encoded = read_manifest(&manifest_path, MAXIMUM_MANIFEST_BYTES)?;
-    let release: Release = serde_json::from_slice(&encoded)
-        .map_err(|e| format!("invalid Tool Release '{}': {e}", manifest_path.display()))?;
-    if release.schema != TOOL_SCHEMA {
-        return Err(format!("unsupported Tool Release schema '{}'", release.schema));
-    }
+    let release = read_release(&root)?;
     if release.tool != tool.as_str() || release.version != version.to_string()
         || release.platform_target_id != platform
     {
         return Err(format!("Tool Release does not match selected tool '{tool}' {version} for {platform}"));
     }
-    validate_inventory(&release.inventory)?;
-    if tool.as_str() == "onzoa/core/host"
-        && (release.inventory.file_count != 1
-            || release.executables.len() != 1 || name != "onzoa-host.exe"
-            || release.executables.get(name).map(String::as_str) != Some(name))
-    {
-        return Err("Host requires an inline onzoa-host.exe".into());
-    }
-    if release.inventory.file_count == 1
-        && fs::read_dir(&root).map_err(|e| e.to_string())?.count() != 2
-    {
-        return Err(format!("Tool Release membership is invalid: {}", root.display()));
-    }
+    let manifest_path = root.join(TOOL_MANIFEST_NAME);
     let (executable_path, executable_length) = executable(&root, &release, name)?;
     Ok(ResolvedToolRelease {
         tool: tool.clone(),

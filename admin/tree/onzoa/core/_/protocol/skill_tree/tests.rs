@@ -26,6 +26,12 @@ fn repository_skill_tree_is_valid_and_skills_select_tools_directly() {
             &["dev/bun/mode"][..],
         ),
         (
+            "admin/tool/sync",
+            "onzoa/core/admin",
+            "onzoa-admin.exe",
+            &["tool", "sync"][..],
+        ),
+        (
             "admin/user/create",
             "onzoa/core/admin",
             "onzoa-admin.exe",

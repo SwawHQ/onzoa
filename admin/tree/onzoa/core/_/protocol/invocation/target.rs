@@ -41,6 +41,8 @@ pub struct SkillInvocationTarget {
 
 impl SkillInvocationTarget {
     pub fn parse(value: &str) -> Result<Self, String> {
+        // Dispatch through the caller's Core skill, including its pinned tool and Run.
+        let value = if value == ".sync" { "core/admin/tool/sync" } else { value };
         if value.is_empty() || value.contains('\\') {
             return Err(format!(
                 "Skill invocation target must be a canonical relative path: {value}"
@@ -180,6 +182,14 @@ mod tests {
     }
 
     #[test]
+    fn local_sync_is_an_alias_for_the_core_node() {
+        assert_eq!(
+            SkillInvocationTarget::parse(".sync").unwrap(),
+            SkillInvocationTarget::parse("core/admin/tool/sync").unwrap()
+        );
+    }
+
+    #[test]
     fn invalid_targets_and_unknown_methods_are_rejected() {
         for source in [
             "",
@@ -188,7 +198,7 @@ mod tests {
             "core/.tree",
             "core/.plan",
             ".help",
-            ".sync",
+            ".sync/",
             ".sync/check/core",
             "core/.sync",
             "core/.sync/check/",

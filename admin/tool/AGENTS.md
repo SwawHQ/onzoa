@@ -12,7 +12,7 @@
   - `inventory` 覆盖程序树全部普通文件，只排除根 `onzoa.tool.json`，拒绝 reparse point。
   - `onzoa.file-inventory/v1` 在 Windows 按反斜杠相对路径以 `OrdinalIgnoreCase` 排序并拒绝同名，摘要输入为无 BOM 的 UTF-8，首行为 schema。每个文件按 `path`、`kind`、`target`、`length`、`sha256` 顺序各写一行 `字段名=UTF-8字节数:值`，所有行均以 LF 结束。路径写入前转为 `/`，普通文件的 kind 为 `file`，target 为空，长度用十进制，摘要用小写十六进制。
   - `onzoa.tool/v3` 不接受 `payload` 字段。Host 仅允许根目录的 `onzoa-host.exe` 和清单。`executables` 的每个相对路径使用 `/` 分段，不得越界。安装发布和显式巡检核对完整 `inventory`。日常选择只检查清单、身份和入口，逐级拒绝 reparse point，要求目标是非空普通文件，不读取程序内容计算摘要。
-- **ADMIN-TOOL-004 — 本地版本选择。** 技能声明的精确版本、`MAJOR.*` 或 `MAJOR.MINOR.*` 只在当前 OnzoaRoot、当前 PlatformTargetId 的已验证稳定版本中选择；模糊版本选择最高匹配版本，不联网下载、不选择预发布版本，也不允许对 major 0 使用模糊版本。Host 版本指针只允许精确版本，并固定选择 ToolId `onzoa/core/host` 与 executable `onzoa-host.exe`，不得复用技能声明的模糊选择能力。
+- **ADMIN-TOOL-004 — 本地版本选择。** 技能声明的精确版本、`MAJOR.*` 或 `MAJOR.MINOR.*` 只在当前 OnzoaRoot、当前 PlatformTargetId 的已验证稳定版本中选择；精确版本直接定位目录，模糊版本忽略无关文件和目录并选择最高匹配版本，选中版本异常时不得回退，不联网下载、不选择预发布版本，也不允许对 major 0 使用模糊版本。Host 版本指针只允许精确版本，并固定选择 ToolId `onzoa/core/host` 与 executable `onzoa-host.exe`，不得复用技能声明的模糊选择能力。
 - **ADMIN-TOOL-005 — Git 只跟踪规则。** 仓库只跟踪 `admin/tool/AGENTS.md`；该目录下实际 Tool Release、发布暂存和锁属于生成的 OnzoaRoot 运行资源，必须继续由 `.gitignore` 排除。
 
 ## Open
@@ -21,4 +21,4 @@
 
 ## Maintainer Notes
 
-- Windows Bootstrap 已实现本次构建 Tool Release（包括 `onzoa/core/host`）的物化与清单验证，Host 已能按技能声明选择并执行已安装版本；Admin 的运行时工具安装技能仍未实现。
+- Windows Bootstrap 初始安装本次构建的 Tool Release。后续可用 [Admin 本地导入技能](../tree/core/admin/tool/sync/help.zh-CN.md) 安装已制备的目录，Host 按技能声明选择已安装版本。

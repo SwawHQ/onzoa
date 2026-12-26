@@ -18,6 +18,7 @@ $ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
 . (Join-Path $PSScriptRoot 'onzoa-user.ps1')
 . (Join-Path $PSScriptRoot 'script-invocation.ps1')
 . (Join-Path $PSScriptRoot 'sync-check.ps1')
+. (Join-Path $PSScriptRoot 'local-sync.ps1')
 . (Join-Path $PSScriptRoot 'variable.ps1')
 . (Join-Path $PSScriptRoot 'paths.ps1')
 
@@ -294,6 +295,8 @@ try {
     $ExpectedChineseHelp = @(
         ('core'.PadRight(16) + '# 浏览内置 Core 技能。'),
         ('core/admin'.PadRight(16) + '# 管理 Onzoa。'),
+        ('core/admin/tool'.PadRight(16) + '# 管理共享工具。'),
+        ('core/admin/tool/sync'.PadRight(32) + '# [run] 从本地目录导入工具。'),
         ('core/admin/user'.PadRight(16) + '# 管理 Onzoa 用户。'),
         ('core/admin/user/create'.PadRight(32) + '# [run] 创建 Onzoa 用户。'),
         ('core/dev'.PadRight(16) + '# 管理开发工具。'),
@@ -396,6 +399,9 @@ try {
         -AdminHost $AdminHost `
         -PlatformTargetId $PlatformContract.PlatformTargetId `
         -HostToolVersion $HostContract.ToolVersion
+
+    Test-OnzoaLocalSync -TestRoot $TestRoot -UserCliPath $AdminHost.UserCliPath `
+        -Version $HelloworldContract.ToolVersion -Platform $PlatformContract.PlatformTargetId
 
     $TestEnvironment = [ordered]@{}
     foreach ($Entry in $Plan.EnvironmentVariables.GetEnumerator()) {

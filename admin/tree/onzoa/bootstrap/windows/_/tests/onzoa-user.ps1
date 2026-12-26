@@ -100,7 +100,7 @@ function Test-OnzoaUserCreation {
     $AliceCheck = Invoke-OnzoaCapturedProcess -Executable $AliceCli `
         -WorkingDirectory $OnzoaRoot -Arguments @('.sync/check') -TimeoutSeconds 30
     if ($AliceCheck.ExitCode -ne 0 -or $AliceCheck.Error -or
-        -not $AliceCheck.Output.EndsWith('3 checked, 0 failed') -or
+        -not $AliceCheck.Output.EndsWith('4 checked, 0 failed') -or
         (Test-Path -LiteralPath (Join-Path $AliceHome 'run'))) {
         throw 'User check must see only the copied Core tree and must not create a Run.'
     }

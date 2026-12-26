@@ -109,6 +109,8 @@ mod tests {
             concat!(
                 "core            # 浏览内置 Core 技能。\n",
                 "core/admin      # 管理 Onzoa。\n",
+                "core/admin/tool # 管理共享工具。\n",
+                "core/admin/tool/sync            # [run] 从本地目录导入工具。\n",
                 "core/admin/user # 管理 Onzoa 用户。\n",
                 "core/admin/user/create          # [run] 创建 Onzoa 用户。\n",
                 "core/dev        # 管理开发工具。\n",

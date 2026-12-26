@@ -52,6 +52,10 @@ pub struct ToolId(String);
 impl ToolId {
     pub fn parse(value: impl Into<String>) -> Result<Self, String> {
         let value = value.into();
+        // ToolId segments are ASCII and become individual filesystem names.
+        if value.split('/').any(|part| part.len() > 255) {
+            return Err("ToolId segment exceeds 255 bytes".into());
+        }
         if let Some(name) = value.strip_prefix("_/") {
             assert_safe_segment(name, "short tool name")?;
             return Ok(Self(value));

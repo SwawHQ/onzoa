@@ -1,12 +1,23 @@
 use std::ffi::OsString;
+use std::path::Path;
 
 use onzoa_protocol::InvocationContext;
 
 use crate::user::{self, UserId};
 
-const USAGE: &str = "usage: admin/user/create <UserId>";
+const USAGE: &str = "usage: core/admin/user/create <UserId> | .sync <local-directory>";
 
 pub(crate) fn run(arguments: Vec<OsString>) -> Result<(), String> {
+    if let [domain, operation, rest @ ..] = arguments.as_slice()
+        && domain == "tool" && operation == "sync"
+    {
+        let [source] = rest else {
+            return Err("usage: .sync <local-directory>".into());
+        };
+        let context = InvocationContext::from_environment()?;
+        let cwd = std::env::var_os("ONZOA_CWD").ok_or("ONZOA_CWD is required")?;
+        return crate::tool::sync(context.user_home(), Path::new(&cwd), Path::new(source));
+    }
     let [domain, operation, raw_user_id] = arguments.as_slice() else {
         return Err(USAGE.to_owned());
     };

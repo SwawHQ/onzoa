@@ -205,30 +205,26 @@ fn manifest_identity_and_executable_selection_must_match() {
 }
 
 #[test]
-fn invalid_platform_directory_members_are_rejected() {
-    let onzoa_root = temporary_onzoa_root("invalid-member");
-    write_release(&onzoa_root, "onzoa/core/dev", "1.0.0", "dev.exe", b"dev");
-    let platform_root = tool_platform_root(&onzoa_root, "onzoa/core/dev");
-    fs::create_dir(platform_root.join("latest")).unwrap();
-
-    let installed = InstalledTools::open(&onzoa_root).unwrap();
-    let error = installed
-        .select(
-            &ToolId::parse("onzoa/core/dev").unwrap(),
-            VersionSelector::parse("1.*").unwrap(),
-            PLATFORM_TARGET_ID,
-            "dev.exe",
-        )
-        .unwrap_err();
-    assert!(
-        error.contains("invalid Tool Release version directory"),
-        "{error}"
-    );
-
-    fs::remove_dir_all(onzoa_root).unwrap();
+fn unrelated_platform_directory_members_do_not_block_selection() {
+    let root = temporary_onzoa_root("extra-members");
+    let id = ToolId::parse("onzoa/core/dev").unwrap();
+    write_release(&root, id.as_str(), "1.0.0", "dev.exe", b"dev");
+    let platform = tool_platform_root(&root, id.as_str());
+    for name in ["latest", "backup", "1.00.9", "1.0.2-beta"] {
+        fs::create_dir(platform.join(name)).unwrap();
+    }
+    for name in ["desktop.ini", "1.0.9"] {
+        fs::write(platform.join(name), b"extra").unwrap();
+    }
+    let tools = InstalledTools::open(&root).unwrap();
+    for selector in ["1.0.0", "1.*", "1.0.*"] {
+        let release = tools.select(&id, VersionSelector::parse(selector).unwrap(),
+            PLATFORM_TARGET_ID, "dev.exe").unwrap();
+        assert_eq!(release.version().to_string(), "1.0.0");
+    }
+    fs::remove_dir_all(root).unwrap();
 }
 
-#[cfg(windows)]
 #[test]
 fn tool_selection_rejects_noncanonical_identity_directory_spelling() {
     let onzoa_root = temporary_onzoa_root("tool-case");
