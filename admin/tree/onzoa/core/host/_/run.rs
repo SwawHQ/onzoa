@@ -14,7 +14,7 @@ use windows_sys::Win32::Storage::FileSystem::{
 
 use crate::dispatch::PreparedToolCall;
 
-const RUN_SCHEMA: &str = "onzoa.run/v2";
+const RUN_SCHEMA: &str = "onzoa.run/v3";
 const RUN_DOCUMENT_NAME: &str = "run.json";
 const RUN_DOCUMENT_TEMPORARY_NAME: &str = ".run.json.tmp";
 const REPARSE_POINT: u32 = 0x400;
@@ -142,9 +142,8 @@ impl RunDocument {
                 tool: call.tool().to_owned(),
                 version: call.version().to_owned(),
                 platform_target_id: call.platform_target_id().to_owned(),
-                executable: call.executable_name().to_owned(),
+                executable: call.executable_relative_path().to_owned(),
                 executable_length: call.executable_length(),
-                declared_inventory_sha256: call.declared_inventory_sha256().to_owned(),
             },
             arguments_utf16: call
                 .arguments()
@@ -171,7 +170,6 @@ struct RunToolRelease {
     platform_target_id: String,
     executable: String,
     executable_length: u64,
-    declared_inventory_sha256: String,
 }
 
 #[derive(Serialize)]

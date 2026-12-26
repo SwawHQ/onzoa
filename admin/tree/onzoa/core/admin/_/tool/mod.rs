@@ -19,7 +19,7 @@ struct Candidate {
 }
 
 fn verify(root: &Path, expected: &ToolManifest) -> Result<(), String> {
-    if ToolManifest::read_for_install(root, PLATFORM)? != *expected {
+    if ToolManifest::read(root, PLATFORM)? != *expected {
         return Err("conflicting manifest for the same tool version".into());
     }
     inventory::verify(root, expected).map_err(|e| e.to_string())
@@ -31,7 +31,7 @@ fn prepare(
     stage: &Path,
     plan: &mut BTreeMap<PathBuf, Candidate>,
 ) -> Result<(), String> {
-    let manifest = ToolManifest::read_for_install(source, PLATFORM)?;
+    let manifest = ToolManifest::read(source, PLATFORM)?;
     let relative = manifest.relative_path();
     if let Some(previous) = plan.get(&relative) {
         return verify(source, &previous.manifest);

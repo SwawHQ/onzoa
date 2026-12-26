@@ -59,7 +59,7 @@ fn skill_declarations_reject_legacy_schema_and_module_field_independently() {
     tree.find("hello").unwrap();
 
     for legacy in [
-        current.replace("onzoa.skill/v2", "swaw.harness.skill/v2"),
+        current.replace("onzoa.skill/v4", "swaw.harness.skill/v2"),
         current.replace("tool =", "module ="),
     ] {
         fs::write(&path, legacy).unwrap();
@@ -148,7 +148,7 @@ fn unsafe_paths_and_skill_documents_are_rejected() {
 
     fs::write(
         root.join("dev/setup").join(SKILL_DOCUMENT_NAME),
-        "schema = \"onzoa.skill/v2\"\ntool = \"onzoa/core/dev\"\nversion = \"1.*\"\nexecutable = \"dev.exe\"\narguments = []\nextra = true\n",
+        "schema = \"onzoa.skill/v4\"\ntool = \"onzoa/core/dev\"\nversion = \"1.*\"\nexecutable = \"dev.exe\"\narguments = []\nextra = true\n",
     )
     .unwrap();
     let skill_tree = SkillTree::open(&root).unwrap();
@@ -289,7 +289,7 @@ fn direct_resolution_rejects_noncanonical_disk_spelling() {
     fs::create_dir_all(&skill_directory).unwrap();
     fs::write(
         skill_directory.join("Skill.toml"),
-        "schema = \"onzoa.skill/v2\"\ntool = \"onzoa/core/dev\"\nversion = \"1.*\"\nexecutable = \"dev.exe\"\narguments = []\n",
+        "schema = \"onzoa.skill/v4\"\ntool = \"onzoa/core/dev\"\nversion = \"1.*\"\nexecutable = \"dev.exe\"\narguments = []\n",
     )
     .unwrap();
     let skill_tree = SkillTree::open(&document_root).unwrap();
@@ -327,7 +327,7 @@ fn write_skill(
     fs::write(
         directory.join(SKILL_DOCUMENT_NAME),
         format!(
-            "schema = \"onzoa.skill/v2\"\ntool = \"{tool}\"\nversion = \"{version}\"\nexecutable = \"{executable}\"\narguments = [{arguments}]\n"
+            "schema = \"onzoa.skill/v4\"\ntool = \"{tool}\"\nversion = \"{version}\"\nexecutable = \"{executable}\"\narguments = [{arguments}]\n"
         ),
     )
     .unwrap();

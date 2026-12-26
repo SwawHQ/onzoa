@@ -9,8 +9,8 @@ use onzoa_protocol::{
     InstalledTools, ToolId, UserLifecycle, UserRecord, Version, VersionSelector,
 };
 
-// A v5 resident Host expects requests without the caller's working directory.
-const ENDPOINT_VERSION: u16 = 6;
+// A v6 resident Host cannot interpret direct entry paths in v4 skills.
+const ENDPOINT_VERSION: u16 = 7;
 const REPARSE_POINT: u32 = 0x400;
 const HOST_TOOL_ID: &str = "onzoa/core/host";
 const HOST_EXECUTABLE: &str = "onzoa-host.exe";

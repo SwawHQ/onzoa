@@ -21,17 +21,21 @@
     # Resolve the short ToolId directly from a skill, without a toolchain wrapper.
     $NodeRoot = Join-Path $DeepRoot 'admin\tree\probe\compiler'
     [void][IO.Directory]::CreateDirectory($NodeRoot)
+    . (Join-Path $ToolchainRoot '_\environment.ps1')
+    $Installed = Get-OnzoaBootstrapToolchain $DeepContext $Contract -ReadOnly
+    $Plan = Get-OnzoaToolchainEnvironment $DeepContext $Contract $Installed
+    $Compiler = $Plan.CompilerPath.Substring($Installed.MsvcRoot.Length + 1).Replace('\', '/')
     $Declaration = @"
-schema = "onzoa.skill/v2"
+schema = "onzoa.skill/v4"
 tool = "_/msvc_x64"
 version = "$($Contract.MsvcReleaseVersion)"
-executable = "cl.exe"
+executable = "$Compiler"
 arguments = ["/?"]
 "@
     [IO.File]::WriteAllText((Join-Path $NodeRoot 'skill.toml'), $Declaration, [Text.UTF8Encoding]::new($false))
     $Check = Invoke-OnzoaCapturedProcess @Options -Arguments @('probe/compiler/.sync/check')
     Assert-DeepPathTest ($Check.ExitCode -eq 0 -and $Check.Output.Contains(
-        "[OK] probe/compiler -> _/msvc_x64 $($Contract.MsvcReleaseVersion) cl.exe"
+        "[OK] probe/compiler -> _/msvc_x64 $($Contract.MsvcReleaseVersion) $Compiler"
     )) "short ToolId check failed: $($Check.Error) $($Check.Output)"
     $Call = Invoke-OnzoaCapturedProcess @Options -Arguments @('probe/compiler')
     Assert-DeepPathTest ($Call.ExitCode -eq 0 -and $Call.Error -cmatch '^\[RUN\] [a-f0-9]{32}') `

@@ -1,6 +1,6 @@
 use super::*;
 
-const SKILL: &str = r#"schema = "onzoa.skill/v3"
+const SKILL: &str = r#"schema = "onzoa.skill/v4"
 tool = "onzoa/core/dev"
 version = "1.*"
 executable = "onzoa-dev.exe"
@@ -74,8 +74,8 @@ fn script_schema_and_paths_are_strict_even_for_help() {
     fs::create_dir(&node).unwrap();
     let tree = SkillTree::open(&root).unwrap();
     let mut invalid = vec![
-        SKILL.replace("/v3", "/v2"),
-        SKILL.split_once("script =").unwrap().0.to_owned(),
+        SKILL.replace("/v4", "/v2"),
+        SKILL.replace("/v4", "/v3"),
         format!("{SKILL}unknown = true\n"),
     ];
     for path in ["", "..", "../main.ps1", "/file", "d:/file", "a//b", "a/./b", "file:ads",

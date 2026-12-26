@@ -167,7 +167,9 @@ try {
         "_\msvc_x64\$($Contract.MsvcReleaseVersion)"
     ))) 'MSVC must use its short release directory'
     Assert-ToolchainTest ($Msvc.Manifest.tool -ceq '_/msvc_x64' -and
-        $Msvc.Manifest.executables.'rc.exe'.StartsWith('Windows Kits/10/') -and
+        [IO.File]::Exists((Join-Path $MsvcRoot "Windows Kits\10\bin\$SdkVersion\x64\rc.exe")) -and
+        $null -eq $Msvc.Manifest.PSObject.Properties['executables'] -and
+        $null -eq $Rust.Manifest.PSObject.Properties['executables'] -and
         $null -eq $Msvc.Manifest.PSObject.Properties['payload'] -and
         $null -eq $Rust.Manifest.PSObject.Properties['payload']) 'unexpected toolchain layout'
     $Toolchain = Get-OnzoaValidToolchain `

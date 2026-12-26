@@ -236,7 +236,6 @@ try {
         throw 'Concurrent Skill invocations did not create one Run per call.'
     }
     $HelloRelease = $PublishedTools | Where-Object { $_.ToolId -ceq $HelloworldContract.ToolId }
-    $HelloManifest = Read-OnzoaJsonFile $HelloRelease.ManifestPath 'Helloworld manifest'
     foreach ($Run in $ConcurrentRuns) {
         $RunRecordPath = Join-Path $Run.FullName 'run.json'
         $RunNodePath = Join-Path $Run.FullName 'core\helloworld'
@@ -244,8 +243,9 @@ try {
             -LiteralPath $RunRecordPath `
             -Raw | ConvertFrom-Json
         if ([string]$Run.Name -cnotmatch '^[a-f0-9]{32}$' -or
-            [string]$RunRecord.schema -cne 'onzoa.run/v2' -or
-            $RunRecord.toolRelease.declaredInventorySha256 -cne $HelloManifest.inventory.sha256 -or
+            [string]$RunRecord.schema -cne 'onzoa.run/v3' -or
+            $RunRecord.toolRelease.executable -cne 'helloworld.exe' -or
+            $null -ne $RunRecord.toolRelease.PSObject.Properties['declaredInventorySha256'] -or
             $RunRecord.toolRelease.executableLength -ne $HelloRelease.Length -or
             $null -ne $RunRecord.toolRelease.PSObject.Properties['executableSha256'] -or
             [string]$RunRecord.runId -cne [string]$Run.Name -or
@@ -410,6 +410,12 @@ try {
     $TestEnvironment['ONZOA_TEST_TOOLCHAIN_ROOT'] = $SharedContext.OnzoaRoot
     $TestEnvironment['ONZOA_TEST_RUST_VERSION'] = $PlatformContract.RustReleaseVersion
     $TestEnvironment['ONZOA_TEST_MSVC_VERSION'] = $PlatformContract.MsvcReleaseVersion
+    $TestEnvironment['ONZOA_TEST_RUST_ENTRIES'] = (@(
+        $Plan.CargoPath, $Plan.RustcPath, $Plan.RustdocPath
+    ) | ForEach-Object { $_.Substring($Toolchain.RustRoot.Length + 1).Replace('\', '/') }) -join ';'
+    $TestEnvironment['ONZOA_TEST_MSVC_ENTRIES'] = (@(
+        $Plan.CompilerPath, $Plan.LinkerPath, $Plan.LibrarianPath, $Plan.ResourceCompilerPath
+    ) | ForEach-Object { $_.Substring($Toolchain.MsvcRoot.Length + 1).Replace('\', '/') }) -join ';'
     $TestEnvironment['ONZOA_TEST_ONZOA_ROOT'] = `
         $TestRoot
     $TestEnvironment['ONZOA_TEST_HELLOWORLD_VERSION'] = `

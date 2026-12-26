@@ -156,7 +156,7 @@ mod tests {
         fs::write(
             tree_root.join("command/skill.toml"),
             concat!(
-                "schema = \"onzoa.skill/v2\"\n",
+                "schema = \"onzoa.skill/v4\"\n",
                 "tool = \"onzoa/test/command\"\n",
                 "version = \"1.*\"\n",
                 "executable = \"command.exe\"\n",

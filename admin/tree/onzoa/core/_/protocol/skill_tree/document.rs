@@ -8,8 +8,7 @@ use super::{assert_safe_segment, metadata_is_reparse};
 
 pub const SKILL_DOCUMENT_NAME: &str = "skill.toml";
 
-const TOOL_SCHEMA: &str = "onzoa.skill/v2";
-const SCRIPT_SCHEMA: &str = "onzoa.skill/v3";
+const SKILL_SCHEMA: &str = "onzoa.skill/v4";
 const MAXIMUM_ARGUMENTS: usize = 64;
 pub(super) const MAXIMUM_ARGUMENT_BYTES: usize = 4096;
 const MAXIMUM_DOCUMENT_BYTES: u64 = 16 * 1024;
@@ -32,6 +31,7 @@ impl SkillDeclaration {
         self.version
     }
 
+    /// Slash-separated path relative to the selected Tool Release.
     pub fn executable(&self) -> &str {
         &self.executable
     }
@@ -202,22 +202,19 @@ struct SkillDocument {
 
 pub(super) fn parse_skill_declaration(path: &Path) -> Result<SkillDeclaration, String> {
     let document: SkillDocument = parse_document(path, "Skill declaration")?;
-    match (document.schema.as_str(), document.script.as_deref()) {
-        (TOOL_SCHEMA, None) => {}
-        (SCRIPT_SCHEMA, Some(script)) => {
-            super::parse_script_path(script)?;
-        }
-        (TOOL_SCHEMA, Some(_)) => return Err("v2 skills cannot declare a script".into()),
-        (SCRIPT_SCHEMA, None) => return Err("v3 skills require a script".into()),
-        _ => return Err(format!(
+    if document.schema != SKILL_SCHEMA {
+        return Err(format!(
             "unsupported Skill schema '{}' in '{}'",
             document.schema,
             path.display()
-        )),
+        ));
+    }
+    if let Some(script) = document.script.as_deref() {
+        super::parse_script_path(script)?;
     }
     let tool = ToolId::parse(document.tool)?;
     let version = VersionSelector::parse(&document.version)?;
-    assert_safe_segment(&document.executable, "executable name")?;
+    crate::tool_release::validate_executable_path(&document.executable)?;
     if document.arguments.len() > MAXIMUM_ARGUMENTS {
         return Err(format!(
             "Skill arguments exceed {MAXIMUM_ARGUMENTS} items: {}",

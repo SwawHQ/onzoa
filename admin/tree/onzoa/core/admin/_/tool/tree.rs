@@ -84,7 +84,7 @@ pub(super) fn discover(root: PathBuf) -> io::Result<Vec<PathBuf>> {
     while let Some((dir, depth)) = pending.pop() {
         let entries = children(&dir)?;
         if entries.iter().any(|(path, _)| path.file_name().unwrap().eq_ignore_ascii_case(TOOL_MANIFEST_NAME)) {
-            // read_for_install checks exact spelling, regular files and all entry paths.
+            // ToolManifest::read checks the exact manifest spelling and file type.
             found.push(dir);
             continue;
         }

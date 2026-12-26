@@ -2,7 +2,7 @@
 
 . (Join-Path $PSScriptRoot 'inventory.ps1')
 
-$script:OnzoaToolSchema = 'onzoa.tool/v3'
+$script:OnzoaToolSchema = 'onzoa.tool/v4'
 
 function Read-OnzoaToolManifest {
     param([string]$Path, [switch]$Toolchain)
@@ -11,7 +11,7 @@ function Read-OnzoaToolManifest {
     if ($Manifest.schema -isnot [string] -or $Manifest.schema -cne $script:OnzoaToolSchema) {
         throw "Expected $script:OnzoaToolSchema at '$Path'. Use a fresh OnzoaRoot or a new release version."
     }
-    $Fields = @('schema', 'tool', 'version', 'platformTargetId', 'executables', 'inventory')
+    $Fields = @('schema', 'tool', 'version', 'platformTargetId', 'inventory')
     if ($Toolchain) { $Fields += 'metadata' }
     Assert-OnzoaObjectFields $Manifest $Fields 'Tool Release manifest'
     Assert-OnzoaFileInventorySummary $Manifest.inventory 'Tool Release inventory'
@@ -48,23 +48,6 @@ function Get-OnzoaToolchainReleasePath {
         -Root $Context.OnzoaRoot -Activity 'locating toolchain release'
 }
 
-function Get-OnzoaToolchainExecutables {
-    param($Contract, $Name, $Record)
-
-    $Paths = if ($Name -ceq 'rust') {
-        Get-OnzoaRustRequiredPaths -Contract $Contract
-    } else {
-        Get-OnzoaMsvcRequiredPaths -ToolVersion $Record.toolVersion -SdkVersion $Record.sdkVersion
-    }
-    $Entries = [ordered]@{}
-    foreach ($Path in $Paths) {
-        if ($Path.EndsWith('.exe', [StringComparison]::Ordinal)) {
-            $Entries.Add([IO.Path]::GetFileName($Path), $Path.Replace('\', '/'))
-        }
-    }
-    return $Entries
-}
-
 function New-OnzoaToolchainManifest {
     param($Contract, $Name, $Record)
 
@@ -80,7 +63,6 @@ function New-OnzoaToolchainManifest {
         version = $Contract.($Name + 'ReleaseVersion')
         platformTargetId = $Contract.PlatformTargetId
         inventory = $Record.inventory
-        executables = Get-OnzoaToolchainExecutables $Contract $Name $Record
         metadata = $Metadata
     }
 }
@@ -119,14 +101,6 @@ function Read-OnzoaToolchainRelease {
     $Record = $Manifest.metadata.PSObject.Copy()
     $Record | Add-Member -NotePropertyName inventory -NotePropertyValue $Manifest.inventory
     Assert-OnzoaToolchainRecord $Name $Record $Contract $ReleaseRoot $Context.OnzoaRoot -Full:$Full
-    $Entries = Get-OnzoaToolchainExecutables $Contract $Name $Record
-    Assert-OnzoaObjectFields $Manifest.executables @($Entries.Keys) 'Toolchain executables'
-    foreach ($Entry in $Entries.Keys) {
-        if ($Manifest.executables.$Entry -isnot [string] -or
-            $Manifest.executables.$Entry -cne $Entries[$Entry]) {
-            throw "Invalid executable binding: $Entry"
-        }
-    }
     return [pscustomobject]@{
         Root = $ReleaseRoot
         Manifest = $Manifest

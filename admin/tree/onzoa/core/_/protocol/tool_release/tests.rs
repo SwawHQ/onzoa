@@ -56,17 +56,10 @@ fn repository_skill_pins_the_workspace_version_even_with_newer_releases() {
     assert_eq!(selected.platform_target_id(), PLATFORM_TARGET_ID);
     assert_eq!(selected.root(), expected_root);
     assert_eq!(
-        selected.manifest_path(),
-        expected_root.join(TOOL_MANIFEST_NAME)
-    );
-    assert_eq!(
         selected.executable_path(),
         expected_root.join("onzoa-dev.exe")
     );
     assert_eq!(selected.executable_length(), 6);
-    let manifest: serde_json::Value =
-        serde_json::from_slice(&fs::read(selected.manifest_path()).unwrap()).unwrap();
-    assert_eq!(selected.declared_inventory_sha256(), manifest["inventory"]["sha256"]);
 
     fs::remove_dir_all(onzoa_root).unwrap();
 }
@@ -197,7 +190,7 @@ fn manifest_identity_and_executable_selection_must_match() {
         )
         .unwrap_err();
     assert!(
-        error.contains("does not match selected executable"),
+        error.contains("other.exe"),
         "{error}"
     );
 
@@ -252,23 +245,15 @@ fn tool_selection_rejects_noncanonical_identity_directory_spelling() {
 }
 
 #[test]
-fn extra_tool_release_members_are_rejected() {
-    let onzoa_root = temporary_onzoa_root("extra-release-member");
-    let release_root = write_release(&onzoa_root, "onzoa/core/dev", "1.0.0", "dev.exe", b"dev");
-    fs::write(release_root.join("untracked.dll"), b"not in manifest").unwrap();
-
-    let installed = InstalledTools::open(&onzoa_root).unwrap();
-    let error = installed
-        .select(
-            &ToolId::parse("onzoa/core/dev").unwrap(),
-            VersionSelector::parse("1.0.0").unwrap(),
-            PLATFORM_TARGET_ID,
-            "dev.exe",
-        )
-        .unwrap_err();
-    assert!(error.contains("membership is invalid"), "{error}");
-
-    fs::remove_dir_all(onzoa_root).unwrap();
+fn checked_selection_leaves_inventory_verification_to_import() {
+    let root = temporary_onzoa_root("extra-release-member");
+    let id = ToolId::parse("onzoa/core/dev").unwrap();
+    let release = write_release(&root, id.as_str(), "1.0.0", "dev.exe", b"dev");
+    fs::write(release.join("untracked.dll"), b"not in manifest").unwrap();
+    InstalledTools::open(&root).unwrap()
+        .select(&id, VersionSelector::parse("1.0.0").unwrap(), PLATFORM_TARGET_ID, "dev.exe")
+        .unwrap();
+    fs::remove_dir_all(root).unwrap();
 }
 
 #[cfg(windows)]
@@ -355,9 +340,8 @@ fn write_release(
     );
     let digest = format!("{:x}", Sha256::digest(record.as_bytes()));
     let manifest = serde_json::json!({
-        "schema": "onzoa.tool/v3", "tool": tool, "version": version,
+        "schema": "onzoa.tool/v4", "tool": tool, "version": version,
         "platformTargetId": PLATFORM_TARGET_ID,
-        "executables": { (executable_name): executable_name },
         "inventory": {
             "schema": "onzoa.file-inventory/v1", "fileCount": 1,
             "totalLength": executable.len(), "sha256": digest

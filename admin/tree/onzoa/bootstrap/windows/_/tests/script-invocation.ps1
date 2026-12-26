@@ -9,7 +9,7 @@
     $Implementation = Join-Path $Node '_'
     [void][IO.Directory]::CreateDirectory((Join-Path $Implementation 'Hidden Sources'))
     [IO.File]::WriteAllLines((Join-Path $Node 'skill.toml'), [string[]]@(
-        'schema = "onzoa.skill/v3"'
+        'schema = "onzoa.skill/v4"'
         'tool = "onzoa/core/dev"'
         ('version = "{0}"' -f $DevVersion)
         'executable = "onzoa-dev.exe"'

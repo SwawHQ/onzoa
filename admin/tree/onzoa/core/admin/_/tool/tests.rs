@@ -5,9 +5,8 @@ static NUMBER: AtomicU64 = AtomicU64::new(0);
 
 // Get-OnzoaInlineInventory for a.exe containing the three bytes "abc".
 const MANIFEST: &str = r#"{
-    "schema":"onzoa.tool/v3","tool":"demo/test/a","version":"1.0.0",
+    "schema":"onzoa.tool/v4","tool":"demo/test/a","version":"1.0.0",
     "platformTargetId":"x86_64-pc-windows-msvc",
-    "executables":{"a.exe":"a.exe"},
     "inventory":{"schema":"onzoa.file-inventory/v1","fileCount":1,"totalLength":3,
         "sha256":"0659156c2496dc40bb9bed2ce6e5fc797a5cfd4c7f588f0ad425ce25714b87d1"}
 }"#;
@@ -83,7 +82,7 @@ fn repeated_identity_must_match_even_within_a_collection() {
     fs::create_dir(&second).unwrap();
     fs::write(second.join("a.exe"), b"abc").unwrap();
     let manifest = second.join("onzoa.tool.json");
-    fs::write(&manifest, MANIFEST.replace(r#""a.exe":"#, r#""b.exe":"#)).unwrap();
+    fs::write(&manifest, MANIFEST.replace(r#""inventory":"#, r#""metadata":{},"inventory":"#)).unwrap();
     assert!(f.import("bundle").unwrap_err().contains("conflicting manifest"));
     assert!(!f.installed().exists());
     f.no_staging();
@@ -120,13 +119,13 @@ fn rejects_invalid_sources_and_noncanonical_destinations() {
 }
 
 #[test]
-fn checks_every_entry_and_rejects_extra_files() {
+fn rejects_legacy_entry_maps_and_extra_files() {
     let f = Fixture::new();
     let manifest = f.package.join("onzoa.tool.json");
     fs::write(&manifest, MANIFEST.replace(
-        r#""a.exe":"a.exe""#, r#""a.exe":"a.exe","z.exe":"missing.exe""#
+        r#""inventory":"#, r#""executables":{"a.exe":"a.exe"},"inventory":"#
     )).unwrap();
-    assert!(f.import("bundle").unwrap_err().contains("missing.exe"));
+    assert!(f.import("bundle").unwrap_err().contains("executables"));
     fs::write(&manifest, MANIFEST).unwrap();
     fs::write(f.package.join("extra.txt"), b"unexpected").unwrap();
     assert!(f.import("bundle").is_err());

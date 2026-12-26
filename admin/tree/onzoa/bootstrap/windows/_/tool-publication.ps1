@@ -128,7 +128,6 @@ function Read-OnzoaToolRelease {
     $ManifestPath = Join-Path $ReleaseRoot 'onzoa.tool.json'
     $Manifest = Read-OnzoaToolManifest -Path $ManifestPath
     $Binary = [string]$Contract.ProductBinary
-    Assert-OnzoaObjectFields $Manifest.executables @($Binary) 'Tool Release executables'
     $ExecutablePath = Resolve-OnzoaChildPath `
         -Root $ReleaseRoot `
         -RelativePath ([string]$Contract.ProductBinary) `
@@ -142,7 +141,6 @@ function Read-OnzoaToolRelease {
     if ($Manifest.tool -cne $Contract.ToolId -or
         $Manifest.version -cne $Contract.ToolVersion -or
         $Manifest.platformTargetId -cne $Contract.PlatformTargetId -or
-        $Manifest.executables.$Binary -isnot [string] -or $Manifest.executables.$Binary -cne $Binary -or
         $Manifest.inventory.fileCount -ne 1 -or
         $Manifest.inventory.totalLength -ne $Inventory.totalLength -or
         $Manifest.inventory.sha256 -cne $Inventory.sha256 -or
@@ -286,7 +284,6 @@ function Publish-OnzoaWindowsToolArtifacts {
                     tool = [string]$Contract.ToolId
                     version = $Version
                     platformTargetId = [string]$Contract.PlatformTargetId
-                    executables = [ordered]@{ $Binary = $Binary }
                     inventory = Get-OnzoaInlineInventory $Binary $Executable.Length $Sha256
                 }
                 [IO.File]::WriteAllText(

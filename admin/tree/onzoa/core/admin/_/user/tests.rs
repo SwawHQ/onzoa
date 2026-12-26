@@ -324,7 +324,7 @@ fn write_skill(directory: &Path) {
     fs::create_dir_all(directory).unwrap();
     fs::write(
         directory.join("skill.toml"),
-        format!("schema = \"onzoa.skill/v2\"\ntool = \"onzoa/templates/helloworld\"\nversion = \"{WORKSPACE_VERSION}\"\nexecutable = \"helloworld.exe\"\narguments = []\n"),
+        format!("schema = \"onzoa.skill/v4\"\ntool = \"onzoa/templates/helloworld\"\nversion = \"{WORKSPACE_VERSION}\"\nexecutable = \"helloworld.exe\"\narguments = []\n"),
     )
     .unwrap();
 }
@@ -341,9 +341,8 @@ fn write_host_release(onzoa_root: &Path, version: &str) {
         release.join("onzoa.tool.json"),
         format!(
             r#"{{
-                "schema":"onzoa.tool/v3","tool":"onzoa/core/host","version":"{version}",
+                "schema":"onzoa.tool/v4","tool":"onzoa/core/host","version":"{version}",
                 "platformTargetId":"{PLATFORM_TARGET_ID}",
-                "executables":{{"onzoa-host.exe":"onzoa-host.exe"}},
                 "inventory":{{"schema":"onzoa.file-inventory/v1","fileCount":1,"totalLength":4,
                     "sha256":"cab997ffb603ba87a33a1b6a0910de8a8f996f6aa4392d84b1dc995778414699"}}
             }}"#

@@ -102,20 +102,21 @@ fn isolated_installed_toolchain_entries() {
     let root = std::env::var_os("ONZOA_TEST_TOOLCHAIN_ROOT").unwrap();
     let tools = InstalledTools::open(root).unwrap();
     let mut roots = std::collections::HashSet::new();
-    for (tool, variable, names) in [
-        ("onzoa/toolchain/rust", "ONZOA_TEST_RUST_VERSION", &["cargo.exe", "rustc.exe", "rustdoc.exe"][..]),
-        ("_/msvc_x64", "ONZOA_TEST_MSVC_VERSION", &["cl.exe", "link.exe", "lib.exe", "rc.exe"][..]),
+    for (tool, prefix, count) in [
+        ("onzoa/toolchain/rust", "RUST", 3),
+        ("_/msvc_x64", "MSVC", 4),
     ] {
-        let version = std::env::var(variable).unwrap();
+        let version = std::env::var(format!("ONZOA_TEST_{prefix}_VERSION")).unwrap();
+        let entries = std::env::var(format!("ONZOA_TEST_{prefix}_ENTRIES")).unwrap();
+        assert_eq!(entries.split(';').count(), count);
         let id = ToolId::parse(tool).unwrap();
-        for name in names {
+        for path in entries.split(';') {
             let selected = tools.select(
                 &id,
                 VersionSelector::parse(&version).unwrap(),
                 PLATFORM_TARGET_ID,
-                name,
+                path,
             ).unwrap();
-            assert!(selected.metadata().unwrap().contains_key("definitionId"));
             assert_eq!(selected.tool(), &id);
             assert!(selected.executable_path().starts_with(selected.root()));
             roots.insert(selected.root().to_owned());

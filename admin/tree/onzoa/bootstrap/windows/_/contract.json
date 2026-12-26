@@ -2,7 +2,7 @@
   "schema": "onzoa.bootstrap.windows/v5",
   "platformTargetId": "x86_64-pc-windows-msvc",
   "rust": {
-    "releaseVersion": "1.97.2",
+    "releaseVersion": "1.97.3",
     "toolchain": "1.97.1",
     "profile": "minimal",
     "rustupInit": {
@@ -13,7 +13,7 @@
     }
   },
   "msvc": {
-    "releaseVersion": "14.51.36232",
+    "releaseVersion": "14.51.36233",
     "productLine": "vs2026",
     "license": {
       "url": "https://go.microsoft.com/fwlink/?LinkId=2327714",

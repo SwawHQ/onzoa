@@ -17,6 +17,7 @@ $WindowsRoot = Split-Path -Path $PSScriptRoot -Parent
 . (Join-Path $WindowsRoot 'builder\context.ps1')
 $ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
 . (Join-Path $ToolchainRoot '_\lifecycle.ps1')
+. (Join-Path $ToolchainRoot '_\environment.ps1')
 . (Join-Path $WindowsRoot 'products.ps1')
 
 $Maximum = '18446744073709551615'
@@ -107,18 +108,18 @@ $FirstHostVersionPointerWriteTime = (Get-Item `
 
 $Context = New-OnzoaWindowsBootstrapContext -DataRepo $DataRepo
 $Installed = Get-OnzoaBootstrapToolchain $Context $PlatformContract -ReadOnly
+$Plan = Get-OnzoaToolchainEnvironment $Context $PlatformContract $Installed
 $WriteTimes = @{}
 foreach ($Release in @($Installed.Rust, $Installed.Msvc)) {
-    Assert-MainTest ($Release.Manifest.schema -ceq 'onzoa.tool/v3' -and
+    Assert-MainTest ($Release.Manifest.schema -ceq 'onzoa.tool/v4' -and
+        $null -eq $Release.Manifest.PSObject.Properties['executables'] -and
         $null -eq $Release.Manifest.PSObject.Properties['payload']) `
-        'expected a v3 manifest and an inline installation'
-    $Entry = $Release.Manifest.executables.PSObject.Properties | Select-Object -First 1
-    foreach ($Path in @(
-        (Join-Path $Release.Root 'onzoa.tool.json'),
-        (Join-Path $Release.Root $Entry.Value)
-    )) {
-        $WriteTimes[$Path] = [IO.File]::GetLastWriteTimeUtc($Path)
-    }
+        'expected a v4 manifest and an inline installation'
+    $Path = Join-Path $Release.Root 'onzoa.tool.json'
+    $WriteTimes[$Path] = [IO.File]::GetLastWriteTimeUtc($Path)
+}
+foreach ($Path in $Plan.CargoPath, $Plan.CompilerPath, $Plan.ResourceCompilerPath) {
+    $WriteTimes[$Path] = [IO.File]::GetLastWriteTimeUtc($Path)
 }
 $SecondInvocation = @(
     & (Join-Path $WindowsRoot 'main.ps1') 6>&1

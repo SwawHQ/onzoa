@@ -23,11 +23,11 @@
         [IO.File]::WriteAllText((Join-Path $Directory '说明.txt'), '中文', $Utf8)
         $Records = @(Get-OnzoaToolFileRecords -Root $Directory -ControlledRoot $TestRoot)
         $Manifest = [ordered]@{
-            schema = 'onzoa.tool/v3'
+            schema = 'onzoa.tool/v4'
             tool = $(if ($Directory -ceq $Standard) { 'demo/local/hello' } else { '_/sample_x64' })
             version = '1.0.0'
             platformTargetId = $Platform
-            executables = @{ 'hello.exe' = 'Bin Files/hello.exe' }
+            metadata = @{ label = 'original' }
             inventory = Get-OnzoaFileInventorySummary -Records $Records -Description 'sync fixture'
         }
         [IO.File]::WriteAllText((Join-Path $Directory 'onzoa.tool.json'),
@@ -39,9 +39,9 @@
         $Original.Replace('_/sample_x64', ('demo/local/' + ('z' * 256))),
         $Original.Replace($Platform, 'other-platform'),
         $Original.Replace('_/sample_x64', '../escape/hello'),
-        $Original.Replace('Bin Files/hello.exe', '../outside.exe'),
-        $Original.Replace('Bin Files/hello.exe', 'missing.exe'),
-        $Original.Replace('_/sample_x64', 'demo/local/hello').Replace('"hello.exe"', '"other.exe"')
+        $Original.Replace('onzoa.tool/v4', 'onzoa.tool/v3'),
+        $Original.Replace('"metadata"', '"executables"'),
+        $Original.Replace('_/sample_x64', 'demo/local/hello').Replace('original', 'different')
     )
     foreach ($Bad in $BadCases) {
         [IO.File]::WriteAllText($ShortManifest, $Bad, $Utf8)
@@ -84,10 +84,10 @@
     $Node = Join-Path $TestRoot 'admin\tree\sample\imported'
     [void][IO.Directory]::CreateDirectory($Node)
     [IO.File]::WriteAllText((Join-Path $Node 'skill.toml'), @'
-schema = "onzoa.skill/v2"
+schema = "onzoa.skill/v4"
 tool = "demo/local/hello"
 version = "1.0.0"
-executable = "hello.exe"
+executable = "Bin Files/hello.exe"
 arguments = ["Sync"]
 '@, $Utf8)
     $Check = Invoke-OnzoaCapturedProcess @Options -Arguments @('sample/imported/.sync/check')
@@ -99,7 +99,28 @@ arguments = ["Sync"]
         throw "Cannot execute imported tool: $($Call.Output) $($Call.Error)"
     }
 
-    [IO.File]::WriteAllText($ShortManifest, $Original.Replace('"hello.exe"', '"renamed.exe"'), $Utf8)
+    $Run = Join-Path $TestRoot ('admin\run\' + $Call.Error.Substring(6) + '\run.json')
+    $Record = [IO.File]::ReadAllText($Run) | ConvertFrom-Json
+    if ($Record.toolRelease.executable -cne 'Bin Files/hello.exe' -or
+        $null -ne $Record.toolRelease.PSObject.Properties['declaredInventorySha256']) {
+        throw 'The Run must record the release-relative executable path.'
+    }
+    # Damage only this test installation. Running still resolves the path, checking rejects it.
+    $ManifestPath = Join-Path $StandardTarget 'onzoa.tool.json'
+    $Saved = [IO.File]::ReadAllBytes($ManifestPath)
+    try {
+        [IO.File]::Delete($ManifestPath)
+        $Call = Invoke-OnzoaCapturedProcess @Options -Arguments @('sample/imported')
+        $Check = Invoke-OnzoaCapturedProcess @Options -Arguments @('sample/imported/.sync/check')
+        if ($Call.ExitCode -ne 0 -or $Call.Output -cne 'Hello, Sync!' -or
+            $Check.ExitCode -ne 1 -or -not $Check.Output.Contains('onzoa.tool.json')) {
+            throw "Unexpected manifest dependency: $($Call.Error) $($Check.Output)"
+        }
+    } finally {
+        [IO.File]::WriteAllBytes($ManifestPath, $Saved)
+    }
+
+    [IO.File]::WriteAllText($ShortManifest, $Original.Replace('original', 'different'), $Utf8)
     $Conflict = Invoke-OnzoaCapturedProcess @Options -Arguments @('.sync', $Short)
     if ($Conflict.ExitCode -ne 1 -or $Conflict.Error -notmatch 'conflicting manifest' -or
         [IO.File]::ReadAllText((Join-Path $ShortTarget 'onzoa.tool.json')) -cne $Original) {

@@ -88,7 +88,7 @@ description = "节点"
     $Greeting = Join-Path $Group 'greet'
     [void][IO.Directory]::CreateDirectory($Greeting)
     [IO.File]::WriteAllLines((Join-Path $Greeting 'skill.toml'), [string[]]@(
-        'schema = "onzoa.skill/v2"'
+        'schema = "onzoa.skill/v4"'
         'tool = "onzoa/templates/helloworld"'
         ('version = "{0}"' -f $HelloworldVersion)
         'executable = "helloworld.exe"'

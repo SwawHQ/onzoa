@@ -23,7 +23,7 @@ pub(super) fn run(home: &Path, arguments: &[OsString]) -> Result<i32, String> {
     status.code().ok_or_else(|| "Windows PowerShell returned no exit code".into())
 }
 
-// A v2 skill must not turn an arbitrary dynamic argument into a script path.
+// A skill without a script must not turn an arbitrary dynamic argument into a script path.
 fn declared_script(home: &Path, script: &Path) -> Result<String, String> {
     let trees = home.join("tree").canonicalize().map_err(|error| error.to_string())?;
     let relative = script.strip_prefix(&trees)

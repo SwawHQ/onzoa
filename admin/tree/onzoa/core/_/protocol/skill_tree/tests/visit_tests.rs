@@ -12,7 +12,7 @@ fn visits_only_the_requested_scope_and_checks_the_declared_script() {
     fs::write(
         node.join("skill.toml"),
         concat!(
-            "schema = \"onzoa.skill/v3\"\n",
+            "schema = \"onzoa.skill/v4\"\n",
             "tool = \"demo/core/dev\"\nversion = \"1.*\"\n",
             "executable = \"dev.exe\"\narguments = []\nscript = \"main.ps1\"\n",
         ),

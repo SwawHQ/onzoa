@@ -4,7 +4,7 @@ use std::fs::File;
 use onzoa_protocol::{InstalledTools, SkillInvocationTarget, SkillTree};
 
 use super::super::identity::HostIdentity;
-use crate::dispatch::select_tool;
+use crate::dispatch::PLATFORM_TARGET_ID;
 use crate::wire::{self, KIND_RESULT};
 
 pub(super) fn invoke(
@@ -31,7 +31,7 @@ pub(super) fn invoke(
                 let tool = skill.tool();
                 let version = skill.version();
                 let entry = skill.executable();
-                let release = select_tool(&tools, &skill)
+                let release = tools.select(tool, version, PLATFORM_TARGET_ID, entry)
                     .map_err(|e| format!("{tool} {version} {entry} - {e}"))?;
                 Ok(format!("{tool} {} {entry}", release.version()))
             });

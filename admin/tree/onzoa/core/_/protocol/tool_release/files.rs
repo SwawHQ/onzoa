@@ -73,3 +73,26 @@ pub(super) fn metadata_is_reparse(metadata: &fs::Metadata) -> bool {
         false
     }
 }
+
+pub(crate) fn validate_executable_path(path: &str) -> Result<(), String> {
+    let valid = !path.eq_ignore_ascii_case(TOOL_MANIFEST_NAME)
+        && path.split('/').all(|segment| {
+            let stem = segment.split('.').next().unwrap().trim_end().to_ascii_lowercase();
+            !segment.is_empty()
+                && segment.encode_utf16().count() <= 255
+                && !segment.ends_with(['.', ' '])
+                && !segment.contains(['\\', ':', '*', '?', '"', '<', '>', '|', '~'])
+                && !segment.chars().any(char::is_control)
+                && !matches!(stem.as_str(), "nul" | "prn" | "con" | "aux" | "conin$" | "conout$")
+                && !["com", "lpt"].iter().any(|prefix| {
+                    stem.strip_prefix(prefix).is_some_and(|n| {
+                        n.chars().count() == 1 && "0123456789¹²³".contains(n)
+                    })
+                })
+        });
+    if valid {
+        Ok(())
+    } else {
+        Err(format!("invalid executable path '{path}'"))
+    }
+}

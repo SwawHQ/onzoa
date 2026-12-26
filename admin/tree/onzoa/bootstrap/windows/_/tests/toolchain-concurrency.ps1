@@ -18,6 +18,7 @@ $RepositoryRoot = & (Join-Path $WindowsRoot 'root.ps1')
 . (Join-Path $WindowsRoot 'builder\contract.ps1')
 $ToolchainRoot = & (Join-Path $WindowsRoot 'toolchain-root.ps1')
 . (Join-Path $ToolchainRoot '_\lifecycle.ps1')
+. (Join-Path $ToolchainRoot '_\environment.ps1')
 . (Join-Path $PSScriptRoot 'paths.ps1')
 
 $DataRepo = Resolve-OnzoaWindowsTestDataRepo `
@@ -56,9 +57,9 @@ try {
     $Contract = Read-OnzoaWindowsBootstrapContract `
         -Path (Join-Path $WindowsRoot 'contract.json')
     $Installed = Get-OnzoaBootstrapToolchain $Context $Contract -ReadOnly -Full
-    foreach ($Release in @($Installed.Rust, $Installed.Msvc)) {
-        $Entry = $Release.Manifest.executables.PSObject.Properties | Select-Object -First 1
-        Assert-ToolchainConcurrencyTest ([IO.File]::Exists((Join-Path $Release.Root $Entry.Value))) `
+    $Plan = Get-OnzoaToolchainEnvironment $Context $Contract $Installed
+    foreach ($Entry in $Plan.CargoPath, $Plan.CompilerPath, $Plan.ResourceCompilerPath) {
+        Assert-ToolchainConcurrencyTest ([IO.File]::Exists($Entry)) `
             'missing entry in concurrently prepared Tool Release'
     }
 
